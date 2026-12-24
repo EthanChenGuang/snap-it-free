@@ -565,6 +565,8 @@ async function observe(variant) {
   const steps = {};
   const v = await visitor(app, 'zh');
   await v.page.waitForLoadState('networkidle');
+  // From here on the service worker answers for files it has stored; before, it would depend on timing.
+  await v.page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await v.walkTo('account', async (step) => void (steps[step] = await pageOf(v)));
   await v.page.getByTestId('account-skip').click();
   await v.overlay.waitFor({ state: 'detached' });
