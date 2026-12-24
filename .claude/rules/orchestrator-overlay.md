@@ -40,8 +40,8 @@ Last updated: 2026-12-24
 | 2026-11-04 | `preview/recent-changes` is "the only working branch" | **Superseded 2026-12-24**: each task has its own branch | `HANDOFF.md` |
 | 2026-11-04 | "Never push to `main`, force-push, merge, deploy to production, run remote migrations, change Vercel settings, or delete data without Guang's confirmation." | See §4 | `HANDOFF.md` |
 | undated | "do not write the EU 14-day withdrawal clause"; no free trial at launch | Leave both out | `HANDOFF.md` |
-
 | 2026-12-24 | "全部按建议并公开推送" | Owner's reply to the orchestrator's proposal: the settings in §4, §5 and §10, one branch per task, ledger on `ops/orchestrator`, and publishing the skill in this public repository | session_01X342siFENgy87Jxru247FG |
+| 2026-12-24 | "我现在有点忙，按照你的推荐，全速执行。花费超过 $3 的，再问我；别的都按照你的建议执行。" | Dispatch and decide without asking, up to the session limit. Spend estimated at USD 3 or more is asked first; the daily cap stays. Not read as consent to a production deploy or a database write: those are prepared and asked for, with a link | session_01X342siFENgy87Jxru247FG |
 
 Rows sourced from files are the repository's wording, not quotes of the owner's chat messages. New owner rules go here verbatim with date and session.
 
