@@ -258,12 +258,11 @@ const post = (app, body, headers = {}) =>
 // --- Browser ------------------------------------------------------------------------------------
 
 let browser;
-let cachingBrowser;
 const external = new Set();
 
 /** `answers` maps a path to the reply the browser gets instead of the server's; null lets the request through. */
-async function visitor(app, language, { init, search = '', answers, from = browser } = {}) {
-  const context = await from.newContext({
+async function visitor(app, language, { init, search = '', answers } = {}) {
+  const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     reducedMotion: 'reduce',
     // A service worker would answer some requests before they can be replaced.
@@ -470,17 +469,18 @@ async function checkPaid() {
   same('browser: closing the paywall counts as leaving there', await settledRows(expected), expected);
   await v.context.close();
   clearRows();
-  await Promise.all([backFromStripe(app, browser, 'loaded again'), backFromStripe(app, cachingBrowser, 'restored from the back/forward cache')]);
-  const once = total('paid', ...[1, 2].map(() => chain('start', 'hook', 'preview', 'paywall', 'checkout')));
-  same('browser: Back from Stripe and closing the paywall adds no second end, either way', await settledRows(once), once);
+  await backFromStripe(app);
+  const once = total('paid', chain('start', 'hook', 'preview', 'paywall', 'checkout'));
+  same('browser: Back from Stripe and closing the paywall adds no second end', await settledRows(once), once);
   app.stop();
 }
 
-/** Reaches the paywall, returns to it as after Google sign-in, goes to a stand-in for Stripe, presses Back and closes. */
-async function backFromStripe(app, from, how) {
+/** Reaches the paywall, returns to it as after Google sign-in, goes to a stand-in for Stripe, presses Back and closes.
+ * Pages are sent with `no-store`, so Chromium loads them again instead of restoring them; the component tests
+ * cover a browser that does restore them. */
+async function backFromStripe(app) {
   const stripe = 'https://checkout.stripe.test/pay';
   const v = await visitor(app, 'en', {
-    from,
     answers: {
       '/api/stripe/checkout': () => ({ json: { url: stripe } }),
       '/pay': () => ({ contentType: 'text/html', body: '<title>stand-in</title>' }),
@@ -494,8 +494,7 @@ async function backFromStripe(app, from, how) {
   await v.page.goBack({ waitUntil: 'commit' });
   await v.page.getByTestId('paywall-close').waitFor();
   const type = await v.page.evaluate(() => performance.getEntriesByType('navigation')[0].type);
-  // A page from the cache keeps the type of its first load.
-  same(`browser: Back from Stripe, page ${how}`, type, how === 'loaded again' ? 'back_forward' : 'navigate');
+  same('browser: Back from Stripe loads the page again', type, 'back_forward');
   await v.page.getByTestId('paywall-close').click();
   await v.overlay.waitFor({ state: 'detached' });
   await v.page.close();
@@ -503,10 +502,20 @@ async function backFromStripe(app, from, how) {
   await v.context.close();
 }
 
-/** Method, address with query, body and the headers that matter; build-specific file hashes removed. */
-const describeRequest = (r) =>
-  [r.method, r.path.replace(/([-.])[0-9a-f]{16,20}(?=[-.])/g, '$1HASH').replace(/_next\/static\/[\w-]{21}\//, '_next/static/BUILD/'),
-    `type=${r.headers['content-type'] ?? ''}`, `cookie=${Boolean(r.headers.cookie)}`, `referer=${(r.headers.referer ?? '').replace(/^http:\/\/[^/]+/, '')}`, r.body].join(' ');
+/**
+ * Method, address with query, body and the headers that matter. File hashes and chunk numbers are removed. Next's
+ * own link prefetches are only counted: one build differs from itself in which link it prefetches a second time.
+ */
+function describeRequest(r) {
+  const address = r.path.includes('_rsc=')
+    ? '(link prefetch)'
+    : r.path
+        .replace(/([-.])[0-9a-f]{16,20}(?=[-.])/g, '$1HASH')
+        .replace(/chunks\/\d+(?=[-.]HASH)/, 'chunks/N')
+        .replace(/_next\/static\/[\w-]{21}\//, '_next/static/BUILD/');
+  const referer = (r.headers.referer ?? '').replace(/^http:\/\/[^/]+/, '');
+  return [r.method, address, `type=${r.headers['content-type'] ?? ''}`, `cookie=${Boolean(r.headers.cookie)}`, `referer=${referer}`, r.body].join(' ');
+}
 /** Generated ids count renders before this one, so they differ between two loads of the same build. */
 const pageOf = async (v) => (await v.overlay.evaluate((el) => el.outerHTML)).replace(/radix-_r_\w+_/g, 'radix-id');
 
@@ -599,7 +608,9 @@ function compare(mode, now, before) {
   const count = (list) => list.reduce((sum, r) => sum.set(r, (sum.get(r) ?? 0) + 1), new Map());
   for (const [what, keep] of [
     ['app requests (method, address, query, body, count)', (r) => !r.includes('/_next/')],
-    ['build file requests (names without hashes, count)', (r) => r.includes('/_next/')],
+    // The service worker stores every build file, so the new route's own file is the one expected addition.
+    ["build file requests (names without hashes, count; apart from the new route's own file)",
+      (r) => r.includes('/_next/') && !r.includes('app/api/onboarding/funnel/route-HASH.js')],
   ]) {
     const [a, b] = [count(now.requests.filter(keep)), count(before.requests.filter(keep))];
     const different = [...new Set([...a.keys(), ...b.keys()])].filter((r) => a.get(r) !== b.get(r));
@@ -630,9 +641,6 @@ try {
   console.log(`built and started after ${Math.round(performance.now() / 1000)} s`);
   browser = await chromium.launch();
   cleanups.push(() => browser.close());
-  // Playwright switches the back/forward cache off; this one keeps it.
-  cachingBrowser = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'] });
-  cleanups.push(() => cachingBrowser.close());
   const stored = await checkFree();
   await checkPaid();
   await checkOff(stored);
