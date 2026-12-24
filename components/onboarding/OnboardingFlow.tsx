@@ -25,6 +25,7 @@ import { consumerCityLabelsFromMessages } from '@/lib/i18n/city-labels';
 import { useMessages } from '@/lib/i18n/useMessages';
 import { ONBOARDING_CITY_ORDER } from '@/lib/listings/filters';
 import {
+  ONBOARDING_RESUME_STEP_PARAM,
   isFreeOnboarding,
   isOnboardingResumeParam,
   markOnboardingCompleted,
@@ -62,6 +63,7 @@ import type { Messages } from '@/messages';
 type PushState = { status: 'idle' } | { status: 'pending' } | { status: 'settled'; result: PushSubscribeResult };
 
 const TITLE_ID = 'onboarding-title';
+const RESUME_PATH = '/?onboarding=resume';
 
 /** Headline with one word on a sticker-style highlighter swash; plain text if the word is absent. */
 function EmphasisTitle({ title, emphasis }: { title: string; emphasis: string }) {
@@ -869,7 +871,11 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           onOutcome={(outcome) => funnelRef.current?.end(outcome)}
           context={paywallContext}
           source="onboarding"
-          returnPath="/?onboarding=resume"
+          returnPath={RESUME_PATH}
+          // The emailed link opens a new tab that has lost the step. Named only for a run that is being counted.
+          emailReturnPath={() =>
+            funnelRef.current?.isCounting() ? `${RESUME_PATH}&${ONBOARDING_RESUME_STEP_PARAM}=paywall` : RESUME_PATH
+          }
         />
       )}
     </OverlayShell>

@@ -300,13 +300,18 @@ describe('startFunnelRun', () => {
   });
 
   it('ignores a failed or impossible request', async () => {
-    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    // Not a vi.fn: a spy handles the rejection itself, and a missing catch would go unnoticed.
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
     expect(() => visit()).not.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
     vi.stubGlobal('fetch', () => {
       throw new Error('blocked');
     });
     expect(() => visit()).not.toThrow();
-    await Promise.resolve();
   });
 
   const firstMoveAfter = (search: string, savedScreen: Parameters<typeof startFunnelRun>[0]['savedScreen']) => {
@@ -332,6 +337,28 @@ describe('startFunnelRun', () => {
     fetchMock.mockClear();
     vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', 'true');
     expect(firstMoveAfter('?onboarding=resume&resume_step=paywall', null)).toEqual([['paywall', 'paywall_closed']]);
+  });
+
+  it.each(['reload', 'back_forward'])('a %s of the resume address is a run that was already counted', (type) => {
+    vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', 'true');
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type } as unknown as PerformanceEntry]);
+    expect(startFunnelRun({ search: '?onboarding=resume', savedScreen: null })).toBeNull();
+    expect(startFunnelRun({ search: '?onboarding=resume&resume_step=paywall', savedScreen: null })).toBeNull();
+    expect(startFunnelRun({ search: '?onboarding=resume', savedScreen: 'paywall' })).toBeNull();
+    // Saved right before leaving for sign-in, so nothing past account was counted yet.
+    expect(startFunnelRun({ search: '?onboarding=resume', savedScreen: 'account' })).not.toBeNull();
+    // PLAN 4.6: a reload before the account step is a new opening of the flow.
+    expect(startFunnelRun({ search: '', savedScreen: null })).not.toBeNull();
+  });
+
+  it('knows whether it is still counting', () => {
+    const run = startFunnelRun({ search: '', savedScreen: null })!;
+    expect(run.isCounting()).toBe(true);
+    writeFunnelOptOut(true);
+    expect(run.isCounting()).toBe(false);
+    writeFunnelOptOut(false);
+    run.end('finished');
+    expect(run.isCounting()).toBe(false);
   });
 
   it('a paywall saved by a paid build is not counted by a free one', () => {

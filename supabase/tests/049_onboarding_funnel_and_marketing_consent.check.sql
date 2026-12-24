@@ -1,9 +1,23 @@
 -- Checks 049_onboarding_funnel_and_marketing_consent.sql. Throwaway local Postgres only (supabase/tests/run-local.sh).
 -- Rolls back its data.
 begin;
--- Applying the migration a second time must work.
 set local client_min_messages = warning;
-\ir ../migrations/049_onboarding_funnel_and_marketing_consent.sql
+-- Guards that no call below would notice if they went missing.
+do $$ declare t regclass; r text; p text; f regprocedure; begin
+ foreach t in array array['public.onboarding_funnel_daily','public.marketing_consent_events']::regclass[] loop
+  assert (select relrowsecurity from pg_class where oid=t),'row level security on '||t;
+  assert not exists(select 1 from pg_policy where polrelid=t),'no policies on '||t;
+ end loop;
+ foreach f in array array['public.record_onboarding_moves(smallint,text,jsonb)','public.set_marketing_consent(uuid,boolean,text,text,text)']::regprocedure[] loop
+  assert (select 'search_path=""'=any(proconfig) from pg_proc where oid=f),'empty search_path on '||f;
+ end loop;
+ assert (select 'lock_timeout=500ms'=any(proconfig) from pg_proc where oid='public.record_onboarding_moves(smallint,text,jsonb)'::regprocedure),'lock_timeout';
+ foreach r in array array['anon','authenticated','service_role'] loop
+  foreach p in array array['USAGE','SELECT','UPDATE'] loop
+   assert not has_sequence_privilege(r,'public.marketing_consent_events_id_seq',p),'sequence '||r||' '||p;
+  end loop;
+ end loop;
+end $$;
 -- Daily cap: a full row stays at the cap and the call still succeeds.
 insert into public.onboarding_funnel_daily values ((now() at time zone 'Europe/Rome')::date,2,'free','hook','how',20000);
 do $$ begin perform public.record_onboarding_moves(2::smallint,'free','[["hook","how"]]');
@@ -16,6 +30,8 @@ do $$ declare u uuid:='00000000-0000-0000-0000-0000000000a1'; i int; begin
  perform public.record_onboarding_moves(1::smallint,'free','[["start","hook"],["start","hook"]]');
  assert (select runs from public.onboarding_funnel_daily where to_step='hook')=2,'hook 2';
  begin perform public.record_onboarding_moves(1::smallint,'free','[]'); raise exception 'bad'; exception when invalid_parameter_value then null; end;
+ begin perform public.record_onboarding_moves(1::smallint,'free',(select jsonb_agg('["start","hook"]'::jsonb) from generate_series(1,17)));
+  raise exception 'accepted 17 moves'; exception when invalid_parameter_value then null; end;
  begin perform public.record_onboarding_moves(1::smallint,'free','[["Start 1","x"]]'); raise exception 'bad'; exception when check_violation then null; end;
  -- One bad move refuses the whole call: free paywall, backwards, start past hook, unknown end, wrong mode end, unknown mode or version.
  declare c text[]; before bigint := (select sum(runs) from public.onboarding_funnel_daily); begin
@@ -29,6 +45,9 @@ do $$ declare u uuid:='00000000-0000-0000-0000-0000000000a1'; i int; begin
  perform public.record_onboarding_moves(1::smallint,'paid','[["start","hook"],["hook","preview"],["preview","paywall"],["paywall","paywall_closed"]]');
  assert (select count(*) from public.onboarding_funnel_daily where mode='paid')=4,'paid run';
  assert public.set_marketing_consent(u,false,'v1','it','settings')='unchanged';
+ -- Two choices of one person cannot overlap: the call holds a lock until its transaction ends.
+ assert exists(select 1 from pg_locks where locktype='advisory' and pid=pg_backend_pid() and granted),'advisory lock';
+ begin perform public.set_marketing_consent(u,true,'v1','fr','settings'); raise exception 'accepted language fr'; exception when check_violation then null; end;
  assert public.set_marketing_consent(u,true,'v1','it','onboarding')='recorded';
  assert public.set_marketing_consent(u,true,'v1','it','settings')='unchanged';
  assert public.set_marketing_consent(u,false,'v1','it','settings')='recorded';
@@ -66,4 +85,31 @@ do $$ begin assert (select count(*) from public.marketing_consent_events)=0,'cas
 -- Columns are pinned: any new one could identify a person and reopens the consent question.
 do $$ begin assert (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
   where table_schema='public' and table_name='onboarding_funnel_daily')=array['day','flow_version','mode','from_step','to_step','runs'],'columns'; end $$;
-select 'CHECKS PASSED 049'; rollback;
+rollback;
+
+-- Applying it while sign-ins hold auth.users: gives up after 3 s, leaves nothing behind, and works when repeated.
+set client_min_messages = warning;
+drop table public.onboarding_funnel_daily, public.marketing_consent_events;
+drop function public.record_onboarding_moves(smallint,text,jsonb), public.set_marketing_consent(uuid,boolean,text,text,text);
+\setenv PGHOST :HOST
+\setenv PGPORT :PORT
+\setenv PGUSER :USER
+\setenv PGDATABASE :DBNAME
+begin;
+lock table auth.users in row exclusive mode;
+\set applied `timeout 20 psql -X -q -v ON_ERROR_STOP=1 -f supabase/migrations/049_onboarding_funnel_and_marketing_consent.sql 2>&1`
+rollback;
+select set_config('check.applied', :'applied', false) \g /dev/null
+do $$ begin
+ assert current_setting('check.applied') like '%lock timeout%','no lock timeout: '||current_setting('check.applied');
+ assert to_regclass('public.onboarding_funnel_daily') is null and to_regclass('public.marketing_consent_events') is null
+  and to_regproc('public.record_onboarding_moves') is null and to_regproc('public.set_marketing_consent') is null,'left something behind';
+end $$;
+\ir ../migrations/049_onboarding_funnel_and_marketing_consent.sql
+\ir ../migrations/049_onboarding_funnel_and_marketing_consent.sql
+do $$ begin
+ perform public.record_onboarding_moves(1::smallint,'free','[["start","hook"]]');
+ assert (select runs from public.onboarding_funnel_daily)=1,'works after repeating';
+end $$;
+truncate public.onboarding_funnel_daily;
+select 'CHECKS PASSED 049';

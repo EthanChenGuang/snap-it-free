@@ -189,7 +189,13 @@ const variants = {
   free: { sha: head, funnel: true, paid: false },
   paid: { sha: head, funnel: true, paid: true },
   off: { sha: head, funnel: false, paid: false },
-  ...(args.baseline ? { baseline: { sha: git('rev-parse', args.baseline), funnel: false, paid: false } } : {}),
+  offPaid: { sha: head, funnel: false, paid: true },
+  ...(args.baseline
+    ? {
+        baseline: { sha: git('rev-parse', args.baseline), funnel: false, paid: false },
+        baselinePaid: { sha: git('rev-parse', args.baseline), funnel: false, paid: true },
+      }
+    : {}),
 };
 
 async function build(name, variant) {
@@ -252,10 +258,17 @@ const post = (app, body, headers = {}) =>
 // --- Browser ------------------------------------------------------------------------------------
 
 let browser;
+let cachingBrowser;
 const external = new Set();
 
-async function visitor(app, language, { init, search = '' } = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+/** `answers` maps a path to the reply the browser gets instead of the server's; null lets the request through. */
+async function visitor(app, language, { init, search = '', answers, from = browser } = {}) {
+  const context = await from.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+    // A service worker would answer some requests before they can be replaced.
+    serviceWorkers: answers ? 'block' : 'allow',
+  });
   await context.addCookies([{ name: 'sb-local-auth-token', value: 'must-not-be-sent', url: app.url }]);
   await context.addInitScript((lang) => {
     if (!localStorage.getItem('shoumanwu_app_preferences')) {
@@ -270,6 +283,9 @@ async function visitor(app, language, { init, search = '' } = {}) {
       return route.abort();
     },
   );
+  for (const [pathname, answer] of Object.entries(answers ?? {})) {
+    await context.route((url) => url.pathname === pathname, (route) => route.fulfill(answer(route.request())));
+  }
   const page = await context.newPage();
   await page.goto(`${app.url}/${search}`);
   const overlay = page.getByTestId('onboarding-overlay');
@@ -453,7 +469,85 @@ async function checkPaid() {
   const expected = total('paid', chain('start', 'hook', 'preview', 'paywall', 'paywall_closed'));
   same('browser: closing the paywall counts as leaving there', await settledRows(expected), expected);
   await v.context.close();
+  clearRows();
+  await Promise.all([backFromStripe(app, browser, 'loaded again'), backFromStripe(app, cachingBrowser, 'restored from the back/forward cache')]);
+  const once = total('paid', ...[1, 2].map(() => chain('start', 'hook', 'preview', 'paywall', 'checkout')));
+  same('browser: Back from Stripe and closing the paywall adds no second end, either way', await settledRows(once), once);
   app.stop();
+}
+
+/** Reaches the paywall, returns to it as after Google sign-in, goes to a stand-in for Stripe, presses Back and closes. */
+async function backFromStripe(app, from, how) {
+  const stripe = 'https://checkout.stripe.test/pay';
+  const v = await visitor(app, 'en', {
+    from,
+    answers: {
+      '/api/stripe/checkout': () => ({ json: { url: stripe } }),
+      '/pay': () => ({ contentType: 'text/html', body: '<title>stand-in</title>' }),
+    },
+  });
+  await v.leaveStep(v.overlay.getByRole('button', { name: 'Skip' }));
+  await v.leaveStep(v.page.getByTestId('preview-see-plans'));
+  await v.page.goto(`${app.url}/?onboarding=resume`);
+  await v.page.getByTestId('paywall-cta').click();
+  await v.page.waitForURL(stripe);
+  await v.page.goBack({ waitUntil: 'commit' });
+  await v.page.getByTestId('paywall-close').waitFor();
+  const type = await v.page.evaluate(() => performance.getEntriesByType('navigation')[0].type);
+  // A page from the cache keeps the type of its first load.
+  same(`browser: Back from Stripe, page ${how}`, type, how === 'loaded again' ? 'back_forward' : 'navigate');
+  await v.page.getByTestId('paywall-close').click();
+  await v.overlay.waitFor({ state: 'detached' });
+  await v.page.close();
+  await sleep(700);
+  await v.context.close();
+}
+
+/** Method, address with query, body and the headers that matter; build-specific file hashes removed. */
+const describeRequest = (r) =>
+  [r.method, r.path.replace(/([-.])[0-9a-f]{16,20}(?=[-.])/g, '$1HASH').replace(/_next\/static\/[\w-]{21}\//, '_next/static/BUILD/'),
+    `type=${r.headers['content-type'] ?? ''}`, `cookie=${Boolean(r.headers.cookie)}`, `referer=${(r.headers.referer ?? '').replace(/^http:\/\/[^/]+/, '')}`, r.body].join(' ');
+/** Generated ids count renders before this one, so they differ between two loads of the same build. */
+const pageOf = async (v) => (await v.overlay.evaluate((el) => el.outerHTML)).replace(/radix-_r_\w+_/g, 'radix-id');
+
+/** One slow visitor on the paid flow: paywall, sign-in notice, emailed link, close. */
+async function observePaid(variant) {
+  const app = await serve(variant, 'production');
+  const steps = {};
+  let link = null;
+  const v = await visitor(app, 'zh', {
+    answers: {
+      '/api/stripe/checkout': (request) => {
+        steps['checkout request'] = `${request.method()} ${request.postData()}`;
+        return { status: 401, json: { error: 'sign_in_required' } };
+      },
+      '/auth/v1/otp': (request) => {
+        if (request.method() === 'POST') link = new URL(request.url()).searchParams.get('redirect_to').replace(app.url, '');
+        return { json: {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } };
+      },
+    },
+  });
+  await v.page.waitForLoadState('networkidle');
+  await v.walkTo('preview', async (step) => void (steps[step] = await pageOf(v)));
+  await v.leaveStep(v.page.getByTestId('preview-see-plans'));
+  await v.page.waitForLoadState('networkidle');
+  steps.paywall = await pageOf(v);
+  await v.page.getByTestId('paywall-cta').click();
+  await v.page.getByTestId('paywall-sign-in').waitFor();
+  steps['sign-in notice'] = await pageOf(v);
+  await v.page.getByTestId('paywall-email-email').fill('nobody@example.invalid');
+  await v.page.getByTestId('paywall-email-send').click();
+  await v.page.getByTestId('paywall-email-sent').waitFor();
+  steps['emailed link'] = link;
+  await v.page.getByTestId('paywall-close').click();
+  await v.overlay.waitFor({ state: 'detached' });
+  await v.page.waitForLoadState('networkidle');
+  steps['address after closing'] = new URL(v.page.url()).pathname + new URL(v.page.url()).search;
+  const stored = await v.page.evaluate(() => Object.keys(localStorage).sort());
+  await v.page.close();
+  await v.context.close();
+  app.stop();
+  return { steps, stored, requests: app.requests.map(describeRequest).sort(), funnel: app.funnel().length };
 }
 
 /** What a visitor and the network see on a flag-off build. */
@@ -461,18 +555,17 @@ async function observe(variant) {
   const app = await serve(variant, 'production');
   const steps = {};
   const v = await visitor(app, 'zh');
-  await v.walkTo('account', async (step) => {
-    // Generated ids count renders before this one, so they differ between two loads of the same build.
-    steps[step] = (await v.overlay.evaluate((el) => el.outerHTML)).replace(/radix-_r_\w+_/g, 'radix-id');
-  });
+  await v.page.waitForLoadState('networkidle');
+  await v.walkTo('account', async (step) => void (steps[step] = await pageOf(v)));
   await v.page.getByTestId('account-skip').click();
   await v.overlay.waitFor({ state: 'detached' });
+  await v.page.waitForLoadState('networkidle');
   await v.page.close();
   await v.context.close();
+  const requests = app.requests.map(describeRequest).sort();
   const visitors = await walkVisitors(app, variant.name);
   await sleep(1000);
   await visitors.close();
-  const requests = [...new Set(app.requests.map((r) => `${r.method} ${r.path.split('?')[0]}`))].filter((r) => !r.includes('/_next/')).sort();
   const seen = { steps, requests, stored: visitors.stored, funnel: app.funnel().length };
   return { app, seen };
 }
@@ -480,36 +573,66 @@ async function observe(variant) {
 async function checkOff(storedWithFunnel) {
   clearRows();
   rpcCalls = 0;
-  // The baseline has no counting route, so both can be watched at the same time.
-  const [{ app, seen }, before] = await Promise.all([observe(variants.off), variants.baseline && observe(variants.baseline)]);
-  same('flag off: five visits send no counting request', seen.funnel, 0);
+  // The baseline has no counting route, so all can be watched at the same time.
+  const [{ app, seen }, paid, before, paidBefore] = await Promise.all([
+    observe(variants.off),
+    observePaid(variants.offPaid),
+    variants.baseline && observe(variants.baseline),
+    variants.baselinePaid && observePaid(variants.baselinePaid),
+  ]);
+  same('flag off: five free visits and a paid one send no counting request', seen.funnel + paid.funnel, 0);
   same('flag off: a hand-made post gets 204', (await post(app, VALID_FREE)).status, 204);
   same('flag off: zero rows', rows(), {});
   same('flag off: the database was never called', rpcCalls, 0);
   same('flag on leaves the same keys in browser storage as flag off', storedWithFunnel, seen.stored);
   app.stop();
-  if (!before) return;
+  if (!before) {
+    console.log('note: no --baseline, so "flag off behaves as before" was NOT compared');
+    return;
+  }
   before.app.stop();
-  same('flag off: same requests as the baseline', seen.requests, before.seen.requests);
-  same('flag off: same browser storage as the baseline', seen.stored, before.seen.stored);
-  same('flag off: same steps as the baseline', Object.keys(seen.steps), Object.keys(before.seen.steps));
-  const different = Object.keys(seen.steps).filter((step) => seen.steps[step] !== before.seen.steps[step]);
+  compare('free', seen, before.seen);
+  compare('paid', paid, paidBefore);
+}
+
+function compare(mode, now, before) {
+  const count = (list) => list.reduce((sum, r) => sum.set(r, (sum.get(r) ?? 0) + 1), new Map());
+  for (const [what, keep] of [
+    ['app requests (method, address, query, body, count)', (r) => !r.includes('/_next/')],
+    ['build file requests (names without hashes, count)', (r) => r.includes('/_next/')],
+  ]) {
+    const [a, b] = [count(now.requests.filter(keep)), count(before.requests.filter(keep))];
+    const different = [...new Set([...a.keys(), ...b.keys()])].filter((r) => a.get(r) !== b.get(r));
+    check(`flag off, ${mode}: same ${[...a.values()].reduce((x, y) => x + y, 0)} ${what} as the baseline`, different.length === 0,
+      different.map((r) => `now ${a.get(r) ?? 0}, baseline ${b.get(r) ?? 0}: ${r}`).join('\n     '));
+  }
+  same(`flag off, ${mode}: same browser storage as the baseline`, now.stored, before.stored);
+  same(`flag off, ${mode}: same steps as the baseline`, Object.keys(now.steps), Object.keys(before.steps));
+  const different = Object.keys(now.steps).filter((step) => now.steps[step] !== before.steps[step]);
   const firstDifference = (step) => {
-    const [a, b] = [seen.steps[step], before.seen.steps[step]];
+    const [a, b] = [now.steps[step] ?? '', before.steps[step] ?? ''];
     let i = 0;
-    while (a[i] === b[i]) i += 1;
+    while (i < a.length && a[i] === b[i]) i += 1;
     return `${step}: ...${a.slice(Math.max(0, i - 80), i + 160)}\n     baseline: ...${b.slice(Math.max(0, i - 80), i + 160)}`;
   };
-  check(`flag off: identical page content on all ${Object.keys(seen.steps).length} steps`, different.length === 0, different.map(firstDifference).join('\n     '));
+  check(`flag off, ${mode}: identical: ${Object.keys(now.steps).join(', ')}`, different.length === 0, different.map(firstDifference).join('\n     '));
 }
 
 try {
   console.log(`commit ${head}${args.baseline ? `, baseline ${variants.baseline.sha}` : ''}`);
   if (git('status', '--porcelain')) console.log('note: uncommitted changes are NOT part of this check');
-  await Promise.all([startDatabase(), ...Object.entries(variants).map(([name, variant]) => build(name, variant))]);
+  // Three builds at a time: more would only compete for the processor and memory.
+  const queue = Object.entries(variants);
+  const builder = async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) await build(...job);
+  };
+  await Promise.all([startDatabase(), builder(), builder(), builder()]);
   console.log(`built and started after ${Math.round(performance.now() / 1000)} s`);
   browser = await chromium.launch();
   cleanups.push(() => browser.close());
+  // Playwright switches the back/forward cache off; this one keeps it.
+  cachingBrowser = await chromium.launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+  cleanups.push(() => cachingBrowser.close());
   const stored = await checkFree();
   await checkPaid();
   await checkOff(stored);

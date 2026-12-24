@@ -1,6 +1,10 @@
 -- Phase 1 (onboarding funnel) and phase 4 (marketing opt-in), .planning/quick/261224-onboarding-funnel/PLAN.md.
 -- Aggregate onboarding counters (no person, device, session or time of day) and the marketing consent ledger.
 -- Additive only. Both tables are reachable by the service role alone.
+-- All or nothing: the reference to auth.users briefly blocks sign-ins, so this gives up after 3 s of waiting.
+-- After "canceling statement due to lock timeout" nothing has changed; run the whole file again.
+begin;
+set local lock_timeout = '3s';
 
 -- The checks list every accepted step, so the table stays small whatever a caller sends. Adding a step to the
 -- flow needs a new migration for these checks as well as a new flow version.
@@ -71,6 +75,7 @@ create index if not exists marketing_consent_events_user_idx on public.marketing
 alter table public.marketing_consent_events enable row level security;
 revoke all on public.marketing_consent_events from public, anon, authenticated, service_role;
 grant select on public.marketing_consent_events to service_role;
+revoke all on sequence public.marketing_consent_events_id_seq from public, anon, authenticated, service_role;
 
 -- Appends a row only when the choice changes. Withdrawing is never limited; granting is, at 10 a day.
 create or replace function public.set_marketing_consent(
@@ -100,3 +105,5 @@ end;
 $$;
 revoke all on function public.set_marketing_consent(uuid, boolean, text, text, text) from public, anon, authenticated;
 grant execute on function public.set_marketing_consent(uuid, boolean, text, text, text) to service_role;
+
+commit;

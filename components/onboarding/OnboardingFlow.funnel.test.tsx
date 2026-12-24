@@ -4,7 +4,9 @@ import { cleanup, click, flush, jsonResponse, render } from '@/components/test/r
 import { FUNNEL_ENDPOINT, areFunnelMovesValid, type FunnelMode, type FunnelMove } from '@/lib/analytics/onboarding-funnel';
 import { ONBOARDING_RESUME_STORAGE_KEY } from '@/lib/paywall/onboarding-flow';
 import type { AppLanguage } from '@/messages';
+import { writeFunnelOptOut } from '@/lib/analytics/onboarding-funnel-opt-out';
 import { OnboardingFlow } from './OnboardingFlow';
+import { PaywallScreen } from './PaywallScreen';
 
 const env = vi.hoisted(() => ({ user: null as null | { id: string }, push: true, emailRedirects: [] as string[] }));
 
@@ -127,11 +129,16 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   sessionStorage.clear();
   window.history.replaceState(null, '', '/');
 });
+
+/** The page as a new document that the browser loaded this way. */
+const loadedBy = (type: 'reload' | 'back_forward') =>
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type } as unknown as PerformanceEntry]);
 
 /** jsdom cannot navigate; everything else on location stays real. */
 function stubNavigation() {
@@ -229,6 +236,34 @@ describe('free flow', () => {
     expect(moves()).toEqual([['account', 'alerts'], ['alerts', 'finished']]);
   });
 
+  it('a reload past the account step does not count that step again', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('account');
+    env.user = { id: 'u1' };
+    await open();
+    await next();
+    await visibility('hidden');
+    await cleanup();
+    await visibility('visible');
+    loadedBy('reload');
+    await open();
+    await walkTo('alerts');
+    await next();
+    await flush();
+    expect(moves()).toEqual([['account', 'alerts']]);
+  });
+
+  it('a reload while signing in continues from account without a new start', async () => {
+    saveResume('account');
+    loadedBy('reload');
+    env.user = { id: 'u1' };
+    await open();
+    expect(screen()).toBe('account');
+    await next();
+    await visibility('hidden');
+    expect(moves()).toEqual([['account', 'alerts']]);
+  });
+
   it('the flow still finishes when every counting request fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
     const onFinish = await open();
@@ -324,6 +359,43 @@ describe('paid flow', () => {
     expect(batches).toHaveLength(sent);
   });
 
+  it('back from Google at the paywall continues from the paywall', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('paywall');
+    await open();
+    expect(screen()).toBe('paywall');
+    await click(byTestId('paywall-close'));
+    await flush();
+    expect(moves()).toEqual([['paywall', 'paywall_closed']]);
+  });
+
+  it.each(['restored from the back/forward cache', 'loaded again'])('Back from Stripe adds no second end when the page is %s', async (how) => {
+    stubNavigation();
+    checkout = () => jsonResponse(200, { url: 'https://checkout.stripe.test/c/1' });
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('paywall');
+    await open();
+    await click(byTestId('paywall-cta'));
+    await flush();
+    await visibility('hidden');
+    if (how === 'loaded again') {
+      await cleanup();
+      loadedBy('back_forward');
+      await visibility('visible');
+      await open();
+    } else {
+      await visibility('visible');
+      await act(async () => {
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      });
+    }
+    expect(screen()).toBe('paywall');
+    await click(byTestId('paywall-close'));
+    await flush();
+    await visibility('hidden');
+    expect(moves()).toEqual([['paywall', 'checkout']]);
+  });
+
   it('an existing subscriber ends as already_subscribed, on arrival or at checkout', async () => {
     stubNavigation();
     subscription = { signedIn: true, active: true };
@@ -359,13 +431,26 @@ describe('paid flow', () => {
     expect(realLocation.search).toBe('');
   });
 
-  it('with the flag off the emailed link is unchanged', async () => {
-    vi.stubEnv('NEXT_PUBLIC_ONBOARDING_FUNNEL_ENABLED', '');
+  it.each<[string, () => void]>([
+    ['the flag off', () => vi.stubEnv('NEXT_PUBLIC_ONBOARDING_FUNNEL_ENABLED', '')],
+    ['the opt-out', () => void writeFunnelOptOut(true)],
+    ['a Preview build', () => vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'preview')],
+  ])('with %s the emailed link does not name the step', async (_name, arrange) => {
+    arrange();
     checkout = () => jsonResponse(401, {});
     await openPaywall();
     await click(byTestId('paywall-cta'));
     await flush();
     expect(new URL(env.emailRedirects.at(-1)!).searchParams.get('next')).toBe('/?onboarding=resume');
     expect(batches).toEqual([]);
+  });
+
+  it.each([['/favorites', '/favorites'], [undefined, '/']])('the locked paywall (return path %s) links back to its own page', async (returnPath, expected) => {
+    checkout = () => jsonResponse(401, {});
+    await render(<PaywallScreen titleId="t" onFinish={() => {}} source="locked" returnPath={returnPath} />);
+    await flush();
+    await click(byTestId('paywall-cta'));
+    await flush();
+    expect(new URL(env.emailRedirects.at(-1)!).searchParams.get('next')).toBe(expected);
   });
 });

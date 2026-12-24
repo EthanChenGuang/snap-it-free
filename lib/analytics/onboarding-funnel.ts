@@ -2,6 +2,7 @@ import { readFunnelOptOut } from '@/lib/analytics/onboarding-funnel-opt-out';
 import {
   ONBOARDING_FORCE_PARAM,
   isOnboardingFlagEnabled,
+  isOnboardingResumeParam,
   isPaywallFlagEnabled,
   onboardingResumeStep,
 } from '@/lib/paywall/gate';
@@ -72,6 +73,7 @@ export type FunnelRun = {
   end: (end: FunnelEnd) => void;
   /** Sends the moves not sent yet. */
   flush: () => void;
+  isCounting: () => boolean;
 };
 
 type FunnelRunOptions = {
@@ -114,6 +116,7 @@ export function createFunnelRun({ mode, from, mayCount, send }: FunnelRunOptions
       flush();
     },
     flush,
+    isCounting: () => !over && mayCount(),
   };
 }
 
@@ -142,6 +145,11 @@ function sendMoves(mode: FunnelMode, moves: FunnelMove[]): void {
   }
 }
 
+function wasReloadedOrRevisited(): boolean {
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  return entry?.type === 'reload' || entry?.type === 'back_forward';
+}
+
 /**
  * Starts counting this opening of the flow, or returns null when it must not be counted.
  * `savedScreen` is the step the flow resumes at in this tab, if any.
@@ -158,6 +166,10 @@ export function startFunnelRun({
   // `?onboarding=1` is testing.
   if (new URLSearchParams(search).get(ONBOARDING_FORCE_PARAM) === '1') return null;
   if (!mayCountHere()) return null;
+
+  // The resume address stays until the flow ends, so loading it again would count the same steps twice. Only a
+  // saved `account` is safe: it is written just before leaving to sign in.
+  if (isOnboardingResumeParam(search) && savedScreen !== 'account' && wasReloadedOrRevisited()) return null;
 
   let from: 'start' | FunnelStep = 'start';
   if (savedScreen) {
