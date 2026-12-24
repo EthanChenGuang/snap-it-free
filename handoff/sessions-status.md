@@ -18,7 +18,8 @@
 | session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | re-check passed; five low findings being fixed | new head, then train 3 |
 | session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | reported: merge with the flag off | archive once idle |
 | session_01X342si8ckSDnqxx4kuFGPB | train builder | ci/merge-train-2 | b34e21a1706ff77664bba50a6c9d3b7ddcd6b2cb | archived, PR 18 verified | PR 17, owner steps, owner approval |
-| session_01X342siYpXf1kYGpF9SUpTv | executor | exec/small-fixes | c38376c32b98f25b216ae76b883d770306afd080 | verified at a27773a1898070706981e3f7a2600d1369e58745; writing migration 051 | new head, then review |
+| session_01X342siYpXf1kYGpF9SUpTv | executor | exec/small-fixes | c38376c32b98f25b216ae76b883d770306afd080 | verified at a27773a1898070706981e3f7a2600d1369e58745; ON HOLD with an unpushed commit, do not archive | owner database step |
+| see ledger 13:16Z | reviewer | review/small-fixes | a27773a1898070706981e3f7a2600d1369e58745 | started | its report |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. 050 small-fixes (storage limits). 051 small-fixes (table grants). Next free: 052.
 
