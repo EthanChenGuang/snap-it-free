@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 import { defaultCache } from '@serwist/next/worker';
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist';
-import { CacheExpiration, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist } from 'serwist';
-import { isApiRequest, isCacheableApiRequest } from '@/lib/pwa/api-cache';
+import { CacheExpiration, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, type RuntimeCaching, type SerwistPlugin } from 'serwist';
+import { isSignInCookie, storageRule, type StorageRule } from '@/lib/pwa/cache-rules';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -12,8 +12,42 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-/** Where `defaultCache` kept every /api/ answer for a day, also those of a signed-in person. */
-const OLD_API_CACHE = 'apis';
+const DAY = 24 * 60 * 60;
+
+/** False when it cannot be told: browsers without `cookieStore` in workers store nothing that depends on it. */
+async function isSignedOut(): Promise<boolean> {
+  try {
+    const { cookieStore } = self as unknown as { cookieStore: { getAll: () => Promise<{ name?: string }[]> } };
+    return !(await cookieStore.getAll()).some(({ name }) => isSignInCookie(name ?? ''));
+  } catch {
+    return false;
+  }
+}
+
+/** Stores an answer only when the visitor was signed out both when asking and when the answer came. */
+const onlySignedOut: SerwistPlugin = {
+  handlerWillStart: async ({ state }) => {
+    if (state) state.signedOut = await isSignedOut();
+  },
+  cacheWillUpdate: async ({ response, state }) =>
+    response.status === 200 && state?.signedOut === true && (await isSignedOut()) ? response : null,
+};
+
+type Target = Parameters<Extract<RuntimeCaching['matcher'], (...args: never[]) => unknown>>[0];
+const has = (...rules: StorageRule[]) => ({ url, sameOrigin }: Target) => rules.includes(storageRule(url, sameOrigin));
+
+/** Next.js asks for the same page as HTML, as data (RSC) and as a prefetch. Kept apart, with the limits of `defaultCache`. */
+function pageRules(rule: StorageRule, plugins: SerwistPlugin[]): RuntimeCaching[] {
+  const isRsc = ({ request }: Target) => request.headers.get('RSC') === '1';
+  const isPrefetch = ({ request }: Target) => request.headers.get('Next-Router-Prefetch') === '1';
+  const store = (cacheName: string) =>
+    new NetworkFirst({ cacheName, plugins: [new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: DAY }), ...plugins] });
+  return [
+    { matcher: (target) => has(rule)(target) && isRsc(target) && isPrefetch(target), handler: store('public-pages-rsc-prefetch') },
+    { matcher: (target) => has(rule)(target) && isRsc(target), handler: store('public-pages-rsc') },
+    { matcher: has(rule), handler: store('public-pages') },
+  ];
+}
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -22,25 +56,38 @@ const serwist = new Serwist({
   navigationPreload: true,
   runtimeCaching: [
     {
-      // Same settings as the /api/ rule in `defaultCache`, which these two entries replace.
-      matcher: isCacheableApiRequest,
+      matcher: has('public-api'),
       handler: new NetworkFirst({
         cacheName: 'public-apis',
-        plugins: [new ExpirationPlugin({ maxEntries: 16, maxAgeSeconds: 24 * 60 * 60, maxAgeFrom: 'last-used' })],
+        plugins: [new ExpirationPlugin({ maxEntries: 16, maxAgeSeconds: DAY, maxAgeFrom: 'last-used' })],
         networkTimeoutSeconds: 10,
       }),
     },
-    { matcher: isApiRequest, handler: new NetworkOnly() },
+    ...pageRules('public-page', []),
+    ...pageRules('if-signed-out', [onlySignedOut]),
+    {
+      matcher: has('public-file'),
+      handler: new NetworkFirst({
+        cacheName: 'public-files',
+        plugins: [new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 60 * 60 })],
+        networkTimeoutSeconds: 10,
+      }),
+    },
+    { matcher: has('never'), handler: new NetworkOnly() },
+    // Only `static` addresses get this far.
     ...defaultCache,
   ],
 });
 
 serwist.addEventListeners();
 
+/** Where `defaultCache` kept /api/ answers, pages and answers of other sites, also those of a signed-in person. */
+const OLD_CACHES = ['apis', 'others', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'cross-origin', 'next-data', 'static-data-assets'];
+
 // Removes what earlier workers stored, with the list of addresses kept beside it.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    Promise.all([caches.delete(OLD_API_CACHE), new CacheExpiration(OLD_API_CACHE, { maxEntries: 1 }).delete()]),
+    Promise.all(OLD_CACHES.flatMap((name) => [caches.delete(name), new CacheExpiration(name, { maxEntries: 1 }).delete()])),
   );
 });
 
