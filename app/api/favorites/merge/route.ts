@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/supabase/auth';
 import { restErrorResponse } from '@/lib/supabase/rest-error';
 import { withRestRetry } from '@/lib/supabase/rest-retry';
 import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 
 /** Postgres: foreign key violation. */
 const LISTING_IS_GONE = '23503';
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Signed in as someone else' }, { status: 409 });
   }
   if (listingIds.length === 0) {
-    return NextResponse.json({ ok: true, merged: 0 });
+    return NextResponse.json({ ok: true, merged: 0, gone: [] });
   }
 
   const supabase = await createClient();
@@ -45,15 +46,18 @@ export async function POST(request: Request) {
 
   const { error } = await save(listingIds);
   if (error?.code !== LISTING_IS_GONE) {
-    return error ? restErrorResponse(error) : NextResponse.json({ ok: true, merged: listingIds.length });
+    return error ? restErrorResponse(error) : NextResponse.json({ ok: true, merged: listingIds.length, gone: [] });
   }
 
-  // One listing that was deleted meanwhile must not keep the others out.
-  let merged = 0;
-  for (const listingId of listingIds) {
-    const { error: oneError } = await save([listingId]);
-    if (!oneError) merged += 1;
-    else if (oneError.code !== LISTING_IS_GONE) return restErrorResponse(oneError);
+  // One listing that was deleted meanwhile must not keep the others out. The service role is asked which exist:
+  // the person's own rights hide listings that are expired or reserved, and those are not gone.
+  const { data, error: lookupError } = await createServiceClient().from('listings').select('id').in('id', listingIds);
+  if (lookupError) return restErrorResponse(lookupError);
+  const existing = new Set((data ?? []).map((row) => String(row.id)));
+  const [kept, gone] = [listingIds.filter((id) => existing.has(id.toLowerCase())), listingIds.filter((id) => !existing.has(id.toLowerCase()))];
+  if (kept.length > 0) {
+    const { error: secondError } = await save(kept);
+    if (secondError) return restErrorResponse(secondError);
   }
-  return NextResponse.json({ ok: true, merged });
+  return NextResponse.json({ ok: true, merged: kept.length, gone });
 }

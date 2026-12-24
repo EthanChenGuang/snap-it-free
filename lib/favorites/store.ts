@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import {
   FAVORITES_CHANGE_EVENT,
+  LISTING_ID,
   addUnsent,
   adoptGuestFavorites,
   confirmUnsent,
@@ -20,7 +21,7 @@ import {
  * - With an account, the server's list lives in memory only. The device keeps just the changes the server has not
  *   confirmed, each marked with its person. Shown = the server's list plus that person's unconfirmed changes.
  * - Signing in turns the ids saved without an account into unconfirmed likes of that person.
- * - `sync` is the one way to the server: first send the unconfirmed changes, then read the list. A change leaves the
+ * - `sync` is the one way to the server: first send the unconfirmed changes, then read the list if needed. A change leaves the
  *   device only when the server has confirmed it, so a failure, a reload or a second tab cannot lose it.
  * - A session that cannot be read is neither signed in nor signed out: nothing is moved, deleted or accepted.
  */
@@ -35,8 +36,8 @@ export type FavoritesSnapshot = {
   status: 'loading' | 'ready' | 'error';
 };
 
-/** `kept`: on this device, not in the account yet. `refused`: nothing was changed. */
-export type FavoriteChange = { favorited: boolean; result: 'saved' | 'kept' | 'refused' };
+/** `kept`: on this device, not in the account yet. `refused`: nothing was changed. `superseded`: a later tap decides. */
+export type FavoriteChange = { favorited: boolean; result: 'saved' | 'kept' | 'refused' | 'superseded' };
 
 const SERVER_SNAPSHOT: FavoritesSnapshot = {
   favoriteIds: [],
@@ -47,9 +48,9 @@ const SERVER_SNAPSHOT: FavoritesSnapshot = {
 };
 
 const REQUEST_TIMEOUT_MS = 10_000;
-/** The server may have to save them one by one, within the time limit above. */
-const MAX_IDS_PER_REQUEST = 50;
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const MAX_IDS_PER_REQUEST = 100;
+/** Renewing an expired session can take long. A tap of a person who is known waits no longer than this. */
+const SESSION_WAIT_MS = 300;
 
 // Module singleton: every FavoriteButton shares one session lookup, one list and one auth subscription.
 // Per-hook instances flooded the dev server with a request per rendered card (ERR_INSUFFICIENT_RESOURCES).
@@ -62,6 +63,9 @@ let remoteIds: Set<string> | null = null;
 let inFlight: AbortController | null = null;
 let lastSync: Promise<void> = Promise.resolve();
 let waitingSync: Promise<void> | null = null;
+let readAgain = false;
+/** Counts the taps per listing, to know the last one. */
+const taps = new Map<string, number>();
 
 function publish(status: FavoritesSnapshot['status'] = snapshot.status): void {
   let favoriteIds: string[] = [];
@@ -129,33 +133,34 @@ async function request<T>(input: string, init: RequestInit = {}): Promise<T> {
   }
 }
 
-/** `owner` lets the server refuse a request that arrives with another person's session. */
-async function sendUnsent(owner: string): Promise<void> {
-  const confirm = (ids: string[], liked: boolean) => {
-    for (const id of ids) {
-      if (userId === owner && remoteIds) remoteIds[liked ? 'add' : 'delete'](id);
-      confirmUnsent(owner, id, liked);
-    }
-  };
-  const changes = Object.entries(readUnsent(owner));
-  // The server could never accept these.
-  for (const [id, liked] of changes) if (!UUID.test(id)) confirmUnsent(owner, id, liked);
-  const ids = (liked: boolean) => changes.filter(([id, value]) => value === liked && UUID.test(id)).map(([id]) => id);
-
-  const likes = ids(true);
-  for (let i = 0; i < likes.length; i += MAX_IDS_PER_REQUEST) {
-    const listingIds = likes.slice(i, i + MAX_IDS_PER_REQUEST);
-    await request('/api/favorites/merge', {
+/** Sends one kind of change. `owner` lets the server refuse a request that arrives with another person's session. */
+async function send(owner: string, ids: string[], liked: boolean): Promise<void> {
+  const gone = new Set<string>();
+  if (liked) {
+    const answer = await request<{ gone?: string[] }>('/api/favorites/merge', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ owner, listingIds }),
+      body: JSON.stringify({ owner, listingIds: ids }),
     });
-    confirm(listingIds, true);
+    for (const id of answer.gone ?? []) gone.add(id);
+  } else {
+    await request(`/api/favorites?listingId=${encodeURIComponent(ids[0])}&owner=${encodeURIComponent(owner)}`, { method: 'DELETE' });
   }
-  for (const id of ids(false)) {
-    await request(`/api/favorites?listingId=${encodeURIComponent(id)}&owner=${encodeURIComponent(owner)}`, { method: 'DELETE' });
-    confirm([id], false);
+  for (const id of ids) {
+    if (userId === owner && remoteIds) remoteIds[liked && !gone.has(id) ? 'add' : 'delete'](id);
+    confirmUnsent(owner, id, liked);
   }
+}
+
+async function sendUnsent(owner: string): Promise<void> {
+  const changes = Object.entries(readUnsent(owner));
+  // The server could never accept these.
+  for (const [id, liked] of changes) if (!LISTING_ID.test(id)) confirmUnsent(owner, id, liked);
+  const ids = (liked: boolean) => changes.filter(([id, value]) => value === liked && LISTING_ID.test(id)).map(([id]) => id);
+
+  const likes = ids(true);
+  for (let i = 0; i < likes.length; i += MAX_IDS_PER_REQUEST) await send(owner, likes.slice(i, i + MAX_IDS_PER_REQUEST), true);
+  for (const id of ids(false)) await send(owner, [id], false);
 }
 
 async function readRemote(owner: string): Promise<void> {
@@ -166,21 +171,29 @@ async function readRemote(owner: string): Promise<void> {
 }
 
 async function syncOnce(): Promise<void> {
+  const read = readAgain;
+  readAgain = false;
   if (!(await resolveUser()) && userId === undefined) return publish('error');
   if (typeof userId !== 'string') return publish('ready');
   const owner = userId;
   try {
     adoptGuestFavorites(owner);
+  } catch {
+    // The device is full. They stay the guest's until there is room.
+  }
+  try {
     await sendUnsent(owner);
   } catch {
     // Kept on the device; sent again with the next sync.
   }
   // Pages without hearts only send.
   if (listeners.size === 0 || userId !== owner) return publish();
-  try {
-    await readRemote(owner);
-  } catch {
-    // Shown as an error below, unless an earlier list is there.
+  if (read || !remoteIds) {
+    try {
+      await readRemote(owner);
+    } catch {
+      // Shown as an error below, unless an earlier list is there.
+    }
   }
   if (userId === owner) publish(remoteIds ? 'ready' : 'error');
 }
@@ -200,8 +213,9 @@ async function lockedSync(): Promise<void> {
   }
 }
 
-/** Sends and reads. Calls made while one is waiting to start share it. */
-function sync(): Promise<void> {
+/** Sends, and reads the list unless it is known and `read` is false. Calls made while one is waiting to start share it. */
+function sync(read = true): Promise<void> {
+  readAgain ||= read;
   waitingSync ??= lastSync = lastSync.then(async () => {
     waitingSync = null;
     await lockedSync().catch(() => publish(remoteIds ? 'ready' : 'error'));
@@ -270,18 +284,57 @@ export function getServerFavoritesSnapshot(): FavoritesSnapshot {
 
 async function setFavorite(id: string, liked: boolean): Promise<FavoriteChange> {
   startFavorites();
-  if (getSupabaseEnv()) await resolveUser();
-  if (userId === undefined) return { favorited: !liked, result: 'refused' };
-  if (userId === null) {
-    const others = readFavoriteIds().filter((item) => item !== id);
-    writeFavoriteIds(liked ? [...others, id] : others);
-    return { favorited: liked, result: 'saved' };
+  const tap = (taps.get(id) ?? 0) + 1;
+  taps.set(id, tap);
+  const superseded = () => taps.get(id) !== tap;
+  const refused: FavoriteChange = { favorited: !liked, result: 'refused' };
+
+  if (getSupabaseEnv()) {
+    const resolved = resolveUser();
+    await (userId === undefined ? resolved : Promise.race([resolved, new Promise((resolve) => setTimeout(resolve, SESSION_WAIT_MS))]));
   }
+  if (superseded()) return { favorited: liked, result: 'superseded' };
+  if (userId === undefined) return refused;
+  if (userId === null) {
+    try {
+      const others = readFavoriteIds().filter((item) => item !== id);
+      writeFavoriteIds(liked ? [...others, id] : others);
+      return { favorited: liked, result: 'saved' };
+    } catch {
+      return refused;
+    }
+  }
+
   const owner = userId;
-  addUnsent(owner, id, liked);
+  try {
+    addUnsent(owner, id, liked);
+  } catch {
+    // The device is full: only the account can keep it.
+    return (await sendNow(owner, id, liked)) ? { favorited: liked, result: 'saved' } : refused;
+  }
   publish();
-  await sync();
-  return { favorited: liked, result: id in readUnsent(owner) ? 'kept' : 'saved' };
+  await sync(false);
+  if (superseded()) return { favorited: liked, result: 'superseded' };
+  if (id in readUnsent(owner)) return { favorited: liked, result: 'kept' };
+  // The listing no longer exists.
+  if (liked && userId === owner && remoteIds && !remoteIds.has(id)) return refused;
+  return { favorited: liked, result: 'saved' };
+}
+
+/** In turn with the syncs. Returns whether the server confirmed it. */
+function sendNow(owner: string, id: string, liked: boolean): Promise<boolean> {
+  const sent = lastSync.then(async () => {
+    try {
+      await send(owner, [id], liked);
+      confirmUnsent(owner, id, !liked);
+      publish();
+      return !liked || !remoteIds || remoteIds.has(id);
+    } catch {
+      return false;
+    }
+  });
+  lastSync = sent.then(() => {});
+  return sent;
 }
 
 export function toggleFavorite(id: string, currentlyFavorited: boolean): Promise<FavoriteChange> {
@@ -301,5 +354,7 @@ export function __resetFavoritesStoreForTests(): void {
   remoteIds = null;
   lastSync = Promise.resolve();
   waitingSync = null;
+  readAgain = false;
+  taps.clear();
   listeners.clear();
 }

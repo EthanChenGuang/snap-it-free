@@ -87,8 +87,10 @@ export function FavoriteButton({
 
     const wasFavorited = favorited;
     setPendingFavorited(!wasFavorited);
-    const { favorited: nowFavorited, result } = await toggle(listingId, wasFavorited);
-    setPendingFavorited(nowFavorited);
+    const { result } = await toggle(listingId, wasFavorited);
+    if (result === 'superseded') return;
+    // The store knows best: another tab may have changed it meanwhile.
+    setPendingFavorited(null);
     if (result === 'kept') toast(messages.favorites.notSynced);
     if (result === 'refused') toast(messages.favorites.loadError);
   };

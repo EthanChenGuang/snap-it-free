@@ -4,13 +4,17 @@ import { readFavoriteIds, readUnsent, writeFavoriteIds } from './storage';
 const auth = vi.hoisted(() => ({
   userId: null as string | null,
   error: null as Error | null,
+  wait: null as Promise<void> | null,
   listeners: new Set<(event: string, session: unknown) => void>(),
 }));
 vi.mock('@/lib/supabase/env', () => ({ getSupabaseEnv: () => true }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
     auth: {
-      getSession: async () => ({ data: { session: auth.userId && !auth.error ? { user: { id: auth.userId } } : null }, error: auth.error }),
+      getSession: async () => {
+        if (auth.wait) await auth.wait;
+        return { data: { session: auth.userId && !auth.error ? { user: { id: auth.userId } } : null }, error: auth.error };
+      },
       onAuthStateChange: (listener: (event: string, session: unknown) => void) => {
         auth.listeners.add(listener);
         return { data: { subscription: { unsubscribe: () => auth.listeners.delete(listener) } } };
@@ -52,7 +56,10 @@ const server = vi.fn(async (input: string, init: RequestInit = {}) => {
   const body = init.body ? (JSON.parse(String(init.body)) as { owner: string; listingIds: string[] }) : null;
   if ((body?.owner ?? url.searchParams.get('owner')) !== user) return new Response('{}', { status: 409 });
   if (method === 'DELETE') account(user).delete(url.searchParams.get('listingId')!);
-  else for (const one of body!.listingIds) if (one !== GONE) account(user).add(one);
+  else {
+    for (const one of body!.listingIds) if (one !== GONE) account(user).add(one);
+    return Response.json({ ok: true, gone: body!.listingIds.filter((one) => one === GONE) });
+  }
   return Response.json({ ok: true });
 });
 
@@ -83,6 +90,7 @@ beforeEach(() => {
   accounts.clear();
   auth.userId = null;
   auth.error = null;
+  auth.wait = null;
   auth.listeners.clear();
   log = [];
   fail = new Set();
@@ -91,7 +99,15 @@ beforeEach(() => {
   vi.stubGlobal('fetch', server);
   reset();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+/** The device has no room for anything new. */
+const fillStorage = () =>
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
 
 describe('items saved without an account', () => {
   it.each([true, false])('reach the account at sign-in, sent before the list is read (page with hearts: %s)', async (hearts) => {
@@ -153,13 +169,13 @@ describe('items saved without an account', () => {
     expect([...account('A')]).toEqual([X]);
   });
 
-  it('are sent in portions the server accepts, without ids it never could', async () => {
-    writeFavoriteIds(['not-an-id', ...Array.from({ length: 60 }, (_, n) => id(1000 + n))]);
+  it('are sent in portions, without ids it never could', async () => {
+    writeFavoriteIds(['not-an-id', ...Array.from({ length: 130 }, (_, n) => id(1000 + n))]);
     auth.userId = 'A';
     await open(false);
     const sizes = server.mock.calls.map(([, init]) => (JSON.parse(String(init!.body)) as { listingIds: string[] }).listingIds.length);
-    expect(sizes).toEqual([50, 10]);
-    expect(account('A').size).toBe(60);
+    expect(sizes).toEqual([100, 30]);
+    expect(account('A').size).toBe(130);
     expect(readUnsent('A')).toEqual({});
   });
 });
@@ -258,6 +274,162 @@ describe('a change by a signed-in person', () => {
     window.dispatchEvent(new StorageEvent('storage', { key: `shoumanwu_favorites_unsent:A:${Z}`, oldValue: '1', newValue: null }));
     expect(shown()).toEqual([Y, Z]);
     expect(Object.keys(localStorage)).toEqual(key);
+  });
+});
+
+describe('what one action costs', () => {
+  beforeEach(async () => {
+    auth.userId = 'A';
+    await open();
+    log = [];
+  });
+
+  it('is one request for a like and one for a removal', async () => {
+    await toggleFavorite(X, false);
+    expect(log).toEqual(['POST']);
+    await toggleFavorite(X, true);
+    expect(log).toEqual(['POST', 'DELETE']);
+  });
+
+  it('includes reading the list when that failed before', async () => {
+    account('A').add(Y);
+    fail.add('GET');
+    await reload();
+    fail.clear();
+    log = [];
+    await toggleFavorite(X, false);
+    expect(log).toEqual(['POST', 'GET']);
+    expect(shown()).toEqual([X, Y]);
+  });
+});
+
+describe('quick taps on one heart', () => {
+  it.each([2, 3])('report only the last of %i, and never a change that is merely waiting', async (taps) => {
+    auth.userId = 'A';
+    await open();
+    let release = () => {};
+    hold = new Promise((resolve) => (release = resolve));
+    const results = Array.from({ length: taps }, (_, i) => toggleFavorite(X, i % 2 === 1));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    hold = null;
+    release();
+    const liked = taps % 2 === 1;
+    expect((await Promise.all(results)).map((r) => r.result)).toEqual([...Array(taps - 1).fill('superseded'), 'saved']);
+    expect(shown()).toEqual(liked ? [X] : []);
+    expect([...account('A')]).toEqual(liked ? [X] : []);
+    expect(readUnsent('A')).toEqual({});
+  });
+
+  it('report the last one as kept when the server refuses', async () => {
+    auth.userId = 'A';
+    await open();
+    fail.add('POST');
+    const results = await Promise.all([toggleFavorite(X, false), toggleFavorite(X, true), toggleFavorite(X, false)]);
+    expect(results.map((r) => r.result)).toEqual(['superseded', 'superseded', 'kept']);
+  });
+});
+
+describe('when the device is full', () => {
+  it('a like of a signed-in person is sent at once', async () => {
+    auth.userId = 'A';
+    account('A').add(Y);
+    await open();
+    log = [];
+    fillStorage();
+    expect(await toggleFavorite(X, false)).toEqual({ favorited: true, result: 'saved' });
+    expect(await toggleFavorite(Y, true)).toEqual({ favorited: false, result: 'saved' });
+    expect(log).toEqual(['POST', 'DELETE']);
+    expect([...account('A')]).toEqual([X]);
+    expect(shown()).toEqual([X]);
+  });
+
+  it('and does not look saved when the server refuses it too', async () => {
+    auth.userId = 'A';
+    await open();
+    fillStorage();
+    fail.add('POST');
+    expect(await toggleFavorite(X, false)).toEqual({ favorited: false, result: 'refused' });
+    expect(shown()).toEqual([]);
+  });
+
+  it('a like without an account does not look saved', async () => {
+    await open();
+    fillStorage();
+    expect(await toggleFavorite(X, false)).toEqual({ favorited: false, result: 'refused' });
+    expect(shown()).toEqual([]);
+  });
+
+  it('items saved without an account stay whole, and changes already waiting are still sent', async () => {
+    auth.userId = 'A';
+    await open();
+    fail.add('POST');
+    await toggleFavorite(X, false);
+    fail.clear();
+    writeFavoriteIds([Y, Z]);
+    let room = 1;
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (room-- <= 0) throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, key, value);
+    });
+    await refreshFavorites();
+    expect(readFavoriteIds()).toEqual([Y, Z]);
+    expect(readUnsent('A')).toEqual({});
+    expect([...account('A')]).toEqual([X]);
+  });
+});
+
+describe('ids the server cannot use', () => {
+  it('an unusual one does not keep the others out, and one that is gone does not look saved', async () => {
+    writeFavoriteIds(['11111111-1111-1111-1111-111111111111', X, GONE]);
+    auth.userId = 'A';
+    await open(false);
+    subscribeFavorites(() => {});
+    await settle();
+    expect(account('A').has(X)).toBe(true);
+    expect(shown()).not.toContain(GONE);
+    expect(await toggleFavorite(GONE, false)).toEqual({ favorited: false, result: 'refused' });
+    expect(shown()).not.toContain(GONE);
+    expect(readUnsent('A')).toEqual({});
+  });
+});
+
+describe('the lock between tabs', () => {
+  const locks = (request: (...args: never[]) => Promise<unknown>) => vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { locks: { request } }));
+
+  it('is held while sending and reading', async () => {
+    const order: string[] = [];
+    locks(async (_name: string, _options: unknown, work: () => Promise<unknown>) => {
+      order.push('lock');
+      await work();
+      order.push(...log, 'unlock');
+    });
+    writeFavoriteIds([X]);
+    auth.userId = 'A';
+    await open();
+    expect(order).toEqual(['lock', 'POST', 'GET', 'unlock']);
+  });
+
+  it('is passed by when another tab never lets go', async () => {
+    locks(async () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    });
+    writeFavoriteIds([X]);
+    auth.userId = 'A';
+    await open();
+    expect([...account('A')]).toEqual([X]);
+    expect(getFavoritesSnapshot()).toMatchObject({ status: 'ready', favoriteIds: [X] });
+  });
+});
+
+describe('a session that is slow to answer', () => {
+  it('does not hold up a like of a person who is known', async () => {
+    auth.userId = 'A';
+    await open();
+    auth.wait = new Promise(() => {});
+    void toggleFavorite(X, false);
+    await vi.waitFor(() => expect(readUnsent('A')).toEqual({ [X]: true }));
+    expect(shown()).toEqual([X]);
   });
 });
 

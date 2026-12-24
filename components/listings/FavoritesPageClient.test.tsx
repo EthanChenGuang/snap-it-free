@@ -89,6 +89,18 @@ describe('FavoritesPageClient', () => {
     expect(text()).not.toContain(copy.loadError);
   });
 
+  it('reads the list again when it is opened from a page that already had one, once', async () => {
+    answer('b1');
+    await mount();
+    expect(request).toHaveBeenCalledTimes(1);
+    await cleanup();
+    answer('b1', 'b2'); // saved on another device meanwhile
+    request.mockClear();
+    await mount();
+    expect(text()).toContain('card b2');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('gives both requests a time limit', async () => {
     answer('b1');
     await mount();
