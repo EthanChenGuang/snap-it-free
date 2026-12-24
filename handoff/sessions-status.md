@@ -18,7 +18,7 @@
 | session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | fixed, verified, head b8c4de13ae01d1bf04d656098ea9105aafa61cd7 | re-check |
 | session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | re-check running | its report |
 | session_01X342si8ckSDnqxx4kuFGPB | train builder | ci/merge-train-2 | b34e21a1706ff77664bba50a6c9d3b7ddcd6b2cb | archived, PR 18 verified | PR 17, owner steps, owner approval |
-| session_01X342siYpXf1kYGpF9SUpTv | executor | exec/small-fixes | c38376c32b98f25b216ae76b883d770306afd080 | started | its report, then reviewer |
+| session_01X342siYpXf1kYGpF9SUpTv | executor | exec/small-fixes | c38376c32b98f25b216ae76b883d770306afd080 | verified, one more small fix running | new head, then review |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. 050 small-fixes (storage limits). Next free: 051.
 
