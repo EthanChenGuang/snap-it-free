@@ -27,3 +27,8 @@
 - Owner prefers large, high-resolution listing photos (looks more premium). Featured picks
   (AI cutouts, branch `claude/featured-picks`) were tried and rejected by the owner: cutouts of
   worn free items still look cheap. Do not revive that direction.
+
+## Orchestrator
+
+When the owner asks you to act as orchestrator (调度员), use the `orchestrator` skill
+and read `.claude/rules/orchestrator-overlay.md` first. Child sessions follow their brief.
