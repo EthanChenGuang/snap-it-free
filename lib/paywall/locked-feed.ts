@@ -25,7 +25,7 @@ export function lockedFeedHasActiveFilters(applied: FilterPrefs, searchQuery: st
 
 /**
  * Real teaser for the locked home feed. Search/filters only change count + photo URLs.
- * Empty rows (044 RLS, missing env) keep the SSR teaser — never a fabricated filtered count.
+ * Empty rows (048 RLS, missing env) keep the SSR teaser — never a fabricated filtered count.
  */
 export function lockedTeaserForFilters(input: LockedTeaserFilterInput): PaywallTeaser {
   if (input.rows.length === 0) return input.fallback;

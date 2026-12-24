@@ -5,7 +5,7 @@ export type SubscriptionRow = {
   past_due_since?: string | null;
 };
 
-/** Must match public.has_active_subscription() in supabase/migrations/044_listings_paywall_rls.sql. */
+/** Must match public.has_active_subscription() in supabase/migrations/048_listings_paywall_rls.sql. */
 export const PAST_DUE_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
 
 const ENTITLED_STATUSES = new Set(['active', 'trialing']);

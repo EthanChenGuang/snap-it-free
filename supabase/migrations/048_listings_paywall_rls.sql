@@ -1,5 +1,7 @@
 -- Hard paywall at the data layer (decided by Guang 2026-10-25, confirmed 23:14 Rome: "1-6 按推荐做").
--- GO-LIVE ONLY: apply together with NEXT_PUBLIC_PAYWALL_ENABLED=true, never before. Requires 042 and 043.
+-- GO-LIVE ONLY: apply together with NEXT_PUBLIC_PAYWALL_ENABLED=true, never before. Requires 042, 043
+-- and 045 (listings.appeal_score). Numbered 044 until 2026-12-24; comments in 043 and 045 still use that number.
+-- Safe to run twice. Never re-run 045 after this file: 045 recreates listings_public without the gate.
 --
 -- Afterwards the anon key and signed-in non-subscribers read no listing rows through PostgREST. A row is
 -- readable by its own author, or by a user whose subscription is active/trialing (period not ended) or
@@ -76,7 +78,7 @@ select
   posted_at,
   expires_at,
   status,
-  appeal_score -- added by 045; keep it when 044 is applied after 045
+  appeal_score -- added by 045
 from public.listings
 where (
   (status = 'active' and expires_at > now())

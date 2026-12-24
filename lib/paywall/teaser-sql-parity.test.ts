@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { ITALIAN_CITIES } from '@/lib/geo/italian-cities';
 import { PAST_DUE_GRACE_MS } from '@/lib/subscriptions/entitlement';
 
-const sql = readFileSync(path.join(__dirname, '../../supabase/migrations/044_listings_paywall_rls.sql'), 'utf8');
+const sql = readFileSync(path.join(__dirname, '../../supabase/migrations/048_listings_paywall_rls.sql'), 'utf8');
 
-describe('044 SQL mirrors the TypeScript rules', () => {
+describe('048 SQL mirrors the TypeScript rules', () => {
   it('teaser city table equals ITALIAN_CITIES (key, slug, bbox)', () => {
     const rows = [...sql.matchAll(/\('(\w+)', '(\w+)', ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)\)/g)].map((m) => [
       m[1],
