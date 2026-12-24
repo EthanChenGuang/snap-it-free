@@ -1,5 +1,82 @@
 # Review: exec/feed-retry
 
+## Re-check of fca9cd7163d808cc9975bb1c77c6558f2e625eba
+
+**Verdict: merge.** All three medium findings are resolved. Three low findings remain, none of which needs to hold the merge.
+Only the changes since 34f3e70b0826b61bb3d3982166e579d1477e6dad were checked. The first review follows below, unchanged.
+
+| Gate on the new head | Result |
+|---|---|
+| `npm run lint` | pass |
+| `npm test` | 992 passed, 0 failed, 152 files |
+| Placeholder build | pass |
+| Scraper tests | not repeated, nothing in `scraper/` changed |
+
+### The eight findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1. Slow connections | resolved | At 300 kbit/s the feed now completes in about 10 min (time compressed 10 times), like the base. Limits are 45 s and 180 s |
+| 2. Untested protections | resolved | See the removed guards below |
+| 3. Hanging sign-in refresh | resolved | Real client, expired session, token request never answered: ends after 1,014 ms with a 1 s limit. Before: still pending after 15 s |
+| 4. Late answer discarded | resolved | With the event loop blocked past the limit, the waiting answer is accepted |
+| 5. Accessibility | partly | Icon name hidden, status region permanent, button outside it. Focus works except in A below. The button is still 36 px high, stated in `SUMMARY.md` |
+| 6. Expensive case | resolved | One later page always failing: 27 requests and 10.6 MB per load, before 50 and 19.3 MB. The table is corrected |
+| 7. Broken 200 answer | resolved | Retried, 3 requests in total, covered by a test |
+| 8. Real-time waits in tests | resolved | The 800 ms waits are gone. The exit animation is now mocked, which hides A below |
+
+**Removed guards.** I made 12 changes, one at a time, and the four test files (50 tests) failed each time: abort signal,
+caller's signal, `.retry(false)`, 60 s for later pages, first-page limit for later pages, retry of 2xx errors, the limit
+winning by itself, the pause for new pages, the separate last second, `role="status"`, parking the focus, and the check that focus is not stolen.
+
+### New code, checked for new problems
+
+- **Same rows, same order:** same SHA-256 as the base for 41,000 rows, 48 requests, at most 6 at once.
+- **Pause while a page is retried:** no stall found. A retry never waits for another retry, and at most 10 are allowed per
+  load. On a normal connection (250 ms per answer, one run each):
+
+| Requests that fail | First version | New head |
+|---|---|---|
+| none | 6.0 s | 5.8 s |
+| one | 5.5 s | 6.3 s |
+| 2% | 6.3 s | 7.1 s |
+| 5% | 6.6 s | 7.9 s |
+| 10% | 6.7 s | 8.2 s |
+
+  If the retried request itself hangs, no new page starts for up to 180 s and the load then fails. The first version
+  failed in that case too.
+- **Last second of the limit:** the total stays 45 s and 180 s. If the freeze begins within that last second, a waiting
+  answer can still be lost. That costs one load and recovers by itself.
+- **Late answer:** it is accepted only before the limit has ended the request, so a cancelled load cannot deliver rows.
+- **Focus without pressing Retry:** in Chromium the focus stayed on the language button when the error appeared. After a
+  successful retry, the next Tab goes to the first listing.
+
+### Remaining findings
+
+**A. Low: focus is not returned when a retry fails at once.** `components/listings/FeedHomeClient.tsx:86-89`
+
+- **Trigger:** the retry is refused immediately (401 in Chromium), before the 0.28 s exit animation ends. The same button
+  stays mounted, so its ref does not run again and focus stays on the invisible status region. The next Tab still moves on.
+- **Offline and 5xx are not affected:** page retries make them take at least 1.2 s. In that case the focus did return.
+- **Fix:** restore the focus in an effect when the view state becomes `error`, not in the button's ref.
+
+**B. Low: a screen reader finds the error text twice.** `components/listings/FeedHomeClient.tsx:230-232`
+
+- **Trigger:** moving through the page. The hidden status region and the visible notice contain the same two sentences
+  (confirmed in Chromium's accessibility tree).
+- **Fix:** put `aria-hidden` on the visible text, not on the button.
+
+**C. Low, known: the Retry button is 36 px high.** It is a shared component, so changing it is a design decision.
+
+### Still not verified
+
+Real phones, screen readers, and the real compressed page size in production. The 24 cards under the full total when
+reads fail remain deferred, as described in `SUMMARY.md`.
+
+---
+
+## First review, of 34f3e70b0826b61bb3d3982166e579d1477e6dad
+
 **Verdict: merge after fixes.** No blocker and no high finding. Fix finding 1 before merging: it is a change of two
 constants. Add the tests of finding 2 in the same commit. The rest can follow; finding 3 must be done before the paywall goes live.
 
