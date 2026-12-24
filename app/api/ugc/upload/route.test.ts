@@ -30,6 +30,7 @@ import { POST } from './route';
 
 type Format = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'tiff';
 const photos = {} as Record<Format, Buffer>;
+const warn = vi.spyOn(console, 'warn');
 
 beforeAll(async () => {
   const image = sharp({
@@ -50,6 +51,7 @@ beforeEach(() => {
   requireAuth.mockReset().mockResolvedValue({ id: 'user-1' });
   upload.mockReset().mockResolvedValue({ error: null });
   stripExifSpy.mockClear();
+  warn.mockReset().mockImplementation(() => {});
 });
 
 async function post(bytes: Buffer, type: string) {
@@ -112,5 +114,38 @@ describe('POST /api/ugc/upload', () => {
   it('requires a signed-in user', async () => {
     requireAuth.mockResolvedValue(null);
     expect((await post(photos.jpeg, 'image/jpeg')).status).toBe(401);
+  });
+
+  it('refuses a body that is not a form', async () => {
+    const res = await POST(new Request('https://app.test/api/ugc/upload', { method: 'POST', body: 'x' }));
+    expect(res.status).toBe(400);
+    expect(warn).toHaveBeenCalledWith('[ugc/upload] rejected', '{"status":400,"reason":"malformed form"}');
+  });
+
+  it('logs the reason, type and size of a rejection and nothing personal', async () => {
+    await post(photos.jpeg, 'image/heic');
+    await post(photos.gif, 'image/jpeg');
+    await post(photos.jpeg.subarray(0, photos.jpeg.length >> 1), 'image/jpeg');
+    await post(Buffer.alloc(MAX_UPLOAD_BYTES + 1), 'image/jpeg');
+    upload.mockResolvedValue({ error: { message: 'bucket down for user-1/x.jpg', statusCode: '503' } });
+    await post(photos.jpeg, 'image/jpeg');
+    requireAuth.mockResolvedValue(null);
+    await post(photos.jpeg, 'image/jpeg');
+
+    const size = photos.jpeg.length;
+    expect(warn.mock.calls.map(([, detail]) => JSON.parse(detail))).toEqual([
+      { status: 400, reason: 'type not accepted', type: 'image/heic', size },
+      { status: 400, reason: 'content not accepted', type: 'image/jpeg', size: photos.gif.length },
+      { status: 400, reason: 'cannot decode', type: 'image/jpeg', size: size >> 1 },
+      { status: 400, reason: 'too large', type: 'image/jpeg', size: MAX_UPLOAD_BYTES + 1 },
+      { status: 500, reason: 'storage 503', type: 'image/jpeg', size },
+      { status: 401, reason: 'signed out' },
+    ]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('user-1');
+  });
+
+  it('logs nothing for an accepted photo', async () => {
+    await post(photos.jpeg, 'image/jpeg');
+    expect(warn).not.toHaveBeenCalled();
   });
 });
