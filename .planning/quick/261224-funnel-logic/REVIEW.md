@@ -1,6 +1,6 @@
 # REVIEW: exec/funnel-logic
 
-**Latest result: the section "Recheck" at the end, for `8e8e6569937fefb4168e3e07b4dcde5523151755`: pass with small edits.** Everything before it describes the first review.
+**Latest result: the section "Favourites follow-up" at the end, for `8c09e5d17610fab28e73a67130f7ba4551fee317`: pass.** The sections before it describe earlier commits.
 
 Reviewed `5b883899b36626d04e6a23fef7936a14f3642781` against `main` at `ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf` (also the merge base), 2026-12-24.
 
@@ -142,7 +142,7 @@ R1, R2 and R3 are worth fixing soon; each is a few lines.
 **R1.** `lib/favorites/store.ts:281`. `addUnsent` throws before anything is sent, and `FavoriteButton.tsx:90` does not catch it. The heart stays red, there is no message, and no request leaves. `main` sent the like first, so it reached the account.
 Fix: when the change cannot be stored, send it directly; if that fails too, return `refused`.
 
-**R2.** `lib/favorites/store.ts:255`. The store reads the list again only when it has none. With the feed open, an item was added elsewhere; opening Favourites from the tab bar did not show it. `main` showed it. A reload does; returning to the app should too, but that was not tested.
+**R2.** `lib/favorites/store.ts:255`. The store reads the list again only when it has none. With the feed open, an item was added elsewhere; opening Favourites from the tab bar did not show it. `main` showed it. A reload does; returning to the app does too (tested later).
 Fix: call `refresh()` when the favourites page opens.
 
 **R3.** `lib/favorites/store.ts:284`. Like and unlike within a moment, with the API answering in 400 ms: the first tap finds the second one still unsent and reports `kept`. The person reads that the change is not in their account, and the heart turns red again for under a second. The end state is right.
@@ -175,7 +175,7 @@ Fix: when the person is known, record the change first.
 | Two tabs | Account right with and without the lock API; R4 |
 | A likes on a slow connection, signs out, B signs in, A returns | In A's account only; B sees nothing of it |
 | Refused by the server, then signed out | Kept, and sent when A returns |
-| Server keeps refusing | No timer and no storm: five taps caused 8 calls, and the next 18 s with five simulated returns to the tab 2 more |
+| Server keeps refusing | No timer and no storm: five taps caused 8 calls, and the next 18 s with five simulated returns to the tab 8 more (corrected later: the first run did not trigger the returns) |
 | Lock never released by another tab | The like arrived after 10 s |
 | Deleted listing in the merge | The others arrive; R5 |
 | Storage full | R1. Guest items stay on the device |
@@ -207,3 +207,63 @@ Fix: when the person is known, record the change first.
 - Real sign-in, hosted environments and the real delay between the app and the database, which decides whether R5 can happen.
 - `db-gate.sh`, `run-local.sh` and the scraper tests were not repeated; CI covers the last two.
 - The wording of the new message in Italian and Chinese.
+
+## Favourites follow-up
+
+Reviewed `8c09e5d17610fab28e73a67130f7ba4551fee317` (`exec/favorites-polish`) against `main` at `ba876214d3750ae27c18470e8b7b649230203e46`. 2026-12-24.
+
+**Verdict: pass. Nothing blocks the release.**
+R1 to R7 and R9 are fixed. R8 is unchanged and accepted. No new loss and no request storm were found.
+
+| # | Severity | Finding | Blocks |
+|---|---|---|---|
+| P1 | Low | The merge accepts 500 ids, but the lookup failed with 500 of them | No |
+| P2 | Low | The merge now depends on the service key when a listing is gone | No |
+
+**P1.** `app/api/favorites/merge/route.ts:54`, limit in `lib/favorites/schemas.ts:13`. All ids go into one address. With one deleted listing, 400 ids worked and 500 answered 500, most likely because the address was too long. Nothing is dropped. The browser sends at most 100, so only other callers can reach this.
+Fix: lower the limit, or look the ids up in groups of 100.
+
+**P2.** `app/api/favorites/merge/route.ts:54`. Only when a listing in the request is gone:
+- Key missing: the route fails, nothing is saved or reported as gone, and the likes stay on the device. They wait until the key is back or the gone listing is no longer among them.
+- Key expired, or of the role `anon`: an error, nothing is dropped.
+- Key of the role `authenticated`: the lookup answers with an empty list, so every listing counts as gone and the likes are dropped. This needs a wrongly set key, which would break other parts of the app too.
+
+No change is needed for the release. A `try` around the lookup would give a proper error message.
+
+### The points asked about
+
+| Point | Result |
+|---|---|
+| Service client only after the checks | Yes. Signed out (401), another owner (409), a bad id and more than 500 ids (400) never create it. Neither does a merge without a deleted listing |
+| Input | Ids must match a strict pattern, so nothing can be added to the query. Upper case, the same id twice and a line break at the end are handled |
+| What a signed-in person learns | Whether a listing with a known id exists, also a hidden one. No content. They could learn this before: saving a favourite directly fails only for ids that do not exist |
+| Active, expired, hidden, claimed, reserved and past its date | **All six are accepted by the person's own insert.** The policy checks only the user id |
+| The same six with two deleted ones | Six saved, only the two reported as gone, 3 database calls |
+| A listing deleted between lookup and save | An error; the next attempt succeeds |
+| Stale list or heart | Opening the favourites page and returning to the app read the list again. As on `main`, the feed keeps an old heart when the app was refocused on a page without hearts; the next return corrects it. New: a like no longer refreshes the other hearts |
+| Two tabs | Both hearts right. 20 taps while another tab was syncing: no false message, no wrong end state |
+| Full device | Like, and like then unlike: right in the account. When the server also refuses, the heart goes back with a message. Guest items stay and move once there is room |
+| Server keeps refusing | Five taps and five returns to the app: 10 calls, against 16 on `main` |
+| One like | 1 call to the app and 2 to Supabase, against 2 and 4 |
+
+### What was run
+
+| Check | Result |
+|---|---|
+| `npm run lint` | pass |
+| `npm test` | 1589 passed in 182 files |
+| Placeholder production builds | 2 of 2: branch and `main` |
+| `favorites-check.mjs`, alone | 56 of 56 |
+| CI on the reviewed commit | 6 of 6 |
+| `supabase/tests/run-local.sh` | 54 migrations replayed, all checks pass |
+| The real merge route against that Postgres through PostgREST | 16 cases; sign-in is replaced, the rights are real |
+| Own browser cases | the 17 earlier ones and 27 others, 5 of them also on `main`; 12 sign-in timing runs |
+| Guards broken on purpose | 5 of 5 noticed |
+
+The local database had all migrations, also 048 and 049, which production does not have. Neither touches `user_favorites`.
+
+### Not tested
+
+- Safari, Firefox, real phones, hosted Supabase and a real sign-in.
+- Whether the service key is set correctly on production.
+- `sw-check.mjs` and `verify.mjs`: the worker and onboarding are unchanged.
