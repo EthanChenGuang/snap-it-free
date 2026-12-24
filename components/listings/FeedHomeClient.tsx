@@ -36,7 +36,7 @@ const INITIAL_RENDER_COUNT = 24;
 const RENDER_STEP = 20;
 /** Scroll proximity (px) before loading the next batch. */
 const SCROLL_LOAD_AHEAD_PX = 900;
-/** Failed loads in a row before an empty screen says so instead of "Searching…" (about 20 s when offline). */
+/** Failed loads in a row before an empty screen says so instead of "Searching…" (about 25 s when offline). */
 const FAILED_LOADS_BEFORE_ERROR = 3;
 
 const EMPTY_STATE_CLASS = 'feed-empty-state p-space-xl text-center';
