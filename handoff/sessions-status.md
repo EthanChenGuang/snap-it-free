@@ -12,9 +12,9 @@
 | session_01X342smGDjUz4X6pwJtSgoT | reviewer, train builder | ci/merge-train-1 | 2480b73a4d91f960337a49d77d59afced959cf4b | done, PR 17 verified | owner approval |
 | session_01X342shRdfqUXZorfhymLUy | executor | exec/post-form-fixes | 954c5b9c8de2e7d2d6c04670cc4f6b49708290e4 | archived, for train 2 | none |
 | session_01X342sjHPP4ib7mvnNZRtfW | planner | plan/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | done, verified, head f74898ecd06e8e5f5bae672b47d414593b44517f | archived |
-| session_01X342sjcjDbB1k2w6xbtkyD | executor | exec/feed-retry | 75e49733f9f214debc7a7ff797da9edd362003f6 | fixed, verified, head fca9cd7163d808cc9975bb1c77c6558f2e625eba | re-check |
+| session_01X342sjcjDbB1k2w6xbtkyD | executor | exec/feed-retry | 75e49733f9f214debc7a7ff797da9edd362003f6 | fixed, verified, head fca9cd7163d808cc9975bb1c77c6558f2e625eba | archived, for train 2 |
 | session_01X342si4iMKHsUZoXY4KFMZ | plan checker | review/onboarding-funnel-plan | 5335fe3d0180c7a760187ad265c4606cc90c54db | archived, reported: pass | none |
-| session_01X342siN8qmKFj2QBkTCz1p | reviewer | review/feed-retry | 34f3e70b0826b61bb3d3982166e579d1477e6dad | re-check running | its report |
+| session_01X342siN8qmKFj2QBkTCz1p | reviewer | review/feed-retry | 34f3e70b0826b61bb3d3982166e579d1477e6dad | reported: merge | archive once idle |
 | session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | done, verified, head 169d411130061a7cf01ed29d8a0add778e040ef3 | review |
 | session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | started | its report |
 
@@ -22,10 +22,12 @@ Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, f
 
 Queue, in order:
 1. Train 1: ci-checks, deps-security, orchestrator files. Owner approves the deploy.
-2. Train 2: contact assistant, feed-timeout, migration-replay, post-form-fixes, after their reviews. Owner approves migration 047 and the deploy.
+2. Train 2: contact assistant (after its re-check), feed-retry (contains feed-timeout), migration-replay, post-form-fixes. Owner approves migration 047 and the deploy.
 3. Privacy page copy: text sent to Google Gemini (after the contact assistant review; before train 2).
 4. Unused map and post-form components (StreetDumpForm, StreetDumpPinMap, PinMap, MapHomeClient, MapExplorer, ListingMap): confirm unused, then delete.
 5. After train 1 is merged: orchestrator updates 044 to 048 in HANDOFF.md and the overlay, and the check list in the overlay (do not move claude/sleepy-allen-1a3plv before that; train 1 pins its sha).
 6. After train 1: cleaner names for skipped duplicate jobs in ci.yml; one listing that fails the schema aborts its whole scraper batch (persistBatch), to be confirmed.
 7. Interest chip does not set the category filter (unverified).
 8. crawlee 4 in the scraper: major change, needs paid proxy crawls to prove; estimate first.
+9. Feed error state, low: return focus to Retry after an immediate refusal; screen readers read the error text twice (review/feed-retry, findings A and B).
+10. Train 3: onboarding-funnel, after its review; 049 waits for the lawyer's answer and the owner.
