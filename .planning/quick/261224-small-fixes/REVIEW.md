@@ -1,5 +1,42 @@
 # Review: small fixes
 
+## Re-check
+
+Re-checked `457d7952849f3bd2e2587417d7a329c69294e2fc`, only the changes since `a27773a1898070706981e3f7a2600d1369e58745`.
+
+**Verdict: merge.** The findings below are resolved. Two low notes remain and can wait.
+
+| Finding | State | Evidence |
+|---|---|---|
+| 1. Run with only invalid listings recorded as a success | Resolved | Worker tests with 50 of 50, 26 of 50 and 6 of 10 invalid listings end as `failed`, with one alert and without resetting the full refresh timer. With the previous product files they fail. |
+| 2. Missing title or photo address stops the batch | Resolved | Both fields, for all four sources, now reject only that listing. The tests fail with the previous product files. |
+| 3. Size limit of migration 050 | Accepted and documented | Only comments changed in the migration. |
+
+**The limit** (more than half of a run of at least 10 listings) works as described: 25 of 50 and 9 of 9 stay a success.
+The rejects of a smaller run are only recorded.
+
+**After a failed run**, the valid listings stay saved. The next run time is not moved, so the source stays due and the next scheduler
+tick (every 12 hours) tries again. A failed full run is followed by another full run until one succeeds. Other failed
+validations already behave this way.
+
+New notes:
+
+1. **Low: a quiet incremental run can fail without a page change.** Rejected listings are not saved, so an incremental run reads them again
+   while they are near the top of the page, whereas known valid listings are skipped and not counted. Seven lasting invalid listings and
+   five new valid ones would give 7 of 12 and an alert at each run. Nothing is lost. From reading the code; how often it happens is unknown.
+   If it does, count only rejects that are new since the last run.
+2. **Low: wording in `SUMMARY.md`.** The 7.2 MiB result came from a 5.9 MiB file, which the route does not accept. The largest result
+   from an accepted size was 7.1 MiB. The conclusion does not change.
+
+| Gate on `457d7952849f3bd2e2587417d7a329c69294e2fc` | Result |
+|---|---|
+| `npm run lint` | pass |
+| `npm test` | 1198 passed, 166 files, 0 failed |
+| Scraper tests | 281 passed, 42 files, 0 failed |
+| Placeholder build | pass |
+
+## First review
+
 Reviewed `a27773a1898070706981e3f7a2600d1369e58745` against `c38376c32b98f25b216ae76b883d770306afd080`, by a session that wrote none of it.
 
 **Verdict: merge after finding 1 is fixed.** Findings 2 and 3 can wait.
