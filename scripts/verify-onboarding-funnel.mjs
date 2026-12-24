@@ -367,9 +367,9 @@ async function routeMatchesDatabase(app, mode) {
 }
 
 async function checkFree() {
-  for (const vercelEnv of ['preview', undefined]) {
-    clearRows();
-    rpcCalls = 0;
+  clearRows();
+  rpcCalls = 0;
+  await Promise.all(['preview', undefined].map(async (vercelEnv) => {
     const app = await serve(variants.free, vercelEnv);
     const label = `VERCEL_ENV=${vercelEnv ?? '(unset)'}`;
     same(`${label}: a valid post gets 204`, (await post(app, VALID_FREE)).status, 204);
@@ -379,10 +379,10 @@ async function checkFree() {
     for (let i = 0; i < 25 && app.funnel().length < 2; i += 1) await sleep(200);
     await v.context.close();
     same(`${label}: the browser did send its counts`, app.funnel().length, 2);
-    same(`${label}: zero rows`, rows(), {});
-    same(`${label}: the database was never called`, rpcCalls, 0);
     app.stop();
-  }
+  }));
+  same('VERCEL_ENV=preview and unset: zero rows', rows(), {});
+  same('VERCEL_ENV=preview and unset: the database was never called', rpcCalls, 0);
 
   const app = await serve(variants.free, 'production');
   clearRows();
@@ -413,18 +413,19 @@ async function checkFree() {
 
   clearRows();
   app.requests.length = 0;
-  for (const [name, options] of [
+  const silent = [
     ['switched off by the visitor', { init: () => localStorage.setItem('zerodollar_onboarding_count_off', '1') }],
     ['Global Privacy Control', { init: () => Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true, configurable: true }) }],
     ['?onboarding=1', { search: '?onboarding=1' }],
-  ]) {
+  ];
+  await Promise.all(silent.map(async ([, options]) => {
     const v = await visitor(app, 'zh', options);
     await v.walkTo('how');
     await v.page.close();
     await sleep(700);
     await v.context.close();
-    same(`browser: ${name} sends nothing`, app.funnel().length, 0);
-  }
+  }));
+  same(`browser: nothing is sent when ${silent.map(([name]) => name).join(', or ')}`, app.funnel().length, 0);
   same('browser: and writes nothing', rows(), {});
 
   hangDatabase = true;
@@ -461,7 +462,8 @@ async function observe(variant) {
   const steps = {};
   const v = await visitor(app, 'zh');
   await v.walkTo('account', async (step) => {
-    steps[step] = await v.overlay.evaluate((el) => el.outerHTML);
+    // Generated ids count renders before this one, so they differ between two loads of the same build.
+    steps[step] = (await v.overlay.evaluate((el) => el.outerHTML)).replace(/radix-_r_\w+_/g, 'radix-id');
   });
   await v.page.getByTestId('account-skip').click();
   await v.overlay.waitFor({ state: 'detached' });
@@ -478,28 +480,34 @@ async function observe(variant) {
 async function checkOff(storedWithFunnel) {
   clearRows();
   rpcCalls = 0;
-  const { app, seen } = await observe(variants.off);
+  // The baseline has no counting route, so both can be watched at the same time.
+  const [{ app, seen }, before] = await Promise.all([observe(variants.off), variants.baseline && observe(variants.baseline)]);
   same('flag off: five visits send no counting request', seen.funnel, 0);
   same('flag off: a hand-made post gets 204', (await post(app, VALID_FREE)).status, 204);
   same('flag off: zero rows', rows(), {});
   same('flag off: the database was never called', rpcCalls, 0);
   same('flag on leaves the same keys in browser storage as flag off', storedWithFunnel, seen.stored);
   app.stop();
-  if (!variants.baseline) return;
-  const before = await observe(variants.baseline);
+  if (!before) return;
   before.app.stop();
   same('flag off: same requests as the baseline', seen.requests, before.seen.requests);
   same('flag off: same browser storage as the baseline', seen.stored, before.seen.stored);
   same('flag off: same steps as the baseline', Object.keys(seen.steps), Object.keys(before.seen.steps));
   const different = Object.keys(seen.steps).filter((step) => seen.steps[step] !== before.seen.steps[step]);
-  same(`flag off: identical page content on all ${Object.keys(seen.steps).length} steps`, different, []);
+  const firstDifference = (step) => {
+    const [a, b] = [seen.steps[step], before.seen.steps[step]];
+    let i = 0;
+    while (a[i] === b[i]) i += 1;
+    return `${step}: ...${a.slice(Math.max(0, i - 80), i + 160)}\n     baseline: ...${b.slice(Math.max(0, i - 80), i + 160)}`;
+  };
+  check(`flag off: identical page content on all ${Object.keys(seen.steps).length} steps`, different.length === 0, different.map(firstDifference).join('\n     '));
 }
 
 try {
   console.log(`commit ${head}${args.baseline ? `, baseline ${variants.baseline.sha}` : ''}`);
   if (git('status', '--porcelain')) console.log('note: uncommitted changes are NOT part of this check');
   await Promise.all([startDatabase(), ...Object.entries(variants).map(([name, variant]) => build(name, variant))]);
-  console.log('built and started');
+  console.log(`built and started after ${Math.round(performance.now() / 1000)} s`);
   browser = await chromium.launch();
   cleanups.push(() => browser.close());
   const stored = await checkFree();
