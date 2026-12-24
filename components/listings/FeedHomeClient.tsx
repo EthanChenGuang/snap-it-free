@@ -83,10 +83,18 @@ export function FeedHomeClient({
     await refresh();
     setIsRetrying(false);
   }, [refresh]);
+  const retryButtonRef = useRef<HTMLButtonElement | null>(null);
   /** When the error comes back, so does the focus, unless the user has moved on. */
-  const restoreRetryFocus = useCallback((button: HTMLButtonElement | null) => {
-    if (button && document.activeElement === statusRef.current) button.focus();
+  const returnFocusToRetry = useCallback(() => {
+    if (document.activeElement === statusRef.current) retryButtonRef.current?.focus();
   }, []);
+  const attachRetryButton = useCallback(
+    (button: HTMLButtonElement | null) => {
+      retryButtonRef.current = button;
+      returnFocusToRetry();
+    },
+    [returnFocusToRetry],
+  );
   const [reportedIds, setReportedIds] = useState<string[]>([]);
   const [countPulse, setCountPulse] = useState(false);
   const prevCountRef = useRef<number | null>(null);
@@ -224,6 +232,11 @@ export function FeedHomeClient({
           ? 'loading'
           : 'empty';
 
+  // A retry refused at once finds the button still animating out: it never remounts, so its ref does not run.
+  useEffect(() => {
+    if (viewState === 'error') returnFocusToRetry();
+  }, [viewState, returnFocusToRetry]);
+
   return (
     <main className="feed-home flex h-full min-h-0 flex-col overflow-hidden">
       {/* Always in the page, so that screen readers notice when its text changes. */}
@@ -243,12 +256,15 @@ export function FeedHomeClient({
 
           {viewState === 'error' && (
             <motion.div key="error" className={EMPTY_STATE_CLASS} {...contentMotion}>
-              <FeedNotice
-                title={messages.feed.loadErrorTitle}
-                description={messages.feed.loadErrorDescription}
-              />
+              {/* The status region above already has this text for screen readers. */}
+              <div aria-hidden="true">
+                <FeedNotice
+                  title={messages.feed.loadErrorTitle}
+                  description={messages.feed.loadErrorDescription}
+                />
+              </div>
               <Button
-                ref={restoreRetryFocus}
+                ref={attachRetryButton}
                 type="button"
                 className="mt-space-md"
                 onClick={() => void handleRetry()}

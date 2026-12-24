@@ -11,6 +11,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 
 type ListingRow = {
   id: string;
+  source: string;
   title: string;
   category: string | null;
   raw_payload: Record<string, unknown> | null;
@@ -33,7 +34,7 @@ async function retryListingTranslation(
 > {
   const { data: listing, error: listingError } = await supabase
     .from('listings')
-    .select('id, title, category, raw_payload')
+    .select('id, source, title, category, raw_payload')
     .eq('id', listingId)
     .maybeSingle();
 
@@ -42,6 +43,11 @@ async function retryListingTranslation(
   }
 
   const row = listing as ListingRow;
+  // The privacy page says which user text goes to an AI service; translating posts is not on that list.
+  if (row.source === 'ugc') {
+    return { ok: false, error: 'Listings posted by users are not translated' };
+  }
+
   const result = await translateListingFields(
     {
       title: row.title,

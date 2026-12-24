@@ -9,6 +9,7 @@ export default defineConfig({
       'lib/admin/**/*.test.ts',
       'messages/**/*.test.ts',
       'hooks/**/*.test.ts',
+      'app/api/admin/**/*.test.ts',
       'app/api/cron/**/*.test.ts',
       'app/auth/**/*.test.ts',
       'app/api/contact/**/*.test.ts',

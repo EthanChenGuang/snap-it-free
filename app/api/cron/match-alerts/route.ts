@@ -1,26 +1,11 @@
 import { NextResponse } from 'next/server';
 import { processPendingListingEvents } from '@/lib/alerts/process-events';
+import { isAuthorizedCronRequest } from '@/lib/cron/authorize';
 import { createServiceClient } from '@/lib/supabase/service';
-
-function isAuthorized(request: Request): boolean {
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  const authHeader = request.headers.get('authorization');
-
-  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
-    return true;
-  }
-
-  const userAgent = request.headers.get('user-agent') ?? '';
-  if (process.env.NODE_ENV === 'production' && userAgent.includes('vercel-cron')) {
-    return true;
-  }
-
-  return false;
-}
 
 /** D-106: Vercel Cron poller — match pending listing_events → alert_matches. */
 export async function GET(request: Request) {
-  if (!isAuthorized(request)) {
+  if (!isAuthorizedCronRequest(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
