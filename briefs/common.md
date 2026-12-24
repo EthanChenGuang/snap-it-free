@@ -27,3 +27,7 @@ Orchestrator: session_01X342siFENgy87Jxru247FG. "Ask the orchestrator" means sen
 ## Final report (one send_message, then end your turn)
 
 Status (done, blocked, stopped at a checkpoint), branch, 40-character head, files changed, gates with pass/fail/skip counts, decisions made, spend, open points.
+
+## Live database API (2026-12-24)
+
+This environment holds a network secret for api.supabase.com. Do not send any request to that host, not even a read. Only the orchestrator uses it, for steps the owner approved. If your task needs live data, ask the orchestrator.

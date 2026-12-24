@@ -15,4 +15,4 @@ Funnel plan (not urgent, asked 2026-12-24 12:06Z): own counters without a banner
 
 Contact assistant, before train 2 (asked 2026-12-24 12:21Z): confirm that the Google project behind the Gemini key is on paid billing and has a spending or request limit; approve the privacy text once drafted; approve the real Gemini test; one signed-in pass on an iPhone. The permission prompt in the review session is resolved.
 
-FIRST (asked 2026-12-24 13:14Z): run the short database permission script sent in chat and report its result.
+DONE 2026-12-24: the database permission script and PR 17.
