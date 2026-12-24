@@ -105,7 +105,7 @@ really shows "Contatta".
 | `GEMINI_API_KEY` | Yes for Translate; without it that tab says "unavailable" and Send still works. The phase notes say it is set in production, `HANDOFF.md` section 2b suggests it was not at that time. Not checked: confirm before release |
 | `CONTACT_MODEL` | Optional; default `gemini-flash-lite-latest`, an alias Google can repoint |
 | `NEXT_PUBLIC_ONBOARDING_ENABLED` | Owner's choice; `true` also shows the new step |
-| `NEXT_PUBLIC_PAYWALL_ENABLED` | Stays off, together with migration 044 |
+| `NEXT_PUBLIC_PAYWALL_ENABLED` | Stays off, together with migration 048 |
 
 Migration 046 is recorded as already applied; do not run it again.
 

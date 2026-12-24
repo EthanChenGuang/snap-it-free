@@ -57,7 +57,7 @@ Old and new browser code through PostgREST, database limited to 2 CPUs and 1 GB:
 
 ## Follow-ups, not done
 
-- **Before the paywall goes live (044):** 044 makes the view a security barrier, so Postgres cannot use the index order for "newest 24" and subscribers get a full read again (85-129 ms locally). The count and the paging stay fast. A likely fix is to ask for the last few days first and widen only if fewer than 24 rows come back.
+- **Before the paywall goes live (048):** 048 makes the view a security barrier, so Postgres cannot use the index order for "newest 24" and subscribers get a full read again (85-129 ms locally). The count and the paging stay fast. A likely fix is to ask for the last few days first and widen only if fewer than 24 rows come back.
 - **Onboarding:** the STATE.md note about phones downloading 41k rows is out of date; onboarding already uses the cached `/api/onboarding/summary`. The home feed itself still downloads every listing to filter in the browser, which needs server-side filtering to change.
 - **Error text:** a "could not load, retry" message in the feed would be clearer than "Searching...". It needs new copy in `messages/`, which was out of scope.
 - **Favorites:** a failed read there still shows "No favorites yet", although `favorites.loadError` exists.

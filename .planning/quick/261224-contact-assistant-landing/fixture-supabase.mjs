@@ -58,7 +58,7 @@ http.createServer((req, res) => {
   };
   if (req.method === 'OPTIONS') return send(204, null);
   if (url.pathname.startsWith('/auth/v1/')) return send(401, { message: 'no session' });
-  // Migration 044 is not applied, so its function is missing here too; callers use their fallback.
+  // Migration 048 is not applied, so its function is missing here too; callers use their fallback.
   if (url.pathname.startsWith('/rest/v1/rpc/')) return send(404, { code: 'PGRST202', message: 'function not found' });
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(403, { message: 'read-only fixture' });
   if (url.pathname !== '/rest/v1/listings_public') return send(200, [], { 'content-range': '*/0' });

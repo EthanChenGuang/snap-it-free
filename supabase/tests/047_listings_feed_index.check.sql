@@ -10,7 +10,7 @@ select 'subito', 'feed-idx-' || g, 'Item ' || g, 'https://example.test/p.jpg', '
 from generate_series(1, 20000) g;
 analyze public.listings;
 
--- The base table with the listings_public conditions: 044's security barrier keeps the ordering of the view
+-- The base table with the listings_public conditions: 048's security barrier keeps the ordering of the view
 -- itself out of reach of any index.
 do $$
 declare
