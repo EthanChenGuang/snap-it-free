@@ -40,10 +40,7 @@ Direct dependencies, at the lowest version that clears the advisories unless not
 
 Code edits needed by the majors: `z.record(z.unknown())` became `z.record(z.string(), z.unknown())`; two constructor mocks in `notify.test.ts` became regular functions; `supabase-fetch.test.ts` got typed mocks. No test was removed, skipped or loosened.
 
-## Image library
-
-`sharp` moves to 0.35.5 (libheif 1.23.5, librsvg 2.63.2), which clears its advisories. JPEG, PNG, WebP and AVIF
-inputs still convert to JPEG with EXIF removed.
+Dependency security updates, including image processing.
 
 ## Browser evidence
 

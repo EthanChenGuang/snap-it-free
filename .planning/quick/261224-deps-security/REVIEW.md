@@ -10,7 +10,7 @@ Reviewed `954c5b9c8de2e7d2d6c04670cc4f6b49708290e4` against `main` `2480b73a4d91
 - `npm audit signatures` verified registry signatures for all installed packages: root 468, scraper 384, scraper-admin 217.
 - No package gained an install script. New package names are dependencies of vitest 4, vite 8, jsdom 27, linkedom and serwist.
 - Lockfiles and `package.json` agree, and `npm ci` passes in all three packages.
-- `sharp` and all of its platform binaries resolve to 0.35.5, with libvips packages at 1.3.4. That includes Linux x64 and arm64, glibc and musl. The installed Linux x64 binary reports libheif 1.23.5 and librsvg 2.63.2.
+- `sharp` and all of its platform binaries resolve to 0.35.5, with libvips packages at 1.3.4. That includes Linux x64 and arm64, glibc and musl. The installed Linux x64 binary loads and reports the same versions.
 
 `npm audit`, re-run on both commits, total (critical / high / moderate):
 
