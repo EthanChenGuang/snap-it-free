@@ -15,6 +15,8 @@ export type BatchPersistStats = {
   updated: number;
   skipped: number;
   rejected: number;
+  /** The part of `rejected` that fails the schema, which points to a changed page rather than a bad listing. */
+  schemaRejected: number;
 };
 
 export async function logReject(
@@ -145,13 +147,19 @@ function normalizeBySource(raw: RawListing): NormalizeResult {
 }
 
 /** A listing that fails the schema is rejected like any other, so it cannot stop the rest of the batch. */
-function normalizeOrReject(raw: RawListing): NormalizeResult {
+function normalizeOrReject(raw: RawListing): NormalizeResult | { reject: string; schema: true } {
+  const schemaReject = (fields: string[]) => ({
+    reject: `schema_invalid: ${[...new Set(fields)].join(', ')}`,
+    schema: true as const,
+  });
+  // The normalizers read these before the schema can check them.
+  const missing = (['title', 'photo_url'] as const).filter((field) => typeof raw[field] !== 'string');
+  if (missing.length > 0) return schemaReject(missing);
   try {
     return normalizeBySource(raw);
   } catch (error) {
     if (!(error instanceof ZodError)) throw error;
-    const fields = [...new Set(error.issues.map((issue) => issue.path.join('.')))];
-    return { reject: `schema_invalid: ${fields.join(', ')}` };
+    return schemaReject(error.issues.map((issue) => issue.path.join('.')));
   }
 }
 
@@ -165,6 +173,7 @@ export async function persistBatch(
     updated: 0,
     skipped: 0,
     rejected: 0,
+    schemaRejected: 0,
   };
 
   const translationWork: TranslationWorkItem[] = [];
@@ -186,6 +195,7 @@ export async function persistBatch(
         source_category_url: raw.source_category_url,
       });
       stats.rejected += 1;
+      if ('schema' in result) stats.schemaRejected += 1;
       continue;
     }
 
