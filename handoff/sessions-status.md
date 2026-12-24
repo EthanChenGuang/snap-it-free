@@ -3,11 +3,11 @@
 | Session | Role | Branch | Base sha | State | Waiting for |
 |---|---|---|---|---|---|
 | session_01X342skNaw8VZEMUSikTeKv | executor | exec/ci-checks | 2480b73a4d91f960337a49d77d59afced959cf4b | archived, verified, for train 1 | train 1 |
-| session_01X342shfUMVpqEQULAqwujy | executor | exec/contact-assistant-landing | 2480b73a4d91f960337a49d77d59afced959cf4b | fixed, verified, head dd104b24af4b6a30697df5ffd44a2db34999a21a | re-check; owner on privacy text |
+| session_01X342shfUMVpqEQULAqwujy | executor | exec/contact-assistant-landing | 2480b73a4d91f960337a49d77d59afced959cf4b | re-check passed; adding one privacy sentence | new head, then train 2 |
 | session_01X342smEzKVpwxkYL7VVa45 | executor | exec/feed-timeout | 2480b73a4d91f960337a49d77d59afced959cf4b | done, reviewed, idle | train 2 |
 | session_01X342siD2Qm8cRDH2AYMymm | executor | exec/deps-security | 2480b73a4d91f960337a49d77d59afced959cf4b | done, verified, idle | review and train 1 |
 | session_01X342siU81r3kjx44U9Vts5 | executor | exec/migration-replay | cc82a43834ea94c1f3009df675af991527d92874 | archived, verified | train 2 |
-| session_01X342smXi9u39D9Jo4hjPMv | reviewer | review/contact-assistant-landing | 3841fcadddeab04b6d2992b30518e4a6198764fa | re-check running | its report |
+| session_01X342smXi9u39D9Jo4hjPMv | reviewer | review/contact-assistant-landing | 3841fcadddeab04b6d2992b30518e4a6198764fa | reported: merge | archive once idle |
 | session_01X342shjZvE5oE65EZkk86M | reviewer | review/feed-timeout | 75e49733f9f214debc7a7ff797da9edd362003f6 | archived, verdict merge | train 2 |
 | session_01X342smGDjUz4X6pwJtSgoT | reviewer, train builder | ci/merge-train-1 | 2480b73a4d91f960337a49d77d59afced959cf4b | done, PR 17 verified | owner approval |
 | session_01X342shRdfqUXZorfhymLUy | executor | exec/post-form-fixes | 954c5b9c8de2e7d2d6c04670cc4f6b49708290e4 | archived, for train 2 | none |
@@ -31,3 +31,4 @@ Queue, in order:
 8. crawlee 4 in the scraper: major change, needs paid proxy crawls to prove; estimate first.
 9. Feed error state, low: return focus to Retry after an immediate refusal; screen readers read the error text twice (review/feed-retry, findings A and B).
 10. Train 3: onboarding-funnel, after its review; 049 waits for the lawyer's answer and the owner.
+11. Tighten the authorization of the scheduled routes under app/api/cron.
