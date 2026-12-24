@@ -10,16 +10,17 @@
 | session_01X342smXi9u39D9Jo4hjPMv | reviewer | review/contact-assistant-landing | 3841fcadddeab04b6d2992b30518e4a6198764fa | prompt | owner click, then its report |
 | session_01X342shjZvE5oE65EZkk86M | reviewer | review/feed-timeout | 75e49733f9f214debc7a7ff797da9edd362003f6 | archived, verdict merge | train 2 |
 | session_01X342smGDjUz4X6pwJtSgoT | reviewer, train builder | ci/merge-train-1 | 2480b73a4d91f960337a49d77d59afced959cf4b | started | PR and report |
-| session_01X342shRdfqUXZorfhymLUy | executor | exec/post-form-fixes | 954c5b9c8de2e7d2d6c04670cc4f6b49708290e4 | started | its report; then reviewer |
+| session_01X342shRdfqUXZorfhymLUy | executor | exec/post-form-fixes | 954c5b9c8de2e7d2d6c04670cc4f6b49708290e4 | done, verified, for train 2 | archive once idle |
 | session_01X342sjHPP4ib7mvnNZRtfW | planner | plan/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | started | its report |
+| session_01X342sjcjDbB1k2w6xbtkyD | executor | exec/feed-retry | 75e49733f9f214debc7a7ff797da9edd362003f6 | started | its report |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. Next free: 050.
 
 Queue, in order:
 1. Train 1: ci-checks, deps-security, orchestrator files. Owner approves the deploy.
-2. Train 2: contact assistant, feed-timeout, migration-replay, after their reviews. Owner approves migration 047 and the deploy.
+2. Train 2: contact assistant, feed-timeout, migration-replay, post-form-fixes, after their reviews. Owner approves migration 047 and the deploy.
 3. Privacy page copy: text sent to Google Gemini (after the contact assistant review; before train 2).
-4. Feed follow-up: retry a failed page before restarting, no overlapping loads, jitter, error state with a retry button, two missing tests (review/feed-timeout findings 1 to 3, 5, 6).
+4. Unused map and post-form components (StreetDumpForm, StreetDumpPinMap, PinMap, MapHomeClient, MapExplorer, ListingMap): confirm unused, then delete.
 5. After train 1 is merged: orchestrator updates 044 to 048 in HANDOFF.md and the overlay, and the check list in the overlay (do not move claude/sleepy-allen-1a3plv before that; train 1 pins its sha).
 6. Interest chip does not set the category filter (unverified).
 7. crawlee 4 in the scraper: major change, needs paid proxy crawls to prove; estimate first.
