@@ -44,6 +44,19 @@ Code edits needed by the majors: `z.record(z.unknown())` became `z.record(z.stri
 
 Based on the advisory texts (OSV) and this repository's code. The live Vercel configuration was not inspected.
 
+### Yes: `sharp` on user uploads (rated high, not critical)
+
+This is the reason to merge soon. `sharp` 0.35.3 on `main` has vulnerable AVIF (libheif, GHSA-rgj7-g3m4-5g8c) and SVG (librsvg, GHSA-wq5f-xc86-pv6w) decoders. Both advisories describe possible remote code execution on glibc Linux "under certain conditions" when untrusted images are processed. The app does that directly, without Next's image optimizer:
+
+- `app/api/ugc/upload/route.ts` passes a signed-in user's file to `sharp` in `lib/ugc/exif-strip.ts`. It checks only the MIME type the client declares; `sharp` detects the format from the bytes, so AVIF or SVG content labelled `image/jpeg` reaches those decoders.
+- `lib/listings/appeal-score.ts` (daily cron) decodes AVIF photos from marketplace listings.
+
+An account is needed for the first path. Whether Vercel's runtime meets the exploit conditions is unknown, no exploit was tried, and nothing here suggests it was abused. This branch ships `sharp` 0.35.5 with libheif 1.23.5 and librsvg 2.63.2, past both fixes. JPEG, PNG, WebP and AVIF inputs still convert to JPEG with EXIF removed.
+
+Suggested follow-up, not done: block the SVG loader with `sharp.block`, or check the detected format, so uploads accept only the intended types.
+
+### The advisories rated critical
+
 | Critical advisory | Condition | This app |
 | --- | --- | --- |
 | next, Windows RCE (GHSA-p293-qw3h-jr36) | Windows filesystem | No. Vercel runs Linux. |
