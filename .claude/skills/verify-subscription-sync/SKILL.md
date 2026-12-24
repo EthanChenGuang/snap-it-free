@@ -11,7 +11,7 @@ description: "Formally check that the subscriptions row converges to Stripe's fi
 equals Stripe's final status.
 
 **Harm when it breaks.** The paywall reads that row (`lib/subscriptions/entitlement.ts`, `has_active_subscription()`
-in migration 044). A wrong row means a paying user stays locked out, or a canceled user keeps access, until some later
+in migration 048). A wrong row means a paying user stays locked out, or a canceled user keeps access, until some later
 Stripe event happens to overwrite it — possibly a year later for a yearly plan.
 
 ## What is checked, and how
@@ -93,7 +93,7 @@ counterexamples; moving `now()` after `retrieveSubscription` fails all five scen
 - Retries of `checkout.session.completed`, more than one duplicate delivery, and histories longer than three changes.
 - The return route's code itself (it is mirrored); a stamp moved after its `sessions.retrieve` would not be caught.
 - Stripe's retrieve failing (the webhook returns 500 and Stripe retries; that is just another delivery here).
-- RLS and the listings gate itself (migration 044).
+- RLS and the listings gate itself (migration 048).
 
 ## Coverage record
 
