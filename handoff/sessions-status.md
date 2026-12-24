@@ -15,8 +15,8 @@
 | session_01X342sjcjDbB1k2w6xbtkyD | executor | exec/feed-retry | 75e49733f9f214debc7a7ff797da9edd362003f6 | fixed, verified, head fca9cd7163d808cc9975bb1c77c6558f2e625eba | archived, for train 2 |
 | session_01X342si4iMKHsUZoXY4KFMZ | plan checker | review/onboarding-funnel-plan | 5335fe3d0180c7a760187ad265c4606cc90c54db | archived, reported: pass | none |
 | session_01X342siN8qmKFj2QBkTCz1p | reviewer | review/feed-retry | 34f3e70b0826b61bb3d3982166e579d1477e6dad | reported: merge | archive once idle |
-| session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | done, verified, head 169d411130061a7cf01ed29d8a0add778e040ef3 | review |
-| session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | started | its report |
+| session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | fixing review findings | new head, then re-check |
+| session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | reported: merge with the flag off | re-check |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. Next free: 050.
 
