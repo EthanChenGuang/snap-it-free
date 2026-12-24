@@ -23,7 +23,7 @@
 | session_01X342sjmQr1TA5xnBhzZohA | train builder | ci/merge-train-3 | c38376c32b98f25b216ae76b883d770306afd080 | reported, head 47ddce616cfd79d1d9c3f07f8c5b3db56816f962 | PR after PR 18; owner approval; 049 and 050 not applied |
 | session_01X342sjqszTtBdoLVFVtjv5 | executor | exec/onboarding-interests | 0f4872f07953837d9a406b50c900e5d7cda56084 | archived, released with PR 21 | none |
 | session_01X342siA6Yxoj2Kkfa7Tqy6 | executor, urgent | exec/upload-size | 0f4872f07953837d9a406b50c900e5d7cda56084 | archived, released with PR 21 | owner retries the photo |
-| old sign-in link reopens onboarding | executor | exec/onboarding-reopen | ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf | started | its report |
+| old sign-in link reopens onboarding | executor | exec/onboarding-reopen | ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf | archived, done at 2b4dd87286d033fda6787a3ba6cebb4e155e8e8d | combined review, train 6 |
 | funnel report and consent, logic only | executor | exec/funnel-logic | ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf | started | its report |
 | keep onboarding answers across sign-in | executor | exec/onboarding-resume | 868dd5b90893d3c6ad3cd7571b21aa15a3a86db4 | archived, released with PR 22 | none |
 
