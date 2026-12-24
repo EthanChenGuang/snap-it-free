@@ -18,7 +18,7 @@ Canonical with `.planning/STATE.md` and `.planning/ROADMAP.md`. `.planning/.cont
 
 On `preview/recent-changes` (on top of `main` @ 2373352), including history from PRs #7/#8 and `feat/onboarding-snag`:
 
-- Flagged onboarding + hard paywall, Stripe test-mode Checkout/Portal/webhook, subscriptions table, 3-day `past_due` grace, migration **044** (not applied to the shared DB without Guang), subscription Terms/Privacy (flag-on builds).
+- Flagged onboarding + hard paywall, Stripe test-mode Checkout/Portal/webhook, subscriptions table, 3-day `past_due` grace, migration **048** (formerly 044) (not applied to the shared DB without Guang), subscription Terms/Privacy (flag-on builds).
 - Snag-modelled onboarding UI (ob2), Lagoon Pop redesign from Stitch (ob3), Snag weekly/map/favorites + listing sources hidden (ob4, **ef22e5f**, on Preview).
 - **f8d5589** weekly **per-day average** / busiest-day highlight (live). Its pin spread was replaced by ob5.
 - **Quick 261104-ob5:** onboarding map is **city-level** (one bubble per city, real active counts; only Subito is enabled and it has no per-item coordinates). Copy no longer claims per-item pins or distance on every card. On non-production builds a **non-subscriber sees onboarding on every visit** (production keeps once per browser).
@@ -42,7 +42,7 @@ No remote migration, no production deploy, no `main` push from this work.
 4b. **Phase 5 contact assistant: migration 046 (`contact_translation_usage` + `bump_contact_translation`) is APPLIED to the shared DB (2026-11-11, on Guang's explicit go-ahead).** Checked: RLS on with no policies, `anon` cannot execute, `authenticated` can; with limit 3, five calls gave true/true/true/false/false (in a rolled-back transaction). `/api/contact/translate` caps at 200 calls per user per UTC day (429 `daily_limit`); an RPC error returns 503 `unavailable` without calling Gemini and logs `[contact] usage check failed`. Additive only; `main` does not use it.
 4c. **Production domain is `zero.laoxiang.app` (2026-11-13, Guang's request).** Added to the Vercel project (domain on Vercel DNS, verified), Vercel production `APP_URL` updated and `main` (fc18530) redeployed, Supabase auth `site_url` switched and `https://zero.laoxiang.app/auth/callback` + `/**` added to the redirect allow list (old entries kept). Not done: redirecting the old `zerodollar-blond.vercel.app` host (installed PWAs and push subscriptions are bound to that origin). `main`'s `supabase/config.toml` still has the old `site_url` until this branch is merged.
 5. **Landing PR #10** (draft, `preview/recent-changes` → `main`, opened 2026-11-05 on Guang's go-ahead to follow the recommendation). Its body is the launch checklist. Stays draft; **do not merge or mark ready** until the checklist is done and Guang says go. Merging deploys production.
-6. **Go-live (Guang only):** migration **044** and `NEXT_PUBLIC_PAYWALL_ENABLED=true` ship **together**. Then operator scripts with the service role. Never apply 044 or flip the flag from an agent session.
+6. **Go-live (Guang only):** migration **048** (formerly 044) and `NEXT_PUBLIC_PAYWALL_ENABLED=true` ship **together**. Then operator scripts with the service role. Never apply 048 or flip the flag from an agent session.
 
 ## 4. How to verify
 

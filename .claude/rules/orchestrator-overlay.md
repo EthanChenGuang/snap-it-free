@@ -42,6 +42,7 @@ Last updated: 2026-12-24
 | undated | "do not write the EU 14-day withdrawal clause"; no free trial at launch | Leave both out | `HANDOFF.md` |
 | 2026-12-24 | "全部按建议并公开推送" | Owner's reply to the orchestrator's proposal: the settings in §4, §5 and §10, one branch per task, ledger on `ops/orchestrator`, and publishing the skill in this public repository | session_01X342siFENgy87Jxru247FG |
 | 2026-12-24 | "我现在有点忙，按照你的推荐，全速执行。花费超过 $3 的，再问我；别的都按照你的建议执行。" | Dispatch and decide without asking, up to the session limit. Spend estimated at USD 3 or more is asked first; the daily cap stays. Not read as consent to a production deploy or a database write: those are prepared and asked for, with a link | session_01X342siFENgy87Jxru247FG |
+| 2026-12-24 | "从此用 token 连接这个 Superbase 数据库" | The token is a network secret of the cloud environment (`api.supabase.com`). Only the orchestrator uses it, for steps the owner approved. Children send no request to that host | session_01X342siFENgy87Jxru247FG |
 
 Rows sourced from files are the repository's wording, not quotes of the owner's chat messages. New owner rules go here verbatim with date and session.
 
@@ -55,7 +56,7 @@ Rows sourced from files are the repository's wording, not quotes of the owner's 
 | Any write or migration on the shared Supabase project | owner, each time | "同意执行 <脚本>" |
 | Vercel, Supabase, Stripe or Resend settings | owner, each time | |
 | Spend at or above the threshold in §5 | owner, each time | "同意花费 <金额>" |
-| Migration 044 together with `NEXT_PUBLIC_PAYWALL_ENABLED=true` | owner only; never applied by an agent session | |
+| Migration 048 (paywall gate, formerly 044) together with `NEXT_PUBLIC_PAYWALL_ENABLED=true` | owner only; never applied by an agent session | |
 | Credentials, signatures, accepted risks, product direction | owner | |
 
 - Relay the owner's words to a child: yes, exact words only.
@@ -93,19 +94,19 @@ The prefix does not cover connectors: Supabase and Vercel MCP tools reach the li
 ## 8. Deploy
 
 - How: a merge to `main` builds production on Vercel. The scraper runs from `main` through GitHub Actions `subito-scheduler.yml` every 12 hours.
-- Order: additive migration (approved) first, then code. 044 and the paywall flag ship together.
+- Order: additive migration (approved) first, then code. 048 and the paywall flag ship together.
 - Live check: the newest `Production` deployment on the git host has the merge sha and state `success`, and the site returns 200.
 - Rollback: promote the previous deployment at https://vercel.com/chenguangregis-gmailcoms-projects/zerodollar/deployments, then revert on `main`.
-- On hold: migration 044, the paywall flag, live Stripe mode.
+- On hold: migration 048, the paywall flag, live Stripe mode.
 
 ## 9. Checks
 
-**No CI runs lint, tests or build on pull requests.** A green PR here proves only that Vercel built it. Until a CI workflow exists, a train also needs all local gates run on the exact head sha by a session other than the author.
+CI (`.github/workflows/ci.yml`) runs types, tests, build, scraper tests and a migration replay on every pushed branch.
 
 | Field | Value |
 |---|---|
-| `<CI_CHECK_COUNT>` | 1 check-run (`Vercel Preview Comments`) plus 1 commit status (`Vercel`) |
-| Allowed skips | none |
+| `<CI_CHECK_COUNT>` | 6 successful check-runs (`types`, `tests`, `build`, `scraper-tests`, `db-checks`, `Vercel Preview Comments`; the last one is absent on `main`) plus 1 commit status (`Vercel`) |
+| Allowed skips | the `pull_request` duplicates whose name contains `duplicate-` |
 | Merge method | merge commit |
 
 Local gates, always (measured 2026-12-24 on `main` 2480b73a4d91f960337a49d77d59afced959cf4b):
@@ -147,5 +148,5 @@ Traps: without the placeholder values, the build stops at `/admin/billing` and 5
 - Do not revive AI cutouts or featured picks (`claude/featured-picks`); the owner rejected them.
 - No invented reviews, counts, scarcity or discounts. Every number shown comes from real data or real prices.
 - User-facing copy exists in `messages/en.ts`, `it.ts` and `zh.ts`; change all three.
-- Migration numbers: 045 is the last on `main`; 046 is used on `preview/recent-changes` and already applied to the shared database. Next free: 047, reserved by the orchestrator.
+- Migration numbers: the last on `main` is 048. Applied to the shared database: up to 047. 048 is the paywall gate and is never applied with a release. 049 to 052 are taken; next free: 053, reserved by the orchestrator.
 - Not edited by children: `CLAUDE.md`, `HANDOFF.md`, `.claude/rules/`, `.claude/skills/orchestrator/`, applied migrations.
