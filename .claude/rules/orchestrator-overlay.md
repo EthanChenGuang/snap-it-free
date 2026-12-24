@@ -1,7 +1,7 @@
 # Orchestrator overlay: Snap-it-free (零元购 / ZeroDollar)
 
 Project configuration for the `orchestrator` skill. It applies to the orchestrator and the sessions it starts.
-Rows marked **PENDING** have no owner answer yet; the strict value shown applies until the owner answers.
+The owner accepted the orchestrator's proposed settings on 2026-12-24 (§3, last row).
 Names of secrets only, never values. This repository is public: no personal data, no private notes.
 
 Last updated: 2026-12-24
@@ -13,7 +13,7 @@ Last updated: 2026-12-24
 | `<PROJECT>` | Snap-it-free, a Next.js PWA for free second-hand listings (Subito), Supabase backend, Vercel hosting |
 | Repository | `EthanChenGuang/snap-it-free` (public) |
 | `<MAIN_BRANCH>` | `main`. **A merge to `main` deploys production.** |
-| `<OPS_BRANCH>` | `ops/orchestrator`. **PENDING**: not created; needs the owner's permission to push it |
+| `<OPS_BRANCH>` | `ops/orchestrator` |
 | `<AGENT_GUIDE>` | `CLAUDE.md`, then `HANDOFF.md` |
 | `<COMMON_BRIEF_PATH>` | `briefs/common.md` on the ops branch |
 | `<WORKFLOW_COMMANDS>` | none in Claude sessions (GSD is installed for Cursor only). Skills: `verify-snap-it-free`, `verify-subscription-sync` |
@@ -27,7 +27,7 @@ Last updated: 2026-12-24
 | Field | Value |
 |---|---|
 | `<REPORT_LANGUAGE>` | Chinese |
-| Length and cadence | short; only when something changed or the owner is needed (**PENDING**) |
+| Length and cadence | short; only when something changed or the owner is needed |
 | Briefs, code, commits | English |
 
 ## 3. Owner rules
@@ -37,34 +37,36 @@ Last updated: 2026-12-24
 | 2026-11-08 | "Act autonomously. Do everything you are able to do yourself without asking the owner first" | Decide technical and design details; the approvals in §4 still apply | `CLAUDE.md` |
 | undated | "always include a direct clickable URL to the exact page" | Every owner request carries the dashboard deep link | `CLAUDE.md` |
 | 2026-11-07 | "any new or changed UI design goes through Stitch first" | Stitch project and design system are in `HANDOFF.md` §1; copy-only and data-only changes are exempt | `HANDOFF.md` |
-| 2026-11-04 | `preview/recent-changes` is "the only working branch" | **PENDING**: later work reached `main` from `claude/*` branches (PRs 11 to 16). No child is started until the owner confirms separate branches | `HANDOFF.md` |
+| 2026-11-04 | `preview/recent-changes` is "the only working branch" | **Superseded 2026-12-24**: each task has its own branch | `HANDOFF.md` |
 | 2026-11-04 | "Never push to `main`, force-push, merge, deploy to production, run remote migrations, change Vercel settings, or delete data without Guang's confirmation." | See §4 | `HANDOFF.md` |
 | undated | "do not write the EU 14-day withdrawal clause"; no free trial at launch | Leave both out | `HANDOFF.md` |
 
-These are the repository's wording, not quotes of the owner's chat messages. New owner rules go here verbatim with date and session.
+| 2026-12-24 | "全部按建议并公开推送" | Owner's reply to the orchestrator's proposal: the settings in §4, §5 and §10, one branch per task, ledger on `ops/orchestrator`, and publishing the skill in this public repository | session_01X342siFENgy87Jxru247FG |
+
+Rows sourced from files are the repository's wording, not quotes of the owner's chat messages. New owner rules go here verbatim with date and session.
 
 ## 4. Authority and approvals
 
 | Action | Who decides | Approval words |
 |---|---|---|
 | Technical and design choices | orchestrator, recorded | not needed |
-| Merge to `main` (this is a production deploy) | owner, each time | **PENDING**, proposed "同意上线 <PR 链接>" |
-| Merge into a non-production branch | owner, each time (**PENDING**) | |
-| Any write or migration on the shared Supabase project | owner, each time | **PENDING**, proposed "同意执行 <脚本>" |
+| Merge to `main` (this is a production deploy) | owner, each time | "同意上线 <PR 链接>" |
+| Merge into a non-production branch, all checks and local gates green | orchestrator | not needed |
+| Any write or migration on the shared Supabase project | owner, each time | "同意执行 <脚本>" |
 | Vercel, Supabase, Stripe or Resend settings | owner, each time | |
-| Spend | owner, each time (**PENDING**) | proposed "同意花费 <金额>" |
+| Spend at or above the threshold in §5 | owner, each time | "同意花费 <金额>" |
 | Migration 044 together with `NEXT_PUBLIC_PAYWALL_ENABLED=true` | owner only; never applied by an agent session | |
 | Credentials, signatures, accepted risks, product direction | owner | |
 
-- Relay the owner's words to a child: no (**PENDING**).
+- Relay the owner's words to a child: yes, exact words only.
 - The owner must type in the child's own session: any step the child's permission layer refuses.
 
 ## 5. Spend
 
 | Field | Value |
 |---|---|
-| `<SPEND_THRESHOLD>` | USD 0: every paid run needs approval (**PENDING**) |
-| Cap | none set (**PENDING**) |
+| `<SPEND_THRESHOLD>` | USD 3 per run. Below it: estimate written before, actual written after |
+| Cap | total below USD 10 a day |
 | Paid or metered services | Gemini, OpenRouter, DataImpulse proxy, Resend, Stripe (test mode) |
 | Free tiers to respect | Vercel Hobby (100 deploys a day, daily crons, 300 s functions), Supabase Free. Every push to a branch builds a Vercel Preview, so push in batches |
 
@@ -128,13 +130,13 @@ Traps: without the placeholder values, the build stops at `/admin/billing` and 5
 
 | Role | Model | Fallback |
 |---|---|---|
-| Code, fixes, debugging, review, verification, trains | opus (**PENDING**) | sonnet |
-| Planning, research, design | opus (**PENDING**) | sonnet |
-| Chores | sonnet (**PENDING**) | haiku |
+| Code, fixes, debugging, review, verification, trains | opus | sonnet |
+| Planning, research, design | opus | sonnet |
+| Chores | sonnet | haiku |
 
 | Field | Value |
 |---|---|
-| `<MAX_PARALLEL_SESSIONS>` | 2 (**PENDING**, proposed 4) |
+| `<MAX_PARALLEL_SESSIONS>` | 4 |
 | `<SELF_CHECK_MINUTES>` | 30 |
 | Branch names | `plan/`, `exec/`, `review/`, `verify/`, `chore/`, `ci/merge-train-<N>` |
 
