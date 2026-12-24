@@ -1,5 +1,6 @@
 # Owner items
 
+0. Approve the release of PR 17 (merge train 1): https://github.com/EthanChenGuang/snap-it-free/pull/17 at b34e21a1706ff77664bba50a6c9d3b7ddcd6b2cb. Requested 2026-12-24 11:54Z.
 1. Create index 047 (home feed): run the SQL from review/feed-timeout REVIEW.md at https://supabase.com/dashboard/project/wnerhajyjjmrtsdmdpzu/sql/new. Requested 2026-12-24 11:40Z.
 2. Permission prompt in https://claude.ai/code/session_01X342smXi9u39D9Jo4hjPMv: read-only query, recommendation allow.
 3. Not urgent: the Supabase connector cannot access project wnerhajyjjmrtsdmdpzu. Reconnect it with the owning account: https://claude.ai/customize/connectors
