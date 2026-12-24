@@ -34,59 +34,91 @@ export async function fetchPagedRows<T>(
   }
 }
 
-type PageFetcher<T> = (
-  from: number,
-  to: number,
-) => Promise<{ data: T[] | null; error: { message: string } | null }>;
+type IdRange = { after: string | null; upTo: string | null };
 
 /**
- * Same result as `fetchPagedRows`, but after the first page (fetched alongside the row count) the remaining
- * pages are requested concurrently instead of one after another — ~2 round trips instead of ~14 for the
- * full feed. Rows keep page order and are de-duplicated by id (inserts between page reads can shift rows).
- * If more rows exist than the count promised, it falls back to sequential paging for the tail.
+ * Reads one page of at most FEED_PAGE_SIZE rows with `after < id <= upTo`, ordered by id ascending
+ * (null = unbounded).
  */
-export async function fetchPagedRowsParallel<T extends { id: string }>(
-  fetchPage: PageFetcher<T>,
-  countRows: () => Promise<number | null>,
+type IdRangeFetcher<T> = (
+  range: IdRange,
+) => Promise<{ data: T[] | null; error: { message: string } | null }>;
+
+/** Slices are sized to be about 83% full, so random variation rarely needs a second read of a slice. */
+const SLICE_HEADROOM = 1.2;
+const MAX_SLICES = 256;
+const ID_PREFIX_SPACE = 2 ** 32;
+
+/**
+ * Reads the complete feed, newest first, without OFFSET and without a row count.
+ *
+ * Paging by posted_at + OFFSET made Postgres read and sort every live listing again for each page (~42
+ * full passes per visitor), which starved the other feed queries into statement timeouts. Ids are random
+ * v4 uuids, so slicing the id space gives even pages, each a cheap primary-key range read. The first page
+ * tells how dense the ids are and so how many slices the rest needs. Sorting happens here instead.
+ */
+export async function fetchAllRowsNewestFirst<T extends { id: string; posted_at: string }>(
+  fetchRange: IdRangeFetcher<T>,
   concurrency = 6,
 ): Promise<{ data: T[]; error: { message: string } | null }> {
-  const [first, count] = await Promise.all([fetchPage(0, FEED_PAGE_SIZE - 1), countRows().catch(() => null)]);
+  const first = await fetchRange({ after: null, upTo: null });
   if (first.error) return { data: [], error: first.error };
-  const firstRows = first.data ?? [];
-  if (firstRows.length < FEED_PAGE_SIZE) return { data: firstRows, error: null };
-  if (count === null) {
-    const rest = await fetchPagedRows<T>((from, to) => fetchPage(from + FEED_PAGE_SIZE, to + FEED_PAGE_SIZE));
-    return { data: dedupeById([...firstRows, ...rest.data]), error: rest.error };
-  }
+  const rows = [...(first.data ?? [])];
+  if (rows.length < FEED_PAGE_SIZE) return { data: rows.sort(newestFirst), error: null };
 
-  const pageCount = Math.ceil(count / FEED_PAGE_SIZE);
-  const pages: T[][] = [firstRows];
-  let next = 1;
+  const slices = sliceRemainingIds(rows[rows.length - 1].id, rows.length);
+  let next = 0;
   let error: { message: string } | null = null;
   const worker = async () => {
-    while (next < pageCount && !error) {
-      const page = next++;
-      const result = await fetchPage(page * FEED_PAGE_SIZE, (page + 1) * FEED_PAGE_SIZE - 1);
-      if (result.error) error = result.error;
-      else pages[page] = result.data ?? [];
+    while (next < slices.length && !error) {
+      const { upTo, after: start } = slices[next++];
+      let after = start;
+      while (!error) {
+        const page = await fetchRange({ after, upTo });
+        if (page.error) {
+          error = page.error;
+          return;
+        }
+        const pageRows = page.data ?? [];
+        rows.push(...pageRows);
+        if (pageRows.length < FEED_PAGE_SIZE) break;
+        after = pageRows[pageRows.length - 1].id;
+      }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(0, pageCount - 1)) }, worker));
-  if (error) return { data: dedupeById(pages.flat()), error };
-
-  let rows = pages.flat();
-  const last = pages[pageCount - 1] ?? [];
-  if (pageCount > 1 && last.length === FEED_PAGE_SIZE) {
-    const tail = await fetchPagedRows<T>((from, to) =>
-      fetchPage(from + pageCount * FEED_PAGE_SIZE, to + pageCount * FEED_PAGE_SIZE),
-    );
-    rows = rows.concat(tail.data);
-    if (tail.error) return { data: dedupeById(rows), error: tail.error };
-  }
-  return { data: dedupeById(rows), error: null };
+  await Promise.all(Array.from({ length: Math.min(concurrency, slices.length) }, worker));
+  if (error) return { data: [], error };
+  return { data: rows.sort(newestFirst), error: null };
 }
 
-function dedupeById<T extends { id: string }>(rows: T[]): T[] {
-  const seen = new Set<string>();
-  return rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+/** Splits the ids above `lastId` evenly, given that `rowsSoFar` rows were found up to it. */
+function sliceRemainingIds(lastId: string, rowsSoFar: number): IdRange[] {
+  const start = Number.parseInt(lastId.slice(0, 8), 16);
+  const span = ID_PREFIX_SPACE - start;
+  const expectedRows = (rowsSoFar * span) / Math.max(start, 1);
+  const count = Math.min(MAX_SLICES, Math.max(1, Math.ceil((expectedRows * SLICE_HEADROOM) / FEED_PAGE_SIZE)));
+
+  const slices: IdRange[] = [];
+  let after = lastId;
+  let previous = start;
+  for (let i = 1; i < count; i += 1) {
+    const prefix = Math.floor(start + (span * i) / count);
+    if (prefix <= previous) continue;
+    const upTo = `${prefix.toString(16).padStart(8, '0')}-0000-0000-0000-000000000000`;
+    slices.push({ after, upTo });
+    after = upTo;
+    previous = prefix;
+  }
+  slices.push({ after, upTo: null });
+  return slices;
+}
+
+/**
+ * posted_at desc, id desc: the order Postgres gave. Compared as text because PostgREST returns every
+ * timestamp in one UTC format with microseconds, which Date would truncate to milliseconds.
+ */
+function newestFirst(a: { id: string; posted_at: string }, b: { id: string; posted_at: string }): number {
+  if (a.posted_at !== b.posted_at) return a.posted_at < b.posted_at ? 1 : -1;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? 1 : -1;
 }

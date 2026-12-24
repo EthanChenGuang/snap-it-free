@@ -3,17 +3,15 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchActiveListingsClient, fetchActiveListingsCountClient } from './client-queries';
+import { fetchActiveListingsClient } from './client-queries';
 import { useListingsPoll } from './useListingsPoll';
 import type { ListingRow } from './types';
 
 vi.mock('./client-queries', () => ({
   fetchActiveListingsClient: vi.fn(),
-  fetchActiveListingsCountClient: vi.fn(),
 }));
 
 const mockFetch = vi.mocked(fetchActiveListingsClient);
-const mockFetchCount = vi.mocked(fetchActiveListingsCountClient);
 
 const initialEmpty: ListingRow[] = [];
 
@@ -79,9 +77,7 @@ describe('useListingsPoll', () => {
 
   beforeEach(() => {
     mockFetch.mockReset();
-    mockFetchCount.mockReset();
     mockFetch.mockResolvedValue([padovaListing]);
-    mockFetchCount.mockResolvedValue(42);
   });
 
   afterEach(() => {
@@ -97,15 +93,14 @@ describe('useListingsPoll', () => {
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(mockFetchCount).toHaveBeenCalledTimes(1);
     expect(mounted.hook.listings).toContainEqual(padovaListing);
-    expect(mounted.hook.totalCount).toBe(42);
+    expect(mounted.hook.totalCount).toBe(1);
+    expect(mounted.hook.hasLoaded).toBe(true);
     expect(mounted.hook.isRefreshing).toBe(false);
   });
 
   it('refresh on mount does not wipe existing listings when fetch returns empty', async () => {
     mockFetch.mockResolvedValue([]);
-    mockFetchCount.mockResolvedValue(0);
     mounted = mountUseListingsPoll([padovaListing]);
 
     await act(async () => {
@@ -124,7 +119,6 @@ describe('useListingsPoll', () => {
       listing('c', '2026-04-01T10:00:00.000Z'),
     ];
     mockFetch.mockResolvedValue(fullFeed);
-    mockFetchCount.mockResolvedValue(fullFeed.length);
     mounted = mountUseListingsPoll([ssrNewest]);
 
     await act(async () => {
@@ -137,5 +131,50 @@ describe('useListingsPoll', () => {
 
     expect(mounted.hook.listings).toHaveLength(3);
     expect(mounted.hook.listings.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('stays "not loaded" after a failure and retries before the next poll', async () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch.mockRejectedValueOnce(new Error('canceling statement due to statement timeout'));
+      mounted = mountUseListingsPoll(initialEmpty);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(mounted.hook.hasLoaded).toBe(false);
+      expect(mounted.hook.isRefreshing).toBe(false);
+      expect(mounted.hook.totalCount).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mounted.hook.hasLoaded).toBe(true);
+      expect(mounted.hook.listings).toEqual([padovaListing]);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('backs off between retries while the database keeps failing', async () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch.mockRejectedValue(new Error('timeout'));
+      mounted = mountUseListingsPoll([padovaListing]);
+      for (const [wait, calls] of [[0, 1], [5_000, 2], [5_000, 2], [5_000, 3], [15_000, 3], [5_000, 4]]) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(wait);
+        });
+        expect(mockFetch).toHaveBeenCalledTimes(calls);
+      }
+      expect(mounted.hook.listings).toEqual([padovaListing]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
