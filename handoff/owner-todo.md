@@ -10,3 +10,5 @@
 - Check supabase_migrations.schema_migrations and whether has_active_subscription() and listings_paywall_teaser() already exist.
 - Feed under the paywall gate: bound the first page by id; read the last few days first for "newest 24" (review/feed-timeout finding 4).
 - The gate is now migration 048 (formerly 044). Never run 045 after it. No `supabase db push` before the history is checked.
+
+Funnel plan (not urgent, asked 2026-12-24 12:06Z): own counters without a banner if the lawyer confirms; marketing question after sign-in, old ticks dropped; legal name and a mailbox that is read for the privacy page; one lawyer review together with the subscription terms.
