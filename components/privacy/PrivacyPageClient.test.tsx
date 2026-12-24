@@ -25,4 +25,17 @@ describe('PrivacyPageClient', () => {
     expect(text.includes('Stripe')).toBe(paywall === 'true');
     expect(text).toContain(date);
   });
+
+  it.each([
+    ['en', 'false', 'If you post a listing, we also send its title, category and first photo to Google (Gemini API)'],
+    ['en', 'true', 'If you post a listing, we also send its title, category and first photo to Google (Gemini API)'],
+    ['it', 'false', 'Se pubblichi un annuncio, inviamo a Google (Gemini API)'],
+    ['it', 'true', 'Se pubblichi un annuncio, inviamo a Google (Gemini API)'],
+    ['zh', 'false', '如果你发布物品，我们还会把标题、分类和第一张照片发送给 Google (Gemini API)'],
+    ['zh', 'true', '如果你发布物品，我们还会把标题、分类和第一张照片发送给 Google (Gemini API)'],
+  ] as const)('says that listings users post are rated by Google (%s, paywall %s)', async (language, paywall, sentence) => {
+    vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', paywall);
+    await render(<PrivacyPageClient />, language);
+    expect(document.body.textContent).toContain(sentence);
+  });
 });

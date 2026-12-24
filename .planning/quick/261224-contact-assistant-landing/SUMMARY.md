@@ -18,6 +18,7 @@ Branch `exec/contact-assistant-landing` = `main` `2480b73a4d91f960337a49d77d59af
 | Finding | Result |
 | --- | --- |
 | 1 privacy | Both `sharingBody` variants in en, it and zh name Google, what is sent and when, that it may hold the seller's details, and that only a daily count is kept; date is 24 December 2026. Nothing is said about Google's retention. A line above both translate buttons says the text goes to Google |
+| 10 user-posted listings (re-check) | The privacy text now also says that title, category and first photo of a listing a user posts go to Google for the appeal score, which orders the feed. No other product path sends user posts to an AI service |
 | 2 cap failed open | 503 and no Gemini call when the counter errors or gives no answer |
 | 3 no overall limit, 4 no switch | Not done: owner decisions |
 | 5 blocked popup | "Open seller's page" link in the sent and copy-failed notices, only for allowed URLs |
@@ -65,7 +66,7 @@ is the extra progress dot and step count on the paid zh first screen.
 | Gate | Result |
 | --- | --- |
 | `npm ci` (root, scraper), `npm run lint` | pass |
-| `npm test` | 1042 passed, 0 failed, 0 skipped, 156 files (`main` baseline 942 in 149) |
+| `npm test` | 1048 passed, 0 failed, 0 skipped, 156 files (`main` baseline 942 in 149) |
 | `npm run build`, placeholder Supabase values | pass |
 | scraper `npm test` | 261 passed, 0 failed, 0 skipped, 41 files |
 
