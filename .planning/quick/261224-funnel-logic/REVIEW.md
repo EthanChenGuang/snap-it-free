@@ -1,5 +1,7 @@
 # REVIEW: exec/funnel-logic
 
+**Latest result: the section "Recheck" at the end, for `8e8e6569937fefb4168e3e07b4dcde5523151755`: pass with small edits.** Everything before it describes the first review.
+
 Reviewed `5b883899b36626d04e6a23fef7936a14f3642781` against `main` at `ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf` (also the merge base), 2026-12-24.
 
 **Verdict: fail, because of the favourites part only.** Favourites can still be lost: once in a way that exists on production today, and in two ways that this branch adds.
@@ -103,7 +105,7 @@ The onboarding email returns to `/?onboarding=resume&code=…`, and the worker k
 | `sw-check.mjs` | 36 of 36 alone. 35 of 36 while the unit tests ran beside it: `/select-location` differed offline, taken as an effect of the load |
 | `verify.mjs` | 74 of 74 |
 | CI on the reviewed commit | 6 of 6 |
-| Own browser cases | favourites 16 per build, sign-in timing 60 per build plus 12 with the worker, worker 9 |
+| Own browser cases | favourites 17 per build, sign-in timing 60 per build plus 12 with the worker, worker 9 |
 
 The builds used the local address `http://127.0.0.1:54399`, which the browser checks need.
 
@@ -113,3 +115,95 @@ The builds used the local address `http://127.0.0.1:54399`, which the browser ch
 - A real push service, hosted environments, real Google or email sign-in. Sign-in and the database were local stand-ins.
 - `db-gate.sh`, `run-local.sh` and the scraper tests; CI covers the last two.
 - How often finding 1 happens on production.
+
+## Recheck
+
+Reviewed `8e8e6569937fefb4168e3e07b4dcde5523151755`, the change since `5b883899b36626d04e6a23fef7936a14f3642781`; `main` is unchanged. 2026-12-24.
+
+**Verdict: pass with small edits. Nothing has to be fixed before the release.**
+All seven findings are fixed; for number 4, ids that `main` left on a device without an owner still go to whoever signs in next, as SUMMARY says.
+In ordinary use no case lost a favourite, brought one back or gave it to another person. The one new loss needs a full device storage (R1).
+R1, R2 and R3 are worth fixing soon; each is a few lines.
+
+| # | Severity | Finding | On `main` too? |
+|---|---|---|---|
+| R1 | Medium, rare | Storage full: a signed-in person's like is never sent, yet the heart turns red | No, new |
+| R2 | Medium | The favourites page can show an old list when opened from the tab bar | No, new |
+| R3 | Low | Two quick taps show a message that the change is not in the account | No, new |
+| R4 | Low | A heart can stay red in one tab after a removal in another | Not checked |
+| R5 | Low | Many guest items, one of them deleted, and a slow database: repeated on every load, never finished | On `main` the whole merge fails |
+| R6 | Low | An id the server cannot accept blocks everything after it, for good | No, new |
+| R7 | Low | A like is not recorded while an expired session is being renewed | Yes |
+| R8 | Low | An old tab can bring a removed favourite back, around the release only | From reading |
+| R9 | Low | No test covers the way past a lock that is never released | n/a |
+
+### Findings
+
+**R1.** `lib/favorites/store.ts:281`. `addUnsent` throws before anything is sent, and `FavoriteButton.tsx:90` does not catch it. The heart stays red, there is no message, and no request leaves. `main` sent the like first, so it reached the account.
+Fix: when the change cannot be stored, send it directly; if that fails too, return `refused`.
+
+**R2.** `lib/favorites/store.ts:255`. The store reads the list again only when it has none. With the feed open, an item was added elsewhere; opening Favourites from the tab bar did not show it. `main` showed it. A reload does; returning to the app should too, but that was not tested.
+Fix: call `refresh()` when the favourites page opens.
+
+**R3.** `lib/favorites/store.ts:284`. Like and unlike within a moment, with the API answering in 400 ms: the first tap finds the second one still unsent and reports `kept`. The person reads that the change is not in their account, and the heart turns red again for under a second. The end state is right.
+Fix: report `kept` only if the stored value is still the one this tap wrote; otherwise leave the heart and the message to the later tap.
+
+**R4.** `components/listings/FavoriteButton.tsx:91`. Like in tab 1, unlike in tab 2 before the answer. The account is right, but tab 1 still showed a red heart after 9 s, until a reload: the pending value never equals the store's again.
+Fix: clear the pending value when the call ends and show the store's.
+
+**R5.** `app/api/favorites/merge/route.ts:53` with `store.ts:49` and `:51`. When one listing is gone, the ids are saved one by one. With 60 guest items this worked at 150 ms per database call. At 250 ms the browser gave up after 10 s; two loads caused 102 and 62 database writes, and 61 entries were still unsent. It needs roughly 40 or more items in one request and over 200 ms per call.
+Fix: look up which listings exist and save those in one call.
+
+**R6.** `lib/favorites/store.ts:52`. The browser's id pattern is looser than the server's. `11111111-1111-1111-1111-111111111111` is sent, answered with 400, and the good id beside it did not arrive after two loads. Ids from the database's own generator pass, so this needs damaged device data.
+Fix: use the same check on both sides, and on a 400 send the ids one by one and drop the refused one.
+
+**R7.** `lib/favorites/store.ts:273`. The tap first waits for the session. With an expired token and a renewal that took 6 s, leaving after 2 s lost the like, although the page knew the person. The heart was already red.
+Fix: when the person is known, record the change first.
+
+**R8.** A tab opened before the release writes its whole list into the key that now means "guest items", and the new version adopts it. An item removed meanwhile in the new version can return once. SUMMARY mentions old tabs, not this effect. Two attempts to provoke it did not succeed. No action needed.
+
+**R9.** With the fallback at `lib/favorites/store.ts:193` broken on purpose, all unit tests pass. In the browser it works, see below.
+
+### The points asked about
+
+| Point | Result |
+|---|---|
+| Guest items at sign-in | All arrive: 30 of 30 in `favorites-check.mjs`, 12 of 12 in own runs with the worker, 150 to 800 ms |
+| Double and triple tap | End state right; R3 |
+| Like, unlike, reload before any answer | Right: not in the account, nothing left on the device |
+| Like, reload before the answer | Arrives. `main` lost it |
+| Two tabs | Account right with and without the lock API; R4 |
+| A likes on a slow connection, signs out, B signs in, A returns | In A's account only; B sees nothing of it |
+| Refused by the server, then signed out | Kept, and sent when A returns |
+| Server keeps refusing | No timer and no storm: five taps caused 8 calls, and the next 18 s with five simulated returns to the tab 2 more |
+| Lock never released by another tab | The like arrived after 10 s |
+| Deleted listing in the merge | The others arrive; R5 |
+| Storage full | R1. Guest items stay on the device |
+| Storage blocked | No hearts appear, the same as on `main` |
+| Owner sent by the client | **The server uses the session only.** A different owner is answered with 409 for both a like and a removal, and neither account changed |
+| Worker | `/list` and addresses with a sign-in code are no longer stored. `app/sw.ts` itself is unchanged; update, push and offline behave as in the first review |
+
+**Cost.** One like now takes 2 calls to the app and 5 to Supabase, against 1 and 3, because the list is read again. Opening pages costs the same as on `main`: 34 API and 80 Supabase calls for the same journey.
+
+### What was run
+
+| Check | Result |
+|---|---|
+| `npm run lint` | pass |
+| `npm test` | 1566 passed in 182 files |
+| Placeholder production builds | 6 of 6 |
+| `favorites-check.mjs`, alone | 46 of 46 |
+| `sw-check.mjs` | 36 of 36 |
+| `verify.mjs` | 74 of 74 |
+| CI on the reviewed commit | 6 of 6 |
+| Guards broken on purpose | 6 of 7 noticed; R9 is the seventh. The worker of `main` now fails 25 tests |
+| Own browser cases | 17 earlier favourites cases, 21 new ones (12 of them also on `main`), 12 sign-in timing runs, 9 worker cases, push |
+
+`sw-check.mjs`, `verify.mjs` and the own cases ran beside other browser checks, none beside the unit tests.
+
+### Not tested
+
+- Safari, Firefox, real phones and an installed app; also browsers that really lack the lock API (it was removed by script).
+- Real sign-in, hosted environments and the real delay between the app and the database, which decides whether R5 can happen.
+- `db-gate.sh`, `run-local.sh` and the scraper tests were not repeated; CI covers the last two.
+- The wording of the new message in Italian and Chinese.
