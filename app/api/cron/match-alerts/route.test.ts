@@ -25,6 +25,7 @@ describe('GET /api/cron/match-alerts — Bearer auth (D-07-32)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
+    vi.unstubAllEnvs();
     process.env = { ...ORIGINAL_ENV };
   });
 
@@ -73,7 +74,8 @@ describe('GET /api/cron/match-alerts — Bearer auth (D-07-32)', () => {
     expect(processPendingListingEvents).not.toHaveBeenCalled();
   });
 
-  it('does not authorize a spoofed vercel-cron User-Agent outside production (external cron must use Bearer)', async () => {
+  it.each(['test', 'production'])('does not accept a scheduler User-Agent instead of the Bearer (%s)', async (env) => {
+    vi.stubEnv('NODE_ENV', env);
     process.env.CRON_SECRET = 'test-secret-123';
 
     const { GET } = await import('./route');

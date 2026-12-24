@@ -1,5 +1,5 @@
-import { act, type ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, type ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { byText, cleanup, click, flush, render } from '@/components/test/render';
 import { FeedFilterProvider } from '@/components/shell/FeedFilterContext';
 import { FeedScrollProvider } from '@/components/shell/FeedScrollContext';
@@ -16,13 +16,20 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/listings/client-queries', () => ({ fetchActiveListingsClient: vi.fn() }));
 
 // Without exit animations each state replaces the last at once, so no test waits for real frames.
-vi.mock('motion/react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('motion/react')>()),
-  AnimatePresence: ({ children }: { children: ReactNode }) => children,
-}));
+const { exitAnimations } = vi.hoisted(() => ({ exitAnimations: { on: false } }));
+vi.mock('motion/react', async (importOriginal) => {
+  const motion = await importOriginal<typeof import('motion/react')>();
+  return {
+    ...motion,
+    AnimatePresence: (props: ComponentProps<typeof motion.AnimatePresence>) =>
+      exitAnimations.on ? <motion.AnimatePresence {...props} /> : props.children,
+  };
+});
 
 const mockFetch = vi.mocked(fetchActiveListingsClient);
 const copy = getMessages('en').feed;
+const realSetTimeout = globalThis.setTimeout;
+const realDelay = (ms: number) => new Promise<void>((resolve) => void realSetTimeout(resolve, ms));
 
 const renderFeed = async (initialListings: ListingRow[] = []) => {
   const container = await render(
@@ -154,6 +161,35 @@ describe('home feed when the database read fails', () => {
       await act(async () => failLoad(new Error('Failed to fetch')));
       expect(retryButton(container)).not.toBeNull();
       expect(document.activeElement).toBe(document.body);
+    });
+
+    it('returns the focus when the retry is refused while the button is still animating out', async () => {
+      exitAnimations.on = true;
+      onTestFinished(() => void (exitAnimations.on = false));
+      const container = await renderFeed();
+      await advance(15_000);
+      // "Searching" animates out in real frames before the button appears.
+      for (let i = 0; i < 100 && !retryButton(container); i += 1) await act(() => realDelay(20));
+      const button = retryButton(container) as HTMLElement;
+      button.focus();
+
+      let failLoad = (_: Error) => {};
+      mockFetch.mockImplementation(() => new Promise((_, reject) => (failLoad = reject)));
+      await click(button);
+      expect(document.activeElement).toBe(container.querySelector('[data-testid="feed-status"]'));
+      await act(async () => failLoad(new Error('Unauthorized')));
+      expect(retryButton(container)).toBe(button);
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('offers the error text to screen readers once, and the button with it', async () => {
+      const container = await renderFeed();
+      await advance(15_000);
+      const readable = container.cloneNode(true) as HTMLElement;
+      readable.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove());
+      expect(readable.textContent?.split(copy.loadErrorTitle)).toHaveLength(2);
+      expect(readable.textContent?.split(copy.loadErrorDescription)).toHaveLength(2);
+      expect(retryButton(readable)).not.toBeNull();
     });
 
     it('keeps listings that are already on screen', async () => {

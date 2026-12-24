@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ZodError } from 'zod';
 import type { RawListing } from '../subito/extract.js';
-import { computeExpiresAt, normalizeRawListing } from './normalize.js';
+import { computeExpiresAt, normalizeRawListing, type NormalizeResult } from './normalize.js';
 import { normalizeVintedRawListing } from '../vinted/normalize.js';
 import { normalizeWallapopRawListing } from '../wallapop/normalize.js';
 import { normalizeFacebookRawListing } from '../facebook/normalize.js';
@@ -14,6 +15,8 @@ export type BatchPersistStats = {
   updated: number;
   skipped: number;
   rejected: number;
+  /** The part of `rejected` that fails the schema, which points to a changed page rather than a bad listing. */
+  schemaRejected: number;
 };
 
 export async function logReject(
@@ -130,6 +133,36 @@ export async function persistListing(
   return { result: persistResult, listingId };
 }
 
+function normalizeBySource(raw: RawListing): NormalizeResult {
+  switch (raw.source) {
+    case 'vinted':
+      return normalizeVintedRawListing(raw);
+    case 'wallapop':
+      return normalizeWallapopRawListing(raw);
+    case 'facebook':
+      return normalizeFacebookRawListing(raw);
+    default:
+      return normalizeRawListing(raw);
+  }
+}
+
+/** A listing that fails the schema is rejected like any other, so it cannot stop the rest of the batch. */
+function normalizeOrReject(raw: RawListing): NormalizeResult | { reject: string; schema: true } {
+  const schemaReject = (fields: string[]) => ({
+    reject: `schema_invalid: ${[...new Set(fields)].join(', ')}`,
+    schema: true as const,
+  });
+  // The normalizers read these before the schema can check them.
+  const missing = (['title', 'photo_url'] as const).filter((field) => typeof raw[field] !== 'string');
+  if (missing.length > 0) return schemaReject(missing);
+  try {
+    return normalizeBySource(raw);
+  } catch (error) {
+    if (!(error instanceof ZodError)) throw error;
+    return schemaReject(error.issues.map((issue) => issue.path.join('.')));
+  }
+}
+
 export async function persistBatch(
   supabase: SupabaseClient,
   rawListings: RawListing[],
@@ -140,19 +173,13 @@ export async function persistBatch(
     updated: 0,
     skipped: 0,
     rejected: 0,
+    schemaRejected: 0,
   };
 
   const translationWork: TranslationWorkItem[] = [];
 
   for (const raw of rawListings) {
-    const result =
-      raw.source === 'vinted'
-        ? normalizeVintedRawListing(raw)
-        : raw.source === 'wallapop'
-          ? normalizeWallapopRawListing(raw)
-          : raw.source === 'facebook'
-            ? normalizeFacebookRawListing(raw)
-            : normalizeRawListing(raw);
+    const result = normalizeOrReject(raw);
 
     if ('reject' in result) {
       await logReject(supabase, scrapeRunId, raw.external_id, result.reject, {
@@ -168,6 +195,7 @@ export async function persistBatch(
         source_category_url: raw.source_category_url,
       });
       stats.rejected += 1;
+      if ('schema' in result) stats.schemaRejected += 1;
       continue;
     }
 

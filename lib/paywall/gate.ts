@@ -4,6 +4,9 @@ export const ONBOARDING_COMPLETED_STORAGE_KEY = 'shoumanwu_onboarding_completed_
 /** QA / preview override: `?onboarding=1` shows the flow even after completion. */
 export const ONBOARDING_FORCE_PARAM = 'onboarding';
 
+/** Next to `?onboarding=resume` in emailed links: the step the visitor left, for the onboarding counters only. */
+export const ONBOARDING_RESUME_STEP_PARAM = 'resume_step';
+
 /**
  * The `?onboarding=1` + localStorage QA stub that walks past the required account step
  * without real auth must never work in a production build. Vercel exposes `VERCEL_ENV`
@@ -71,6 +74,12 @@ export function isOnboardingResumeParam(search: string): boolean {
   return new URLSearchParams(search).get(ONBOARDING_FORCE_PARAM) === 'resume';
 }
 
+/** The step an emailed sign-in link was sent from; `account` unless the link says `paywall`. Null without a resume. */
+export function onboardingResumeStep(search: string): 'account' | 'paywall' | null {
+  if (!isOnboardingResumeParam(search)) return null;
+  return new URLSearchParams(search).get(ONBOARDING_RESUME_STEP_PARAM) === 'paywall' ? 'paywall' : 'account';
+}
+
 export function readOnboardingCompleted(storage: ReadableStorage | undefined): boolean {
   try {
     return storage?.getItem(ONBOARDING_COMPLETED_STORAGE_KEY) === '1';
@@ -113,10 +122,11 @@ export function resolveOnboardingGate(
   });
 }
 
-/** Drops `?onboarding=1` after finishing so a reload lands on the plain feed. */
+/** Drops `?onboarding=1` (and the resume step) after finishing so a reload lands on the plain feed. */
 export function urlWithoutForceParam(href: string): string {
   const url = new URL(href);
   url.searchParams.delete(ONBOARDING_FORCE_PARAM);
+  url.searchParams.delete(ONBOARDING_RESUME_STEP_PARAM);
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

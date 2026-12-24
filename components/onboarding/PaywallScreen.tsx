@@ -46,6 +46,10 @@ type PaywallScreenProps = {
   source?: CheckoutSource;
   /** Where Google sign-in returns to (the onboarding resumes itself; locked views reopen the paywall). */
   returnPath?: string;
+  /** Where the emailed link returns to, asked when it is shown; `returnPath` without it. */
+  emailReturnPath?: () => string;
+  /** Onboarding only: the visitor is leaving for Stripe, or already subscribes and goes to the feed. */
+  onOutcome?: (outcome: 'checkout' | 'already_subscribed') => void;
 };
 
 type PlanCopyKey = 'planWeekly' | 'planMonthly' | 'planYearly' | 'periodWeekly' | 'periodMonthly' | 'periodYearly';
@@ -78,7 +82,7 @@ function HighlightNumber({ text }: { text: string }) {
   );
 }
 
-export function PaywallScreen({ titleId, onFinish, context, source = 'locked', returnPath }: PaywallScreenProps) {
+export function PaywallScreen({ titleId, onFinish, context, source = 'locked', returnPath, emailReturnPath, onOutcome }: PaywallScreenProps) {
   const { messages, language } = useMessages();
   const copy = messages.paywall;
   const [selectedId, setSelectedId] = useState<PlanId>(DEFAULT_PLAN_ID);
@@ -131,6 +135,7 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
 
   // Leave onboarding for good and load the feed without the force param, so the server gate opens it.
   const openFeed = () => {
+    onOutcome?.('already_subscribed');
     setPurchase('pending');
     markOnboardingCompleted(window.localStorage);
     clearResumeState(window.sessionStorage);
@@ -145,8 +150,10 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
   const subscribe = async (plan: PlanId = selectedId) => {
     setPurchase('pending');
     const outcome = await startCheckout(plan);
-    if (outcome.kind === 'redirect') window.location.assign(outcome.url);
-    else if (outcome.state === 'alreadySubscribed') openFeed();
+    if (outcome.kind === 'redirect') {
+      onOutcome?.('checkout');
+      window.location.assign(outcome.url);
+    } else if (outcome.state === 'alreadySubscribed') openFeed();
     else setPurchase(outcome.state);
   };
 
@@ -218,7 +225,7 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
                 {messages.onboarding.account.google}
               </Button>
               <EmailCodeSignIn
-                emailRedirectTo={`${origin}/auth/callback?next=${encodeURIComponent(googleReturn)}`}
+                emailRedirectTo={`${origin}/auth/callback?next=${encodeURIComponent(emailReturnPath?.() ?? googleReturn)}`}
                 onSignedIn={() => void subscribe()}
                 testIdPrefix="paywall-email"
               />

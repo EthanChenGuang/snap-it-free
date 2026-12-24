@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SubitoRegaloSlug } from '@/lib/admin/subito-regalo-catalog';
+import { isUserPhotoUrl } from '@/lib/listings/photo-hosts';
 import { SUBITO_CATEGORY_SLUGS } from '@/lib/listings/subito-categories';
 import {
   UGC_PICKUP_LAT_MAX,
@@ -49,7 +50,7 @@ export function createListingSchemaForUser(userId: string) {
   const userPhotoUrl = z
     .string()
     .url()
-    .refine((url) => url.includes(`/ugc-photos/${userId}/`), {
+    .refine((url) => isUserPhotoUrl(url, userId), {
       message: 'Photo must be uploaded via /api/ugc/upload',
     });
 
