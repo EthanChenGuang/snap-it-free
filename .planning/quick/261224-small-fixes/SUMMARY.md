@@ -1,7 +1,7 @@
 # Small fixes, 2026-12-24
 
 Branch `exec/small-fixes`, base `c38376c32b98f25b216ae76b883d770306afd080` (`ci/merge-train-2`).
-Six of the seven fixes are done, one commit each. Fix 6 changes nothing: GitHub cannot do what was asked.
+Six of the seven fixes are done, one commit each, plus one added later (8). Fix 6 changes nothing: GitHub cannot do what was asked.
 No database was accessed, nothing was spent, and migration 050 is not applied to any hosted project.
 
 ## 1. Limits on the `ugc-photos` bucket (migration 050)
@@ -64,7 +64,7 @@ No database was accessed, nothing was spent, and migration 050 is not applied to
 - **Alternative, not done:** move the five jobs into a reusable workflow. The skipped duplicates would become one clean
   entry, but fork checks would be called `fork / types` and so on, and would not satisfy the required names.
 
-## 7. Unused components (last commit, can be dropped alone)
+## 7. Unused components (commit `5b1b9c6`, can be dropped alone)
 
 - **Finding:** no page, script or test imports the six components. The only test that touched them scans all map components.
 - **Deleted:** `StreetDumpForm`, `StreetDumpPinMap`, `PinMap`, `MapHomeClient`, `MapExplorer`, `ListingMap`, and what only
@@ -72,6 +72,13 @@ No database was accessed, nothing was spent, and migration 050 is not applied to
   `ZoneFilterChips`. 13 files, 1,122 lines.
 - **Kept:** `filterByZone` and `filterMapListings`, which have their own tests, and the texts in `messages/`, which are out of scope.
 - **Evidence:** an import graph from all pages, routes and scripts shows no newly unreachable file. Lint and build pass.
+
+## 8. Listing photo addresses (added on request)
+
+- **Changed:** `lib/listings/photo-hosts.ts` validates photo addresses. A new listing takes only photos uploaded to the
+  poster's own folder, and the appeal score reads photos only from our storage and the marketplaces' image hosts. Other
+  listings are counted as `skipped`, not `failed`.
+- **Evidence:** route, score and validator tests, failing before the change where the behaviour is new.
 
 ## Gates
 
@@ -82,7 +89,7 @@ No database was accessed, nothing was spent, and migration 050 is not applied to
 | Scraper tests | 266 passed, 41 files | 266 passed, 41 files |
 | Placeholder build | not run separately | pass |
 
-No test failed or was skipped. The three tests fewer are the map scan, which runs once per map component.
+The table does not include fix 8, whose results were sent with its head. No test failed or was skipped. The three tests fewer are the map scan, which runs once per map component.
 
 ## Open points
 

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isKnownPhotoUrl } from '@/lib/listings/photo-hosts';
 import { normalizeSubitoThumbnailUrl } from '@/lib/listings/subito-photo-url';
 
 /**
@@ -18,7 +19,8 @@ export type AppealInput = { title: string; category?: string | null; photoUrl: s
 
 export type AppealScoreResult =
   | { ok: true; score: number; inputTokens: number; outputTokens: number }
-  | { ok: false; error: string };
+  /** `skipped`: the photo is on a host we do not download from. */
+  | { ok: false; error: string; skipped?: true };
 
 const PROMPT = `You rate listings in a feed of FREE second-hand items in Italy. Look at the photo and the title.
 How attractive is this item to someone scrolling the feed? Judge the item itself (desirable, complete, in
@@ -38,9 +40,25 @@ export function parseAppealScore(raw: string): number | null {
 /** Image types Gemini accepts inline. Subito serves AVIF (it ignores Accept), so others are converted. */
 const GEMINI_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
+const MAX_PHOTO_REDIRECTS = 3;
+
+/** Downloads a photo; a redirect is followed only when it stays on the same known host. */
+async function fetchPhoto(url: string, fetchFn: typeof fetch): Promise<Response | null> {
+  let current = url;
+  for (let hop = 0; hop <= MAX_PHOTO_REDIRECTS; hop += 1) {
+    const res = await fetchFn(current, { redirect: 'manual' });
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (!location) return res.ok ? res : null;
+    const next = new URL(location, current);
+    if (next.host !== new URL(current).host || !isKnownPhotoUrl(next.href)) return null;
+    current = next.href;
+  }
+  return null;
+}
+
 async function imageAsBase64(url: string, fetchFn: typeof fetch): Promise<{ data: string; mimeType: string } | null> {
-  const res = await fetchFn(normalizeSubitoThumbnailUrl(url));
-  if (!res.ok) return null;
+  const res = await fetchPhoto(url, fetchFn);
+  if (!res) return null;
   const mimeType = res.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
   if (!mimeType.startsWith('image/')) return null;
   const bytes = Buffer.from(await res.arrayBuffer());
@@ -55,8 +73,10 @@ export async function scoreListingAppeal(
   options: { apiKey: string; model?: string; fetchFn?: typeof fetch },
 ): Promise<AppealScoreResult> {
   const fetchFn = options.fetchFn ?? fetch;
+  const photoUrl = normalizeSubitoThumbnailUrl(input.photoUrl);
+  if (!isKnownPhotoUrl(photoUrl)) return { ok: false, skipped: true, error: 'photo_host_unknown' };
   try {
-    const image = await imageAsBase64(input.photoUrl, fetchFn);
+    const image = await imageAsBase64(photoUrl, fetchFn);
     if (!image) return { ok: false, error: 'photo_unavailable' };
     const model = options.model?.trim() || process.env.APPEAL_MODEL?.trim() || DEFAULT_APPEAL_MODEL;
     const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -104,7 +124,7 @@ export async function scoreListingAppeal(
   }
 }
 
-export type ScoreBatchSummary = { scored: number; failed: number; inputTokens: number; outputTokens: number };
+export type ScoreBatchSummary = { scored: number; failed: number; skipped: number; inputTokens: number; outputTokens: number };
 
 /** Scores the newest unscored live listings (service-role client) and writes the score back. */
 export async function scoreUnscoredListings(
@@ -123,7 +143,7 @@ export async function scoreUnscoredListings(
   if (error) throw new Error(error.message);
 
   const queue = [...(data ?? [])] as { id: string; title: string; category: string | null; photo_url: string }[];
-  const summary: ScoreBatchSummary = { scored: 0, failed: 0, inputTokens: 0, outputTokens: 0 };
+  const summary: ScoreBatchSummary = { scored: 0, failed: 0, skipped: 0, inputTokens: 0, outputTokens: 0 };
   const worker = async () => {
     for (let row = queue.shift(); row; row = queue.shift()) {
       const result = await scoreListingAppeal(
@@ -131,7 +151,8 @@ export async function scoreUnscoredListings(
         options,
       );
       if (!result.ok) {
-        summary.failed += 1;
+        if (result.skipped) summary.skipped += 1;
+        else summary.failed += 1;
         continue;
       }
       const { error: updateError } = await supabase
