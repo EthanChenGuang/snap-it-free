@@ -70,6 +70,21 @@ describe('onboardingFilterPrefs', () => {
   });
 });
 
+describe('onboardingFilterPrefs when the interests step was not answered', () => {
+  const saved = { ...DEFAULT_FILTER_PREFS, city: 'padova' as const, categories: ['informatica', 'bambini-giocattoli'] };
+
+  it('keeps the saved categories, as it keeps the saved city (checkout cancelled, flow reopened and skipped)', () => {
+    const prefs = onboardingFilterPrefs(saved, { city: null, interests: [], radiusKm: 5, locationGranted: false });
+    expect(prefs.city).toBe('padova');
+    expect(prefs.categories).toEqual(['informatica', 'bambini-giocattoli']);
+  });
+
+  it('still clears them when "Everything" is picked', () => {
+    const prefs = onboardingFilterPrefs(saved, { city: null, interests: ['everything'], radiusKm: 5, locationGranted: false });
+    expect(prefs.categories).toEqual([]);
+  });
+});
+
 describe('interest chips (Guang, 2026-11-08/09)', () => {
   it('puts "Everything" first, then pets and furniture in their places, in an even grid', async () => {
     const { ONBOARDING_INTERESTS } = await import('./onboarding-interests');
