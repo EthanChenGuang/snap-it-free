@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
 import { stripExif } from '@/lib/ugc/exif-strip';
+import { detectUploadMime } from '@/lib/ugc/image-type';
 import { ALLOWED_UPLOAD_MIME, MAX_UPLOAD_BYTES } from '@/lib/ugc/schemas';
 
 export async function POST(request: Request) {
@@ -26,6 +27,11 @@ export async function POST(request: Request) {
   }
 
   const inputBuffer = Buffer.from(await file.arrayBuffer());
+  // The declared type is only a claim; the decoder must not see anything else.
+  if (!detectUploadMime(inputBuffer)) {
+    return NextResponse.json({ error: 'Invalid file type' }, { status: 400 });
+  }
+
   let clean: Buffer;
   try {
     clean = await stripExif(inputBuffer);
