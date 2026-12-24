@@ -43,6 +43,7 @@ Last updated: 2026-12-24
 | 2026-12-24 | "全部按建议并公开推送" | Owner's reply to the orchestrator's proposal: the settings in §4, §5 and §10, one branch per task, ledger on `ops/orchestrator`, and publishing the skill in this public repository | session_01X342siFENgy87Jxru247FG |
 | 2026-12-24 | "我现在有点忙，按照你的推荐，全速执行。花费超过 $3 的，再问我；别的都按照你的建议执行。" | Dispatch and decide without asking, up to the session limit. Spend estimated at USD 3 or more is asked first; the daily cap stays. Not read as consent to a production deploy or a database write: those are prepared and asked for, with a link | session_01X342siFENgy87Jxru247FG |
 | 2026-12-24 | "从此用 token 连接这个 Superbase 数据库" | The token is a network secret of the cloud environment (`api.supabase.com`). Only the orchestrator uses it, for steps the owner approved. Children send no request to that host | session_01X342siFENgy87Jxru247FG |
+| 2026-12-24 | "同意，以后直接上线" | Answer to: may the orchestrator release PR 20 and, from now on, code that passed the checks and the review. Roll back at once if a release breaks something. Database writes, payments, spend from USD 3, privacy text and service settings are still asked first | session_01X342siFENgy87Jxru247FG |
 
 Rows sourced from files are the repository's wording, not quotes of the owner's chat messages. New owner rules go here verbatim with date and session.
 
@@ -51,7 +52,7 @@ Rows sourced from files are the repository's wording, not quotes of the owner's 
 | Action | Who decides | Approval words |
 |---|---|---|
 | Technical and design choices | orchestrator, recorded | not needed |
-| Merge to `main` (this is a production deploy) | owner, each time | "同意上线 <PR 链接>" |
+| Merge to `main` (this is a production deploy), all checks green and the code reviewed | orchestrator, since 2026-12-24; the owner is told the result. Still asked first: a release that needs a database write, turns on payments, or changes the privacy text | not needed |
 | Merge into a non-production branch, all checks and local gates green | orchestrator | not needed |
 | Any write or migration on the shared Supabase project | owner, each time | "同意执行 <脚本>" |
 | Vercel, Supabase, Stripe or Resend settings | owner, each time | |
@@ -86,7 +87,7 @@ The prefix does not cover connectors: Supabase and Vercel MCP tools reach the li
 
 | Name | Purpose | Where | Who may write |
 |---|---|---|---|
-| production | live app | https://zero.laoxiang.app (older host https://zerodollar-blond.vercel.app) | owner approval, each time |
+| production | live app | https://zero.laoxiang.app (older host https://zerodollar-blond.vercel.app) | orchestrator, by the merge rule in §4 |
 | Vercel Preview | one per pushed branch | Vercel project `zerodollar`, login-protected | code: any session. **Data: shares the production database**, so no sign-ups and no data writes |
 | Supabase `wnerhajyjjmrtsdmdpzu` | the one shared database | https://supabase.com/dashboard/project/wnerhajyjjmrtsdmdpzu | owner approval, each time |
 | disposable test | migrations and RLS checks | `supabase/tests/run-local.sh` | any session, but it needs Docker, which was not running in the cloud container on 2026-12-24 |
