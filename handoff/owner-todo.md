@@ -17,6 +17,6 @@ Contact assistant, before train 2 (asked 2026-12-24 12:21Z): confirm that the Go
 
 DONE 2026-12-24: the database permission script and PR 17.
 
-DONE 2026-12-24: 047, 050, 051, 052, PR 18 and PR 19. Open for the owner: one real translation, one test post with a photo.
+DONE 2026-12-24: 047, 050, 051, 052, PR 18 to 21, a real post with a photo, a real translation.
 
 Asked 2026-12-24 16:03Z: a yes in session_01X342siYpXf1kYGpF9SUpTv, so that it may push exec/db-limits.
