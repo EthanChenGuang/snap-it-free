@@ -15,11 +15,11 @@
 | session_01X342sjcjDbB1k2w6xbtkyD | executor | exec/feed-retry | 75e49733f9f214debc7a7ff797da9edd362003f6 | fixed, verified, head fca9cd7163d808cc9975bb1c77c6558f2e625eba | archived, for train 2 |
 | session_01X342si4iMKHsUZoXY4KFMZ | plan checker | review/onboarding-funnel-plan | 5335fe3d0180c7a760187ad265c4606cc90c54db | archived, reported: pass | none |
 | session_01X342siN8qmKFj2QBkTCz1p | reviewer | review/feed-retry | 34f3e70b0826b61bb3d3982166e579d1477e6dad | reported: merge | archive once idle |
-| session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | re-check passed; five low findings being fixed | new head, then train 3 |
-| session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | reported: merge with the flag off | archive once idle |
+| session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | done, verified, head c31d0695c87a6c64a868a97a497bef0efd646e81 | train 3; archive once idle |
+| session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | archived, verdict merge with the flag off | none |
 | session_01X342si8ckSDnqxx4kuFGPB | train builder | ci/merge-train-2 | b34e21a1706ff77664bba50a6c9d3b7ddcd6b2cb | archived, PR 18 verified | PR 17, owner steps, owner approval |
 | session_01X342siYpXf1kYGpF9SUpTv | executor | exec/small-fixes | c38376c32b98f25b216ae76b883d770306afd080 | verified at a27773a1898070706981e3f7a2600d1369e58745; ON HOLD with an unpushed commit, do not archive | owner database step |
-| see ledger 13:16Z | reviewer | review/small-fixes | a27773a1898070706981e3f7a2600d1369e58745 | started | its report |
+| session_01X342smzGKJ5S1jXWRaojUv | reviewer | review/small-fixes | a27773a1898070706981e3f7a2600d1369e58745 | started | its report |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. 050 small-fixes (storage limits). 051 small-fixes (table grants). Next free: 052.
 
