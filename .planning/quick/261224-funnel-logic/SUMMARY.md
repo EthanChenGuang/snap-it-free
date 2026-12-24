@@ -3,8 +3,8 @@
 Built 2026-12-24 on `exec/funnel-logic`, from `main` at `ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf`.
 Plan: `PLAN.md` on `plan/onboarding-funnel` at `f74898ecd06e8e5f5bae672b47d414593b44517f`, parts D and E without anything visible.
 
-Second and third round the same day, after the orchestrator's decisions: jump check, target, and personal data that stayed on
-the device. The third round also merges `exec/onboarding-reopen` at `2b4dd87286d033fda6787a3ba6cebb4e155e8e8d`.
+Later rounds the same day, after the orchestrator's decisions: jump check, target, and personal data that stayed on
+the device. The third round merges `exec/onboarding-reopen` at `2b4dd87286d033fda6787a3ba6cebb4e155e8e8d`.
 
 **State:** the report and the consent route are used by no page; 049 is not applied to the shared database; the wording is a draft.
 **The service worker and favourites changes are live for every visitor once merged**, and have their own commits.
@@ -34,13 +34,17 @@ A caller must check `stored`, not only the HTTP status.
 
 | Check | Result |
 |---|---|
-| App tests | 1358 in 174 files before, **1506 in 181 files** after (16 come from the merged branch), all pass |
+| App tests | 1358 in 174 files before, **1566 in 182 files** after (16 come from the merged branch), all pass |
 | Lint, placeholder build | Pass. Do not run them at the same moment: the build rewrites `.next/types` while lint reads it |
 | `supabase/tests/run-local.sh` | 54 migrations replayed, all checks pass |
 | `.planning/quick/261224-funnel-logic/db-gate.sh` | 4 of 4 pass, 13 s. The real code and route handlers against local Postgres and PostgREST, without 049 and with it. Only sign-in and the draft switch are replaced |
-| Guards broken on purpose | 25 of 25 in the first round 15 of 15 in the second and 23 of 23 in the third made the tests fail |
+| Guards broken on purpose | 25 of 25 in the first round 15 of 15 in the second 23 of 23 in the third and 27 of 27 in the fourth made the tests fail; two needed a test added first |
+| `favorites-check.mjs`, 38 cases with a delay of 0 to 1000 ms, failures, reload, two tabs, two people | 46 of 46 pass, 65 s; 33 of 46 before the fix |
 | `sw-check.mjs`, free and paid builds of `main` and of this branch in Chromium with the service worker | 36 of 36 pass, 70 s |
-| `261224-onboarding-resume/verify.mjs`, free and paid builds after the merge | 74 of 74 pass |
+| `261224-onboarding-resume/verify.mjs`, free and paid builds | 74 of 74 pass |
+| `scripts/verify-onboarding-funnel.mjs --baseline ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf` | 41 of 41 pass. An earlier run had 38: the new consent route's build file, now expected by name, and a font file that differed between two builds of the paid variant, gone in the repeat |
+
+The funnel check ran on `6a26230ce4a15cdcdb3e6d8764eb1c88c1d0eeea`. The other browser checks and the database gate ran on builds of `43cdcfc3d07374b1778f3559ade63da6829d9f7a`; later commits change only two check scripts and this file.
 
 The gate shows: without 049 every call answers as in the table above; previews and draft wording leave zero rows; the report equals the SQL sums over 5,530 rows although the database returned 500 at a time.
 
@@ -67,7 +71,7 @@ The service worker kept answers for a day (other sites: an hour), despite `no-st
 | | Stored before | Stored now |
 |---|---|---|
 | `/api/` | Every GET answer | `/api/onboarding/summary`, `/api/geo/reverse` |
-| Pages: HTML, data (RSC) and prefetch | Every page | `/`, `/favorites`, `/list`, `/messages`, `/post`, `/privacy`, `/select-location`, `/settings`, `/terms`. The server sends them without personal data |
+| Pages: HTML, data (RSC) and prefetch | Every page | `/`, `/favorites`, `/messages`, `/post`, `/privacy`, `/select-location`, `/settings`, `/terms`. The server sends them without personal data |
 | `/listing/[id]` | Always | Only while signed out: the owner's version has extra fields |
 | `/post/manage`, `/messages/[id]`, `/listing/[id]/posted`, `/admin`, unknown addresses | Yes | Never |
 | Supabase, direct (`rest`, `auth`) | Yes | Never. Public listing photos in its storage may be stored |
@@ -104,9 +108,37 @@ The service worker kept answers for a day (other sites: an hour), despite `no-st
 
 On a network slower than 10 s, signed-in pages wait for the real answer.
 
-**Favourites.** `FavoritesPageClient.tsx` shows the texts `favorites.loadError` and `favorites.retry`, which already existed in all three languages, in the layout of Messages. A request counts as failed after 20 s. It also no longer says "No favorites yet" when the listings could not be loaded.
+The favourites page shows the texts `favorites.loadError` and `favorites.retry`, which already existed in all three languages, in the layout of Messages. A request for the list counts as failed after 10 s, one for the listings after 20 s. It also no longer says "No favorites yet" when the listings could not be loaded.
 
-Ids copied from an account to localStorage now carry its user id (`shoumanwu_favorites_owner`). They are deleted when that person signs out or someone else is signed in. **This also stops a fault on production today:** ids left by person A were added to the account of person B at sign-in. Ids copied before this release carry no owner until A opens the app once more, so for them the fault can still happen once. After signing out, a person's favourites no longer show on that device; they stay in the account.
+## Favourites: who owns what
+
+The review (`REVIEW.md` on `review/funnel-logic`) failed the third round because of favourites. One key on the device served as guest list, copy of the account and list of unsent items at once. `lib/favorites/store.ts` is now the only place that decides, with these rules:
+
+1. **Without an account**, the ids live on the device (`shoumanwu_favorites`, as before).
+2. **With an account**, the server's list lives in memory only. The device keeps just the changes the server has not confirmed, one key per change: `shoumanwu_favorites_unsent:<user>:<listing>`, `1` for a like, `0` for a removal.
+3. **Shown** = the server's list plus the unconfirmed changes of the signed-in person.
+4. **Signing in** turns the guest's ids into unconfirmed likes of that person. From then on they belong to nobody else.
+5. **One way to the server:** first send the unconfirmed changes, then read the list. One run at a time, also across tabs. A change leaves the device only when the server has confirmed that same change.
+6. **Signing out** hides unconfirmed changes and keeps them. They are sent when that person returns.
+7. **A session that cannot be read** is neither signed in nor signed out: nothing is moved or deleted. A tap is refused with a message if it is unknown who is there.
+
+The server checks the owner too: a change that arrives with another person's session is refused (409). "Reset cache and data" and deleting the account still clear everything on the device.
+
+| Finding | Result |
+|---|---|
+| 1 Guest items lost at sign-in | Fixed by rules 4 and 5. Reproduced before: 0 of 4 at 0 and 150 ms on the feed; now 30 of 30 over 0 to 1000 ms and three landing pages |
+| 2 Refused like deleted at sign-out | Fixed by rule 6. The heart stays on, with the message "This change is not in your account yet. We will try again." (new text `favorites.notSynced`, in en, it and zh) |
+| 3 Session that cannot be renewed | Fixed by rule 7 |
+| 4 Ids without an owner | Fixed by rule 2 |
+| 5 `/list` stored for a subscriber | `/list` is no longer stored; a test refuses listed pages that redirect |
+| 6 No check of the worker | `lib/pwa/sw.test.ts` runs `app/sw.ts` with a cache and network in memory. 27 of its tests fail with the worker of `main` |
+| 7 Sign-in code in a stored address | Addresses with `code`, `token`, `token_hash`, `access_token` or `refresh_token` are never stored |
+
+Found on the way, also on production: **one saved listing that was deleted meanwhile made the whole merge fail**, so no item reached the account. The route now saves the others and drops that one. A refused removal came back after a reload; it is now sent again.
+
+**What a visitor notices:** a message when a like or removal does not reach the account. While signed in and offline, hearts of items liked earlier are not filled, because the account's list is no longer copied to the device. After signing out, a person's favourites do not show on that device.
+
+**Known limits:** ids that `main` left on a device count as a guest's, once, for the next person who signs in. A heart tapped in a tab that was opened before the release still follows the old rules.
 
 ## For the screens task
 
@@ -118,6 +150,6 @@ Ids copied from an account to localStorage now carry its user id (`shoumanwu_fav
 - The hosted Supabase project, and a real signed-in session: sign-in is replaced in all tests.
 - The service worker in Safari, Firefox and on real phones. Older versions may not let a worker read cookies; there, listing pages are not kept for signed-out visitors either.
 - A public listing page for a signed-in person in the browser check: the server also looks in Postgres directly, which the check does not have. A unit test covers its rule.
-- `run-local.sh` and `db-gate.sh` were not repeated in the third round, which touches no database code; GitHub's `db-checks` runs on the final commit.
+- Real sign-in by Google or email, and hosted Supabase: the browser checks set the session cookie themselves and use a local stand-in.
 - The wording: no owner approval, no lawyer, no native reader.
 - If the lawyer wants proof kept after account deletion, 049 and possibly `consent.ts` change.
