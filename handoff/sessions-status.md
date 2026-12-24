@@ -24,7 +24,7 @@
 | session_01X342sjqszTtBdoLVFVtjv5 | executor | exec/onboarding-interests | 0f4872f07953837d9a406b50c900e5d7cda56084 | archived, released with PR 21 | none |
 | session_01X342siA6Yxoj2Kkfa7Tqy6 | executor, urgent | exec/upload-size | 0f4872f07953837d9a406b50c900e5d7cda56084 | archived, released with PR 21 | owner retries the photo |
 | old sign-in link reopens onboarding | executor | exec/onboarding-reopen | ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf | archived, done at 2b4dd87286d033fda6787a3ba6cebb4e155e8e8d | combined review, train 6 |
-| funnel report and consent, logic only | executor | exec/funnel-logic | ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf | fixed at 8e8e6569937fefb4168e3e07b4dcde5523151755 | recheck running |
+| favourites, small review findings | executor | exec/favorites-polish | ba876214d3750ae27c18470e8b7b649230203e46 | started | its report |
 | keep onboarding answers across sign-in | executor | exec/onboarding-resume | 868dd5b90893d3c6ad3cd7571b21aa15a3a86db4 | archived, released with PR 22 | none |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. 050 small-fixes (storage limits). 051 small-fixes (table grants). 052 small-fixes, second part. Next free: 053.
