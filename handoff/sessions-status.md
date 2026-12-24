@@ -19,9 +19,9 @@
 | session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | archived, verdict merge with the flag off | none |
 | session_01X342si8ckSDnqxx4kuFGPB | train builder | ci/merge-train-2 | b34e21a1706ff77664bba50a6c9d3b7ddcd6b2cb | archived, PR 18 verified | PR 17, owner steps, owner approval |
 | session_01X342siYpXf1kYGpF9SUpTv | executor | exec/small-fixes | c38376c32b98f25b216ae76b883d770306afd080 | verified at a27773a1898070706981e3f7a2600d1369e58745; ON HOLD with an unpushed commit, do not archive | owner database step |
-| session_01X342smzGKJ5S1jXWRaojUv | reviewer | review/small-fixes | a27773a1898070706981e3f7a2600d1369e58745 | started | its report |
+| session_01X342smzGKJ5S1jXWRaojUv | reviewer | review/small-fixes | a27773a1898070706981e3f7a2600d1369e58745 | reported: merge after one fix | re-check |
 
-Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. 050 small-fixes (storage limits). 051 small-fixes (table grants). Next free: 052.
+Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. 050 small-fixes (storage limits). 051 small-fixes (table grants). 052 small-fixes, second part. Next free: 053.
 
 Queue, in order:
 1. Train 1: ci-checks, deps-security, orchestrator files. Owner approves the deploy.
