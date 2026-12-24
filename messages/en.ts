@@ -35,6 +35,8 @@ export const messages: Messages = {
     browseMap: 'Explore the map',
     loadError: 'Could not load favorites. Try again.',
     retry: 'Retry',
+    /** A like or removal the server did not take; it is kept on the device and sent again. */
+    notSynced: 'This change is not in your account yet. We will try again.',
     zoneEmpty: 'No favorites in this zone. Try another filter.',
     count: (n: number) => (n === 1 ? '1 saved listing' : `${n} saved listings`),
     syncBanner: 'Sign in to sync favorites across devices',

@@ -5,6 +5,9 @@ import { restErrorResponse } from '@/lib/supabase/rest-error';
 import { withRestRetry } from '@/lib/supabase/rest-retry';
 import { createClient } from '@/lib/supabase/server';
 
+/** Postgres: foreign key violation. */
+const LISTING_IS_GONE = '23503';
+
 export async function POST(request: Request) {
   const user = await requireAuth();
   if (!user) {
@@ -23,26 +26,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { listingIds } = parsed.data;
+  const { owner, listingIds } = parsed.data;
+  if (owner && owner !== user.id) {
+    return NextResponse.json({ error: 'Signed in as someone else' }, { status: 409 });
+  }
   if (listingIds.length === 0) {
     return NextResponse.json({ ok: true, merged: 0 });
   }
 
   const supabase = await createClient();
-  const rows = listingIds.map((listingId) => ({
-    user_id: user.id,
-    listing_id: listingId,
-  }));
+  const save = (ids: string[]) =>
+    withRestRetry(() =>
+      supabase.from('user_favorites').upsert(
+        ids.map((listingId) => ({ user_id: user.id, listing_id: listingId })),
+        { onConflict: 'user_id,listing_id', ignoreDuplicates: true },
+      ),
+    );
 
-  const { error } = await withRestRetry(() =>
-    supabase
-      .from('user_favorites')
-      .upsert(rows, { onConflict: 'user_id,listing_id', ignoreDuplicates: true }),
-  );
-
-  if (error) {
-    return restErrorResponse(error);
+  const { error } = await save(listingIds);
+  if (error?.code !== LISTING_IS_GONE) {
+    return error ? restErrorResponse(error) : NextResponse.json({ ok: true, merged: listingIds.length });
   }
 
-  return NextResponse.json({ ok: true, merged: listingIds.length });
+  // One listing that was deleted meanwhile must not keep the others out.
+  let merged = 0;
+  for (const listingId of listingIds) {
+    const { error: oneError } = await save([listingId]);
+    if (!oneError) merged += 1;
+    else if (oneError.code !== LISTING_IS_GONE) return restErrorResponse(oneError);
+  }
+  return NextResponse.json({ ok: true, merged });
 }

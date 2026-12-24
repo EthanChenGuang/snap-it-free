@@ -39,6 +39,8 @@ export const messages = {
     browseMap: 'Esplora la mappa',
     loadError: 'Impossibile caricare i preferiti. Riprova.',
     retry: 'Riprova',
+    /** A like or removal the server did not take; it is kept on the device and sent again. */
+    notSynced: 'Questa modifica non è ancora nel tuo account. Riproveremo.',
     zoneEmpty: 'Nessun preferito in questa zona. Prova un altro filtro.',
     count: (n: number) =>
       n === 1 ? '1 annuncio salvato' : `${n} annunci salvati`,

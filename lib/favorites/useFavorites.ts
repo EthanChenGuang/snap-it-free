@@ -4,13 +4,14 @@ import { useCallback, useSyncExternalStore } from 'react';
 import {
   getFavoritesSnapshot,
   getServerFavoritesSnapshot,
+  refreshFavorites,
   removeFavorite,
   subscribeFavorites,
   toggleFavorite,
 } from './store';
 
 export function useFavorites() {
-  const { favoriteIds, hydrated, isAuthed } = useSyncExternalStore(
+  const { favoriteIds, hydrated, isAuthed, userId, status } = useSyncExternalStore(
     subscribeFavorites,
     getFavoritesSnapshot,
     getServerFavoritesSnapshot,
@@ -25,8 +26,11 @@ export function useFavorites() {
     favoriteIds,
     hydrated,
     isAuthed,
+    userId,
+    status,
     isFavorite,
     toggle: toggleFavorite,
     remove: removeFavorite,
+    refresh: refreshFavorites,
   };
 }

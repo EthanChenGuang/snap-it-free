@@ -1,7 +1,11 @@
+/** Ids saved without an account. Never holds a copy of an account's list. */
 export const FAVORITES_STORAGE_KEY = 'shoumanwu_favorites';
 
-/** The account the ids were copied from. Absent for ids saved without an account. */
-export const FAVORITES_OWNER_KEY = 'shoumanwu_favorites_owner';
+/**
+ * Changes of signed-in people that the server has not confirmed, one key per change: `<prefix><user>:<listing>`,
+ * '1' for a like and '0' for a removal. Separate keys, so that two tabs never overwrite each other's changes.
+ */
+const UNSENT_PREFIX = 'shoumanwu_favorites_unsent:';
 
 export const FAVORITES_CHANGE_EVENT = 'shoumanwu-favorites-change';
 
@@ -21,22 +25,11 @@ export function readFavoriteIds(): string[] {
   return parseFavoriteIds(localStorage.getItem(FAVORITES_STORAGE_KEY));
 }
 
-/** Pass `owner` when the ids come from an account; later changes keep it. */
-export function writeFavoriteIds(ids: string[], owner?: string): string[] {
+export function writeFavoriteIds(ids: string[]): string[] {
   if (typeof window === 'undefined') return ids;
-  if (owner) localStorage.setItem(FAVORITES_OWNER_KEY, owner);
   localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(ids));
   window.dispatchEvent(new CustomEvent(FAVORITES_CHANGE_EVENT, { detail: ids }));
   return ids;
-}
-
-/** Call before reading, with the signed-in user or null: ids copied from another account are deleted. */
-export function claimFavoriteIds(userId: string | null): void {
-  if (typeof window === 'undefined') return;
-  const owner = localStorage.getItem(FAVORITES_OWNER_KEY);
-  if (!owner || owner === userId) return;
-  localStorage.removeItem(FAVORITES_OWNER_KEY);
-  writeFavoriteIds([]);
 }
 
 export function toggleFavoriteId(id: string): string[] {
@@ -64,4 +57,48 @@ export function pruneMissingFavoriteIds(requestedIds: string[], returnedIds: str
   if (missing.size === 0) return readFavoriteIds();
   const next = readFavoriteIds().filter((id) => !missing.has(id));
   return writeFavoriteIds(next);
+}
+
+/** Listing id to `true` for a like, `false` for a removal. */
+export type UnsentChanges = Record<string, boolean>;
+
+export function parseUnsentKey(key: string | null): { userId: string; listingId: string } | null {
+  if (!key?.startsWith(UNSENT_PREFIX)) return null;
+  const [userId, listingId] = key.slice(UNSENT_PREFIX.length).split(':');
+  return { userId, listingId };
+}
+
+export function readUnsent(userId: string): UnsentChanges {
+  const changes: UnsentChanges = {};
+  for (const key of Object.keys(localStorage)) {
+    const change = parseUnsentKey(key);
+    if (change?.userId === userId) changes[change.listingId] = localStorage.getItem(key) === '1';
+  }
+  return changes;
+}
+
+/** Replaces an earlier unsent change of the same listing. */
+export function addUnsent(userId: string, listingId: string, liked: boolean): void {
+  localStorage.setItem(`${UNSENT_PREFIX}${userId}:${listingId}`, liked ? '1' : '0');
+}
+
+/** Forgets a change the server has confirmed, unless the person has changed their mind meanwhile. */
+export function confirmUnsent(userId: string, listingId: string, liked: boolean): void {
+  const key = `${UNSENT_PREFIX}${userId}:${listingId}`;
+  if (localStorage.getItem(key) === (liked ? '1' : '0')) localStorage.removeItem(key);
+}
+
+/** The ids saved without an account become unsent likes of the person who signed in. */
+export function adoptGuestFavorites(userId: string): void {
+  const ids = readFavoriteIds();
+  if (ids.length === 0) return;
+  for (const id of ids) addUnsent(userId, id, true);
+  writeFavoriteIds([]);
+}
+
+/** Everything about favourites on this device, of everyone. Only for a reset the person asked for. */
+export function clearFavoritesOnDevice(): void {
+  for (const key of Object.keys(localStorage)) {
+    if (key === FAVORITES_STORAGE_KEY || key.startsWith(UNSENT_PREFIX)) localStorage.removeItem(key);
+  }
 }
