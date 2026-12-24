@@ -11,6 +11,7 @@ export default defineConfig({
       'hooks/**/*.test.ts',
       'app/api/cron/**/*.test.ts',
       'app/auth/**/*.test.ts',
+      'app/api/contact/**/*.test.ts',
       'app/api/stripe/**/*.test.ts',
       'app/api/ugc/**/*.test.ts',
       'app/api/subscription/**/*.test.ts',
