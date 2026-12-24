@@ -36,7 +36,7 @@ describe('fetchPaywallTeaser', () => {
     ]);
   });
 
-  it('returns null before migration 044 so the caller falls back', async () => {
+  it('returns null before migration 048 so the caller falls back', async () => {
     const { client } = rpcClient({
       data: null,
       error: { code: 'PGRST202', message: 'Could not find the function public.listings_paywall_teaser' },

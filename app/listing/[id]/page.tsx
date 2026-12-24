@@ -62,7 +62,7 @@ export default async function ListingPage({ params, searchParams }: ListingPageP
     notFound();
   }
 
-  // Locked: only the author's own listing renders. Under the 044 RLS gate a non-subscriber cannot read
+  // Locked: only the author's own listing renders. Under the 048 RLS gate a non-subscriber cannot read
   // other rows at all, so asking first shows the lock instead of a 404 and never fetches the listing.
   const locked = (await getListingAccess(resolvedSearchParams)) === 'locked';
   const ownListing = locked ? await getOwnerListingById(parsed.data) : null;

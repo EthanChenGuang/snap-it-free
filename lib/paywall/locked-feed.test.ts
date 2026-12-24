@@ -81,7 +81,7 @@ describe('lockedTeaserForFilters', () => {
     center: null,
   };
 
-  it('keeps the SSR teaser when there are no rows to filter (044 / empty env)', () => {
+  it('keeps the SSR teaser when there are no rows to filter (048 / empty env)', () => {
     expect(
       lockedTeaserForFilters({
         ...base,

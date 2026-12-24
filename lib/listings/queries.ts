@@ -22,7 +22,7 @@ export type GetActiveListingsOptions = {
 };
 
 /**
- * With the paywall on, listing reads carry the user's session so the RLS gate (044) sees the subscriber.
+ * With the paywall on, listing reads carry the user's session so the RLS gate (048) sees the subscriber.
  * With it off they stay session-free, exactly as before.
  */
 async function listingsReadClient() {
@@ -88,6 +88,7 @@ export async function getActiveListingsCount(): Promise<number | null> {
     .gte('posted_at', feedLookbackSinceIso());
 
   if (error) {
+    console.error('[listings] getActiveListingsCount failed:', error.message);
     return null;
   }
 
@@ -260,7 +261,7 @@ export async function getListingForDetail(
   return null;
 }
 
-/** Locked home teaser: the definer function when 044 is applied, otherwise the pre-044 rows (flag-off preview). */
+/** Locked home teaser: the definer function when 048 is applied, otherwise the pre-048 rows (flag-off preview). */
 export async function getLockedTeaser(): Promise<PaywallTeaser> {
   if (getSupabaseEnv()) {
     const teaser = await fetchPaywallTeaser(createAnonClient(), { since: feedLookbackSinceIso() });

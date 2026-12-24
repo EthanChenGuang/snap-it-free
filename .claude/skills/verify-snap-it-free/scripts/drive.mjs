@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Usage: node drive.mjs <journey> --url http://127.0.0.1:PORT --out DIR [--base URL] [--lang en|zh|it]
-// Journeys: flag-off | onboarding | desktop-paywall | persist | compare
+// Journeys: flag-off | onboarding | desktop-paywall | persist | compare | iphone | contact
 // Needs playwright-core resolvable via PLAYWRIGHT_CORE (default /tmp/verify-tools/node_modules/playwright-core).
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { contactJourney } from './contact-journey.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? '/tmp/verify-tools/node_modules/playwright-core');
@@ -76,12 +77,13 @@ async function newPage(browser, viewport = PHONE, language = lang, { stubAuth = 
   return { context, page };
 }
 
-/** Walk the five value-prop steps to the personal preview. Picks `city` on the city step. */
+/** Walk the value-prop steps to the personal preview (the contact step exists for zh/en only). Picks `city` on the city step. */
 async function walkToPreview(page, city = 'Milan') {
   await page.getByTestId('onboarding-continue').click(); // hook → how
   await settle(page, 400);
-  for (let i = 0; i < 5; i += 1) {
-    await page.getByTestId('onboarding-continue').click(); // how → weekly → map → favorites → trust → interests
+  const toInterests = lang === 'it' ? 5 : 6;
+  for (let i = 0; i < toInterests; i += 1) {
+    await page.getByTestId('onboarding-continue').click(); // how → weekly → map → favorites → (contact) → trust → interests
     await settle(page, 400);
   }
   await page.getByRole('checkbox', { name: 'Books' }).click();
@@ -210,11 +212,19 @@ async function onboarding(browser) {
   await shot(page, '02d-favorites');
   await page.getByTestId('onboarding-continue').click();
   await settle(page, 1200);
+  if (lang !== 'it') {
+    check(await screenIs(page, 'contact'), 'step 5b contact assistant intro (zh/en)');
+    check((await page.getByTestId('contact-rows').locator('li').count()) === 3, 'contact step shows its three rows');
+    check(!SOURCE_NAMES.test(await overlay(page).innerText()), 'contact step names no listing source');
+    await shot(page, '02e-contact');
+    await page.getByTestId('onboarding-continue').click();
+    await settle(page, 1200);
+  }
   check(await screenIs(page, 'trust'), 'step 6 trust promises');
   check((await page.getByTestId('onboarding-trust').count()) === 1, 'trust screen renders its promises');
   check(!/★|⭐/.test(await overlay(page).innerText()), 'trust screen shows no star ratings');
   check(!SOURCE_NAMES.test(await overlay(page).innerText()), 'trust screen names no listing source');
-  await shot(page, '02e-trust');
+  await shot(page, '02f-trust');
 
   // 6 · Interests (quiz, gated)
   await page.getByTestId('onboarding-continue').click();
@@ -482,7 +492,7 @@ async function onboarding(browser) {
   await zh.page.getByTestId('preview-see-plans').click();
   await settle(zh.page);
   check(await screenIs(zh.page, 'paywall'), 'zh: See plans reaches the paywall');
-  check((await zh.page.getByText('零元 Plus').count()) === 1, 'paywall brand localised in zh (零元 Plus)');
+  check((await zh.page.getByText('零元购 Plus').count()) === 1, 'paywall brand localised in zh (零元购 Plus)');
   check(
     (await zh.page.getByTestId('paywall-cta').innerText()).trim() === '解锁我的推荐',
     'zh: paywall CTA reads 解锁我的推荐',
@@ -558,7 +568,7 @@ async function persist(browser) {
   const teaser = (await page.getByTestId('onboarding-preview').innerText()).trim();
   check(
     /\d[\d,]* free items? in Rome/.test(teaser),
-    `flag on: preview shows a real count for a non-subscriber via the 044 RPC/rows fallback: "${teaser.split('\n').find((l) => /Rome/.test(l)) ?? teaser.split('\n')[0]}"`,
+    `flag on: preview shows a real count for a non-subscriber via the 048 RPC/rows fallback: "${teaser.split('\n').find((l) => /Rome/.test(l)) ?? teaser.split('\n')[0]}"`,
   );
   await shot(page, '20-flag-on-preview-count');
   await context.close();
@@ -619,7 +629,15 @@ async function iphone(browser) {
   await context.close();
 }
 
-const journeys = { 'flag-off': flagOff, onboarding, 'desktop-paywall': desktopPaywall, persist, compare, iphone };
+const journeys = {
+  'flag-off': flagOff,
+  onboarding,
+  'desktop-paywall': desktopPaywall,
+  persist,
+  compare,
+  iphone,
+  contact: (browser) => contactJourney({ browser, url, out, check, shot: async (page, name) => shot(page, name), rows: opt('rows', 'ABCDEFG') }),
+};
 if (!journeys[journey] || !url) {
   console.error('usage: node drive.mjs <flag-off|onboarding|desktop-paywall|persist|compare> --url URL [--out DIR] [--base URL]');
   process.exit(2);

@@ -1,4 +1,4 @@
--- Run on a throwaway database after every migration through 044 (supabase/tests/run-local.sh).
+-- Run on a throwaway database after every migration through 048 (supabase/tests/run-local.sh).
 -- Raises on the first failed expectation; prints one line per passed group. Rolls back its data.
 begin;
 
@@ -210,5 +210,5 @@ begin
 end $$;
 reset role;
 
-select 'CHECKS PASSED 044';
+select 'CHECKS PASSED 048';
 rollback;

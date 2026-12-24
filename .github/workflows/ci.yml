@@ -1,6 +1,6 @@
 name: CI
 
-# Job names are the required checks for merging to main: types, tests, build, scraper-tests.
+# Job names are the required checks for merging to main: types, tests, build, scraper-tests, db-checks.
 # This repository is public. No secrets belong here; every value below is a placeholder.
 #
 # A push covers same-repository branches. The pull_request trigger exists only for forks, whose
@@ -95,3 +95,16 @@ jobs:
         env:
           SUPABASE_URL: http://127.0.0.1:54321
           SUPABASE_SERVICE_ROLE_KEY: placeholder
+
+  # Replays every migration into a throwaway container on the runner and checks RLS and the paywall
+  # gate. It never connects to a hosted Supabase project.
+  db-checks:
+    name: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'duplicate-' || '' }}db-checks
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: supabase/tests/run-local.sh

@@ -1,5 +1,6 @@
 'use client';
 
+import '@/lib/map/maplibreWorker';
 import { useEffect, useMemo, useRef } from 'react';
 import Map, { Marker, Popup, type MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
