@@ -1,3 +1,4 @@
+import { clearFavoritesOnDevice } from '@/lib/favorites/storage';
 import { detectBrowserLanguage } from '@/lib/i18n/detect-browser-language';
 
 export type AppLanguage = 'zh' | 'en' | 'it';
@@ -121,7 +122,7 @@ export function cycleAppearance(current: AppearanceMode): AppearanceMode {
 export function resetLocalAppData(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(APP_PREFERENCES_KEY);
-  localStorage.removeItem('shoumanwu_favorites');
+  clearFavoritesOnDevice();
   localStorage.removeItem('shoumanwu_reported_listings');
   localStorage.removeItem('shoumanwu_ios_push_dismissed');
   cachedSnapshot = DEFAULT_PREFERENCES;

@@ -35,6 +35,8 @@ export const messages: Messages = {
     browseMap: '浏览地图',
     loadError: '无法加载收藏，请重试。',
     retry: '重试',
+    /** A like or removal the server did not take; it is kept on the device and sent again. */
+    notSynced: '这次更改还没有同步到你的账号，我们会再试。',
     zoneEmpty: '该区域暂无收藏，试试其他筛选。',
     count: (n: number) => (n === 1 ? '已保存 1 条' : `已保存 ${n} 条`),
     syncBanner: '登录后可在多设备同步收藏',

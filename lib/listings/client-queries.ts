@@ -43,17 +43,18 @@ export async function fetchActiveListingsClient(signal?: AbortSignal): Promise<L
   return data;
 }
 
-export async function fetchListingsByIdsClient(ids: string[]): Promise<ListingRow[]> {
+export async function fetchListingsByIdsClient(ids: string[], signal?: AbortSignal): Promise<ListingRow[]> {
   if (!getSupabaseEnv() || ids.length === 0) {
     return [];
   }
 
   const supabase = listingsReadClient();
-  const { data, error } = await supabase
+  const query = supabase
     .from(PUBLIC_LISTINGS)
     .select(ACTIVE_LISTING_COLUMNS)
     .in('id', ids)
     .order('posted_at', { ascending: false });
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
   if (error) {
     throw error;

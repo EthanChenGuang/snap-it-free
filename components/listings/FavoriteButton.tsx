@@ -75,16 +75,22 @@ export function FavoriteButton({
     }
 
     if (managingLocalFavorites) {
-      await remove(listingId);
+      const { result } = await remove(listingId);
+      if (result === 'refused') {
+        toast(messages.favorites.loadError);
+        return;
+      }
       onRemoved?.(listingId);
-      toast(messages.favorites.removed);
+      toast(result === 'kept' ? messages.favorites.notSynced : messages.favorites.removed);
       return;
     }
 
     const wasFavorited = favorited;
     setPendingFavorited(!wasFavorited);
-    const nowFavorited = await toggle(listingId, wasFavorited);
+    const { favorited: nowFavorited, result } = await toggle(listingId, wasFavorited);
     setPendingFavorited(nowFavorited);
+    if (result === 'kept') toast(messages.favorites.notSynced);
+    if (result === 'refused') toast(messages.favorites.loadError);
   };
 
   const redirectTo = pathname.startsWith('/favorites') ? '/favorites' : pathname;

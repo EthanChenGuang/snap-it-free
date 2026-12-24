@@ -612,8 +612,8 @@ function compare(mode, now, before) {
   for (const [what, keep] of [
     ['app requests (method, address, query, body, count; link prefetches by number only)', (r) => !r.includes('/_next/')],
     // The service worker stores every build file, so the new route's own file is the one expected addition.
-    ["build file requests (names without hashes, count; apart from the new route's own file)",
-      (r) => r.includes('/_next/') && !r.includes('app/api/onboarding/funnel/route-HASH.js')],
+    ["build file requests (names without hashes, count; apart from the new routes' own files)",
+      (r) => r.includes('/_next/') && !/app\/api\/(onboarding\/funnel|user\/marketing-consent)\/route-HASH\.js/.test(r)],
   ]) {
     const [a, b] = [count(now.requests.filter(keep)), count(before.requests.filter(keep))];
     const different = [...new Set([...a.keys(), ...b.keys()])].filter((r) => a.get(r) !== b.get(r));

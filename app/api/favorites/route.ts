@@ -21,7 +21,7 @@ export async function GET() {
   }
 
   const listingIds = (data ?? []).map((row) => row.listing_id as string);
-  return NextResponse.json({ listingIds });
+  return NextResponse.json({ userId: user.id, listingIds });
 }
 
 export async function POST(request: Request) {
@@ -66,7 +66,11 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const listingId = new URL(request.url).searchParams.get('listingId');
+  const { searchParams } = new URL(request.url);
+  const listingId = searchParams.get('listingId');
+  if ((searchParams.get('owner') ?? user.id) !== user.id) {
+    return NextResponse.json({ error: 'Signed in as someone else' }, { status: 409 });
+  }
   const parsed = FavoriteListingIdSchema.safeParse({ listingId });
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

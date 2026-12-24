@@ -29,9 +29,12 @@ const counted = { free: [], paid: [] };
 const mailed = {};
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'nobody@example.invalid', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
-const session = () => {
+/** Signed in with the code `payer`: subscribes once the stubbed checkout has been used. */
+const PAYER = '00000000-0000-4000-8000-000000000002';
+let payerPaid = false;
+const session = (id = user.id) => {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, exp, role: 'authenticated', session_id: 's' })}.c2ln`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user };
+  return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: id, exp, role: 'authenticated', session_id: 's' })}.c2ln`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: { ...user, id } };
 };
 const stub = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://stub');
@@ -56,8 +59,14 @@ const stub = http.createServer((req, res) => {
       mailed[JSON.parse(body).email] = back;
       return json({});
     }
-    if (url.pathname === '/auth/v1/token' || url.pathname === '/auth/v1/verify') return json(session());
-    if (url.pathname === '/auth/v1/user') return req.headers.authorization?.includes('.') ? json(user) : json({ code: 401 }, 401);
+    if (url.pathname === '/auth/v1/token' || url.pathname === '/auth/v1/verify') return json(session(body.includes('"payer"') ? PAYER : user.id));
+    if (url.pathname === '/auth/v1/user') {
+      const claims = req.headers.authorization?.split('.')[1];
+      return claims ? json({ ...user, id: JSON.parse(Buffer.from(claims, 'base64url')).sub }) : json({ code: 401 }, 401);
+    }
+    if (url.pathname === '/rest/v1/subscriptions' && payerPaid && url.searchParams.get('user_id') === `eq.${PAYER}`) {
+      return json([{ user_id: PAYER, status: 'active', current_period_end: null }]);
+    }
     if (url.pathname === '/auth/v1/logout') return res.writeHead(204, headers).end();
     if (url.pathname.startsWith('/rest/v1/')) return json(req.headers.accept?.includes('vnd.pgrst.object') ? null : []);
     return json({}, 404);
@@ -97,6 +106,7 @@ async function visitor(mode, { init, quiet = false } = {}) {
   const address = `visitor-${(visitors += 1)}@example.invalid`;
   const base = `http://localhost:${PORTS[mode]}`;
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  context.setDefaultTimeout(10_000);
   await context.addInitScript(() => {
     if (!localStorage.getItem('shoumanwu_app_preferences')) {
       localStorage.setItem('shoumanwu_app_preferences', JSON.stringify({ language: 'en', appearance: 'light', soundAlerts: false }));
@@ -157,7 +167,13 @@ async function visitor(mode, { init, quiet = false } = {}) {
       await overlay.getByRole('button', { name: 'Not now' }).click();
       await overlay.waitFor({ state: 'detached' });
     };
-    return { page, overlay, screen, until, press, next, walkTo, settled, reload, email, google, notNow };
+    /** What a visitor who must see the feed sees: is the flow open, and the address. */
+    const uncovered = async () => {
+      await sleep(1500);
+      const { pathname, search } = new URL(page.url());
+      return [await overlay.count(), pathname + search];
+    };
+    return { page, uncovered, overlay, screen, until, press, next, walkTo, settled, reload, email, google, notNow };
   };
   const stored = async (page) => page.evaluate((prefix) => [localStorage, sessionStorage].flatMap((s) => Object.keys(s)).filter((key) => key.startsWith(prefix)), RESUME);
   const filters = async (page) => {
@@ -324,6 +340,50 @@ const free = {
     same(`${t}: nothing is left, same answers`, [await v.stored(a.page), await v.filters(a.page)], [[], SAVED_ANSWERS]);
     await v.context.close();
   },
+  async 'link opened after the flow ended'(t) {
+    const v = await visitor('free', { quiet: true });
+    const a = await v.tab();
+    await a.walkTo('account');
+    const link = await a.email('account-email');
+    await a.notNow();
+    const b = await v.tab(link);
+    same(`${t}: the feed, with a plain address`, await b.uncovered(), [0, '/']);
+    same(`${t}: signed in, filters kept`, [(await v.context.cookies()).some((c) => c.name.includes('auth-token')), await v.filters(b.page)], [true, SAVED_ANSWERS]);
+    await b.page.reload();
+    same(`${t}: also after a reload`, await b.uncovered(), [0, '/']);
+    await b.page.goto(`${v.base}/?onboarding=1`);
+    same(`${t}: ?onboarding=1 still forces it`, await b.settled(), 'hook');
+    same(`${t}: no errors`, v.errors, []);
+    await v.context.close();
+  },
+  async 'finished in the other tab'(t) {
+    const v = await visitor('free', { quiet: true });
+    const a = await v.tab();
+    await a.walkTo('account');
+    const b = await v.tab(await a.email('account-email'));
+    await b.settled();
+    await a.page.getByTestId('account-continue').waitFor();
+    await a.next();
+    await a.notNow();
+    await b.page.reload();
+    same(`${t}: reloading the resume address shows the feed`, await b.uncovered(), [0, '/']);
+    await v.context.close();
+  },
+  async 'link opened by an unfinished visitor'(t) {
+    const v = await visitor('free', { quiet: true });
+    const a = await v.tab();
+    await a.walkTo('account');
+    const link = await a.email('account-email');
+    const other = await visitor('free', { quiet: true });
+    same(`${t}: another browser gets the flow`, await (await other.tab(link)).settled(), 'hook');
+    await other.context.close();
+    await a.page.evaluate((prefix) => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith(prefix));
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), savedAt: Date.now() - 61 * 60_000 }));
+    }, RESUME);
+    same(`${t}: so does an expired copy`, await (await v.tab(link)).settled(), 'hook');
+    await v.context.close();
+  },
   async 'sign-out'(t) {
     const v = await visitor('free', { quiet: true });
     const a = await v.tab();
@@ -424,6 +484,48 @@ const paid = {
     same(`${t}: answers applied, nothing left`, [await v.filters(b.page), await v.stored(b.page)], [SAVED_ANSWERS, []]);
     same(`${t}: every step counted once`, await v.counts(), chain(...TO_PAYWALL, 'paywall_closed'));
   },
+  async 'link opened after closing the paywall'(t) {
+    const v = await visitor('paid', { quiet: true });
+    const a = await v.tab();
+    await toPaywall(a);
+    await signInAtPaywall(v, a);
+    const link = await a.email('paywall-email');
+    await a.page.getByTestId('paywall-close').click();
+    await a.overlay.waitFor({ state: 'detached' });
+    const b = await v.tab(link);
+    same(`${t}: the locked feed, with a plain address`, [await b.uncovered(), await b.page.getByTestId('locked-feed').count()], [[0, '/'], 1]);
+    await v.context.close();
+  },
+  async 'back from Stripe'(t) {
+    // Not active yet, then active. `pending` goes through the real return route, which has no Stripe keys here.
+    for (const [state, back] of [['pending', '/api/stripe/checkout/return?session_id=cs_test'], ['success', '/?checkout=success']]) {
+      payerPaid = false;
+      const v = await visitor('paid');
+      const a = await v.tab();
+      await a.walkTo('account');
+      const link = new URL(await a.email('account-email'));
+      link.searchParams.set('code', 'payer');
+      const b = await v.tab(link.href);
+      await b.settled();
+      await b.page.getByTestId('account-continue').waitFor();
+      await b.next();
+      await b.press(b.overlay.getByRole('button', { name: 'Not now' }));
+      await v.context.route('**/api/stripe/checkout', (route) => {
+        payerPaid = state === 'success';
+        return route.fulfill({ json: { url: 'https://checkout.stripe.com/test' } });
+      });
+      await v.context.route('https://checkout.stripe.com/test', (route) => route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${v.base}${back}')</script>` }));
+      const returned = b.page.waitForResponse((r) => r.url().endsWith(`/?checkout=${state}`));
+      await b.page.getByTestId('paywall-cta').click();
+      await returned;
+      same(`${t}, ${state}: nothing covers the feed`, await b.uncovered(), [0, '/']);
+      same(`${t}, ${state}: ${state === 'success' ? 'open' : 'locked, with the notice'}`, [await b.page.getByTestId('locked-feed').count(), await b.page.getByTestId('checkout-pending').count()], state === 'success' ? [0, 0] : [1, 1]);
+      same(`${t}, ${state}: answers applied, nothing left`, [await v.filters(b.page), await v.stored(b.page)], [SAVED_ANSWERS, []]);
+      await b.page.reload();
+      same(`${t}, ${state}: also after a reload`, await b.uncovered(), [0, '/']);
+      same(`${t}, ${state}: every step counted once`, await v.counts(), chain(...INTRO, 'alerts', 'paywall', 'checkout'));
+    }
+  },
   async 'checkout return after someone else left the paywall'(t) {
     const v = await visitor('paid', { quiet: true });
     const a = await v.tab();
@@ -458,7 +560,7 @@ let crashed = false;
 try {
   await Promise.all([serve('free'), serve('paid')]);
   browser = await chromium.launch();
-  const QUIET = ['both tabs reloaded', 'changed answer, reload before the account step', 'checkout return after someone else left the paywall', 'expiry', 'two tabs', 'sign-out', 'storage refuses the answers', 'another account on the paywall'];
+  const QUIET = ['link opened after the flow ended', 'finished in the other tab', 'link opened by an unfinished visitor', 'link opened after closing the paywall', 'both tabs reloaded', 'changed answer, reload before the account step', 'checkout return after someone else left the paywall', 'expiry', 'two tabs', 'sign-out', 'storage refuses the answers', 'another account on the paywall'];
   const attempt = async (mode, name, scenario) => {
     if (args.repro && !/emailed link|reload after Google/.test(name)) return;
     try {
@@ -477,8 +579,7 @@ try {
   await Promise.all([
     lane(jobs.filter((job) => job[0] === 'free' && !isQuiet(job))),
     lane(jobs.filter((job) => job[0] === 'paid' && !isQuiet(job))),
-    lane(jobs.filter(isQuiet).filter((_, i) => i % 2 === 0)),
-    lane(jobs.filter(isQuiet).filter((_, i) => i % 2 === 1)),
+    ...[0, 1, 2].map((n) => lane(jobs.filter(isQuiet).filter((_, i) => i % 3 === n))),
   ]);
 } catch (error) {
   crashed = true;

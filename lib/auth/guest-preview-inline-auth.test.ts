@@ -92,8 +92,9 @@ describe('guest preview heart focuses inline gate email (locked CONTEXT favorite
 
   it('FavoritesPageClient optimistically prunes cards when favorites change', () => {
     const source = readSource('components/listings/FavoritesPageClient.tsx');
-    expect(source).toMatch(/readFavoriteIds\(\)/);
-    expect(source).toMatch(/setListings\(\(prev\) => prev\.filter/);
+    // Behaviour: FavoritesPageClient.test.tsx, "removes a card without a request".
+    expect(source).toMatch(/useFavorites\(\)/);
+    expect(source).toMatch(/filter\(\(listing\) => favoriteIds\.includes\(listing\.id\)\)/);
   });
 
   it('DetailHeroControls forwards onFavoriteUnauthed to FavoriteButton as onUnauthenticated', () => {
