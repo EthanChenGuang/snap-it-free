@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { persistListing } from './persist.js';
+import { persistBatch, persistListing } from './persist.js';
+import type { RawListing } from '../subito/extract.js';
 import type { CanonicalListing } from './schema.js';
 
 vi.mock('../translate/ingest.js', () => ({
@@ -171,5 +172,55 @@ describe('persistListing', () => {
 
     expect(result.result).toBe('updated');
     expect(upsert).toHaveBeenCalledOnce();
+  });
+});
+
+describe('persistBatch', () => {
+  const raw = (id: string, overrides: Partial<RawListing> = {}): RawListing =>
+    ({
+      external_id: id,
+      title: 'regalo lampada',
+      description: 'ritiro a Padova',
+      photo_url: 'https://images.sbito.it/test/lamp.jpg',
+      external_url: `https://www.subito.it/informatica/lamp-padova-${id}.htm`,
+      posted_at: '2026-07-25T10:00:00Z',
+      lat: null,
+      lng: null,
+      ...overrides,
+    }) as RawListing;
+
+  function batchSupabase(options: Parameters<typeof createMockSupabase>[0] = { existingHash: null }) {
+    const listings = createMockSupabase(options);
+    const insertReject = vi.fn().mockResolvedValue({ error: null });
+    const supabase = {
+      from: (table: string) =>
+        table === 'scrape_rejects' ? { insert: insertReject } : listings.supabase.from(table),
+    } as unknown as SupabaseClient;
+    return { supabase, insertReject, upsert: listings.upsert };
+  }
+
+  it.each([
+    ['subito', { photo_url: 'not a url' }, 'schema_invalid: photo_url'],
+    ['subito', { title: '', photo_url: 'not a url' }, 'schema_invalid: title, photo_url'],
+    ['subito', { posted_at: 'yesterday-ish' }, 'schema_invalid: posted_at'],
+    ['vinted', { source: 'vinted', price: '0.0', external_url: 'https://www.vinted.it/items/2', title: '' }, 'schema_invalid: title'],
+  ])('rejects a %s listing that fails the schema and keeps the rest of the batch', async (_, bad, reason) => {
+    const { supabase, insertReject, upsert } = batchSupabase();
+
+    const stats = await persistBatch(supabase, [raw('1'), raw('2', bad as Partial<RawListing>), raw('3')], 'run-1');
+
+    expect(stats).toEqual({ inserted: 2, updated: 0, skipped: 0, rejected: 1 });
+    expect(upsert.mock.calls.map(([row]) => row.external_id)).toEqual(['1', '3']);
+    expect(insertReject).toHaveBeenCalledOnce();
+    expect(insertReject.mock.calls[0][0]).toMatchObject({
+      scrape_run_id: 'run-1',
+      external_id: '2',
+      reject_reason: reason,
+    });
+  });
+
+  it('still stops when the database refuses a write', async () => {
+    const { supabase } = batchSupabase({ existingHash: null, upsertError: new Error('connection lost') });
+    await expect(persistBatch(supabase, [raw('1')], 'run-1')).rejects.toThrow('connection lost');
   });
 });
