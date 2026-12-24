@@ -1,0 +1,257 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getOperatorDataClient } from '@/lib/admin/operator-access';
+import {
+  FUNNEL_ENDS,
+  FUNNEL_STEPS,
+  FUNNEL_VERSION,
+  type FunnelEnd,
+  type FunnelMode,
+  type FunnelStep,
+} from '@/lib/analytics/onboarding-funnel';
+import { isMissingRelationError } from '@/lib/supabase/rest-error';
+import { withRestRetry } from '@/lib/supabase/rest-retry';
+
+/**
+ * Operator report on the anonymous onboarding counters (.planning/quick/261224-onboarding-funnel/PLAN.md, part D).
+ * It counts openings of the flow, not people. Reads `onboarding_funnel_daily` and no other table.
+ */
+
+/** A row stops counting here (migration 049), so its day is no longer a true count. */
+export const FUNNEL_DAILY_CAP = 20_000;
+/** Runs that must reach the account step before free onboarding is judged. */
+const TARGET_RUNS = 400;
+const MIN_SHOWN = 10;
+const MIN_RUNS_FOR_PERCENT = 100;
+const JUMP_MIN_STARTS = 50;
+const JUMP_FACTOR = 3;
+const JUMP_HISTORY_DAYS = 14;
+const PAGE_SIZE = 1000;
+
+export type FunnelDailyRow = {
+  /** Rome date, YYYY-MM-DD. */
+  day: string;
+  flow_version: number;
+  mode: FunnelMode;
+  from_step: string;
+  to_step: string;
+  runs: number;
+};
+
+/** `few` stands for 1 to 9. The number itself never leaves this module. */
+export type ShownCount = { kind: 'exact'; value: number } | { kind: 'few' };
+
+export type FunnelStepReport = {
+  step: FunnelStep;
+  reached: ShownCount;
+  /** Reached this step and no later one; closing the paywall is leaving. Null when `moreOutThanIn`. */
+  left: ShownCount | null;
+  /** Null when `left` is hidden or unknown: it would give the hidden number away. */
+  wentOn: ShownCount | null;
+  /** Whole percent of `reached`; null below 100 runs and when `left` is hidden or unknown. */
+  leftPercent: number | null;
+  /** 95% margin of `leftPercent` in points, worst case; null below 100 runs. */
+  marginPoints: number | null;
+  /** Warning: more runs left this step than reached it, so its numbers cannot be trusted. */
+  moreOutThanIn: boolean;
+};
+
+export type FlaggedDay = {
+  day: string;
+  /** `cap`: a row was full. `jump`: far more starts than in the 14 days before. */
+  reasons: ('cap' | 'jump')[];
+  /** Starts that day in both modes and all versions, which is what the jump check compares. */
+  starts: ShownCount;
+  /** Of the 14 days before. Below 8 the median is 0, so `jump` may only mean that counting had just begun. */
+  daysWithStartsBefore: number;
+  /** False: left out of every number in the report. */
+  included: boolean;
+};
+
+export type FunnelReport = {
+  mode: FunnelMode;
+  version: number;
+  /** Versions with data for this mode in these days, newest first. */
+  versions: number[];
+  from: string;
+  to: string;
+  /** No data at all for this mode and version, as opposed to days left out. */
+  empty: boolean;
+  starts: ShownCount;
+  steps: FunnelStepReport[];
+  /** Runs that ended without leaving. `paywall_closed` is not here: it is in `left` at `paywall`. */
+  ends: { end: FunnelEnd; runs: ShownCount }[];
+  /** Counts only the days shown and not left out. */
+  target: { step: 'account'; needed: number; reached: ShownCount; met: boolean };
+  flaggedDays: FlaggedDay[];
+};
+
+export type FunnelReportOptions = {
+  now: Date;
+  /** Full days, ending yesterday. */
+  days: 7 | 28;
+  mode: FunnelMode;
+  /** Default: the newest version with data. */
+  version?: number;
+  /** Flagged days the operator wants counted after all. */
+  includeDays?: readonly string[];
+};
+
+export type FunnelReportResult =
+  | { status: 'ok'; report: FunnelReport }
+  /** Not an operator, or no key to read with. */
+  | { status: 'forbidden' }
+  /** Migration 049 is not applied. */
+  | { status: 'not_ready' }
+  | { status: 'error' };
+
+const romeDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+/** First and last day shown, and the first day to load: the jump check needs the 14 days before each day. */
+export function funnelWindow(now: Date, days: number): { loadFrom: string; from: string; to: string } {
+  const to = addDays(romeDate.format(now), -1);
+  const from = addDays(to, 1 - days);
+  return { loadFrom: addDays(from, -JUMP_HISTORY_DAYS), from, to };
+}
+
+/** Half the width of a 95% interval at 50%, in points, rounded up: 10 at 100 runs, 5 at 400. */
+export function marginPoints(runs: number): number | null {
+  return runs < MIN_RUNS_FOR_PERCENT ? null : Math.ceil(98 / Math.sqrt(runs));
+}
+
+const shown = (count: number): ShownCount => (count > 0 && count < MIN_SHOWN ? { kind: 'few' } : { kind: 'exact', value: count });
+
+const sumRuns = (rows: readonly FunnelDailyRow[], matches: (row: FunnelDailyRow) => boolean) =>
+  rows.reduce((sum, row) => (matches(row) ? sum + row.runs : sum), 0);
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return sorted.length % 2 ? sorted[Math.floor(middle)] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/** Whole days that fake or lost counts have probably spoiled. Looks at every mode and version. */
+function flagDays(rows: readonly FunnelDailyRow[], from: string, to: string, includeDays: readonly string[]): FlaggedDay[] {
+  const startsOn = new Map<string, number>();
+  const capped = new Set<string>();
+  for (const row of rows) {
+    if (row.to_step === 'hook') startsOn.set(row.day, (startsOn.get(row.day) ?? 0) + row.runs);
+    if (row.runs >= FUNNEL_DAILY_CAP) capped.add(row.day);
+  }
+
+  const flagged: FlaggedDay[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    const starts = startsOn.get(day) ?? 0;
+    const before = Array.from({ length: JUMP_HISTORY_DAYS }, (_, i) => startsOn.get(addDays(day, -1 - i)) ?? 0);
+    const reasons: FlaggedDay['reasons'] = [];
+    if (capped.has(day)) reasons.push('cap');
+    if (starts >= JUMP_MIN_STARTS && starts > JUMP_FACTOR * median(before)) reasons.push('jump');
+    if (reasons.length === 0) continue;
+    flagged.push({
+      day,
+      reasons,
+      starts: shown(starts),
+      daysWithStartsBefore: before.filter((count) => count > 0).length,
+      included: includeDays.includes(day),
+    });
+  }
+  return flagged;
+}
+
+function reportStep(step: FunnelStep, rows: readonly FunnelDailyRow[]): FunnelStepReport {
+  const reached = sumRuns(rows, (row) => row.to_step === step);
+  const movesOut = sumRuns(rows, (row) => row.from_step === step);
+  const wentOn = movesOut - sumRuns(rows, (row) => row.from_step === step && row.to_step === 'paywall_closed');
+  const moreOutThanIn = movesOut > reached;
+  const left = moreOutThanIn ? null : shown(reached - wentOn);
+  const margin = marginPoints(reached);
+  return {
+    step,
+    reached: shown(reached),
+    left,
+    wentOn: left?.kind === 'exact' ? shown(wentOn) : null,
+    leftPercent: left?.kind === 'exact' && margin !== null ? Math.round((100 * left.value) / reached) : null,
+    marginPoints: margin,
+    moreOutThanIn,
+  };
+}
+
+/** `rows` must cover `funnelWindow`; anything outside it is ignored. */
+export function buildFunnelReport(
+  rows: readonly FunnelDailyRow[],
+  { now, days, mode, version, includeDays = [] }: FunnelReportOptions,
+): FunnelReport {
+  const { from, to } = funnelWindow(now, days);
+  const inWindow = rows.filter((row) => row.mode === mode && row.day >= from && row.day <= to);
+  const versions = [...new Set(inWindow.map((row) => row.flow_version))].sort((a, b) => b - a);
+  const chosen = version ?? versions[0] ?? FUNNEL_VERSION;
+  const all = inWindow.filter((row) => row.flow_version === chosen);
+
+  const flaggedDays = flagDays(rows, from, to, includeDays);
+  const leftOut = new Set(flaggedDays.filter((flag) => !flag.included).map((flag) => flag.day));
+  const counted = all.filter((row) => !leftOut.has(row.day));
+
+  const steps = FUNNEL_STEPS.filter((step) => mode === 'paid' || step !== 'paywall');
+  const ends = FUNNEL_ENDS.filter(
+    (end) => end !== 'paywall_closed' && (mode === 'free') === (end === 'finished' || end === 'finished_guest'),
+  );
+  const atAccount = sumRuns(counted, (row) => row.to_step === 'account');
+
+  return {
+    mode,
+    version: chosen,
+    versions,
+    from,
+    to,
+    empty: all.length === 0,
+    starts: shown(sumRuns(counted, (row) => row.to_step === 'hook')),
+    steps: steps.map((step) => reportStep(step, counted)),
+    ends: ends.map((end) => ({ end, runs: shown(sumRuns(counted, (row) => row.to_step === end)) })),
+    target: { step: 'account', needed: TARGET_RUNS, reached: shown(atAccount), met: atAccount >= TARGET_RUNS },
+    flaggedDays,
+  };
+}
+
+/** Every row of these days, or null while the table does not exist. The days are over, so pages cannot shift. */
+async function readDailyRows(supabase: SupabaseClient, from: string, to: string): Promise<FunnelDailyRow[] | null> {
+  const rows: FunnelDailyRow[] = [];
+  for (;;) {
+    const { data, error } = await withRestRetry(() =>
+      supabase
+        .from('onboarding_funnel_daily')
+        .select('day, flow_version, mode, from_step, to_step, runs')
+        .gte('day', from)
+        .lte('day', to)
+        .order('day')
+        .order('flow_version')
+        .order('mode')
+        .order('from_step')
+        .order('to_step')
+        .range(rows.length, rows.length + PAGE_SIZE - 1),
+    );
+    if (isMissingRelationError(error?.code)) return null;
+    if (error) throw new Error(error.message);
+    // Only an empty page is the end: the database may return fewer rows than asked for.
+    if (!data?.length) return rows;
+    rows.push(...(data as FunnelDailyRow[]));
+  }
+}
+
+/** The report for a signed-in operator. Never throws. */
+export async function loadFunnelReport(options: FunnelReportOptions): Promise<FunnelReportResult> {
+  try {
+    const supabase = await getOperatorDataClient();
+    if (!supabase) return { status: 'forbidden' };
+    const { loadFrom, to } = funnelWindow(options.now, options.days);
+    const rows = await readDailyRows(supabase, loadFrom, to);
+    return rows ? { status: 'ok', report: buildFunnelReport(rows, options) } : { status: 'not_ready' };
+  } catch (error) {
+    console.error('[admin/onboarding-funnel] read failed:', error instanceof Error ? error.message : 'unknown error');
+    return { status: 'error' };
+  }
+}

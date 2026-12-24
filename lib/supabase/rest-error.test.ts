@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRestJwtError, isTransientRestError, restErrorResponse } from './rest-error';
+import { isMissingRelationError, isRestJwtError, isTransientRestError, restErrorResponse } from './rest-error';
 
 describe('isTransientRestError', () => {
   it('detects PostgREST stale-clock rejections', () => {
@@ -11,6 +11,13 @@ describe('isTransientRestError', () => {
     expect(isTransientRestError('JWSError (CompactDecodeError)')).toBe(false);
     expect(isTransientRestError(undefined, 'PGRST301')).toBe(false);
     expect(isTransientRestError(undefined)).toBe(false);
+  });
+});
+
+describe('isMissingRelationError', () => {
+  it('detects a table or function that is not there, and nothing else', () => {
+    for (const code of ['PGRST205', 'PGRST202', '42P01', '42883']) expect(isMissingRelationError(code)).toBe(true);
+    for (const code of ['PGRST301', '42501', '23514', '', undefined]) expect(isMissingRelationError(code)).toBe(false);
   });
 });
 

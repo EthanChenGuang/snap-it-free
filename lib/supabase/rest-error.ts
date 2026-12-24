@@ -17,6 +17,11 @@ export function isRestJwtError(message: string | undefined, code?: string): bool
   return message.includes('JWSError') || message.includes('No suitable key');
 }
 
+/** The table or function is not in the database, or not yet known to PostgREST: its migration was not applied. */
+export function isMissingRelationError(code?: string): boolean {
+  return code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || code === '42883';
+}
+
 type RestErrorInput = { message?: string; code?: string };
 
 export function restErrorResponse(
