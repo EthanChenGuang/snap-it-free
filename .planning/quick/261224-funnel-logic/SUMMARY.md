@@ -1,12 +1,13 @@
-# SUMMARY: onboarding report and marketing consent logic, and the service worker's /api/ copies
+# SUMMARY: onboarding report and marketing consent logic, and what stays on a shared device
 
 Built 2026-12-24 on `exec/funnel-logic`, from `main` at `ac375b0d0b1ee1ce8714fcfb3853e098d105cdbf`.
 Plan: `PLAN.md` on `plan/onboarding-funnel` at `f74898ecd06e8e5f5bae672b47d414593b44517f`, parts D and E without anything visible.
 
-Second round the same day, after the orchestrator's decisions: jump check, target, and a fix for copies of personal answers.
+Second and third round the same day, after the orchestrator's decisions: jump check, target, and personal data that stayed on
+the device. The third round also merges `exec/onboarding-reopen` at `2b4dd87286d033fda6787a3ba6cebb4e155e8e8d`.
 
 **State:** the report and the consent route are used by no page; 049 is not applied to the shared database; the wording is a draft.
-**The service worker change is live for every visitor once merged**, and has its own commit.
+**The service worker and favourites changes are live for every visitor once merged**, and have their own commits.
 
 ## What was built
 
@@ -33,12 +34,13 @@ A caller must check `stored`, not only the HTTP status.
 
 | Check | Result |
 |---|---|
-| App tests | 1358 in 174 files before, **1453 in 178 files** after, all pass |
+| App tests | 1358 in 174 files before, **1506 in 181 files** after (16 come from the merged branch), all pass |
 | Lint, placeholder build | Pass. Do not run them at the same moment: the build rewrites `.next/types` while lint reads it |
 | `supabase/tests/run-local.sh` | 54 migrations replayed, all checks pass |
 | `.planning/quick/261224-funnel-logic/db-gate.sh` | 4 of 4 pass, 13 s. The real code and route handlers against local Postgres and PostgREST, without 049 and with it. Only sign-in and the draft switch are replaced |
-| Guards broken on purpose | 25 of 25 in the first round and 15 of 15 in the second made the tests fail |
-| `sw-check.mjs`, builds of `main` and of this branch in Chromium with the service worker | 11 of 11 pass, 32 s |
+| Guards broken on purpose | 25 of 25 in the first round 15 of 15 in the second and 23 of 23 in the third made the tests fail |
+| `sw-check.mjs`, free and paid builds of `main` and of this branch in Chromium with the service worker | 36 of 36 pass, 70 s |
+| `261224-onboarding-resume/verify.mjs`, free and paid builds after the merge | 74 of 74 pass |
 
 The gate shows: without 049 every call answers as in the table above; previews and draft wording leave zero rows; the report equals the SQL sums over 5,530 rows although the database returned 500 at a time.
 
@@ -56,11 +58,25 @@ The gate shows: without 049 every call answers as in the table above; previews a
 - **The 400-run target** counts the current flow version in the report's mode over the last 56 days, whatever days are shown. It returns the day counting started, the number reached and whether 56 full days have passed. `flaggedDays` covers the same 56 days, so the owner can see and include every day left out of the target.
 - **Known limit, accepted (for the lawyer's question 1):** small "went on" counts can be worked out. The report hides "went on" when "left" is 1 to 9, but not the reverse: 100 reached and 95 left shows that 5 went on.
 
-## Copies of personal answers on the device
+## What stays on the device
 
-The service worker kept the last 16 `/api/` GET answers for a day, despite `no-store`, and replayed them when the network failed or took over 10 s. In the check, person B on the same device got answers of person A from 14 routes.
+The service worker kept answers for a day (other sites: an hour), despite `no-store`, and replayed them when the network failed; `/api/` also when it took over 10 s. Measured on a production build of `main`: after person A, person B on the same device could open A's listings, conversation, own listing page and the admin pages offline, and got A's answers from `/api/` and from Supabase, including the account's email. Signing out in between changed nothing.
 
-`lib/pwa/api-cache.ts` now lists the public routes that may be stored. Any other `/api/` address is never stored or replayed, so a new route is safe until someone lists it. A test fails when a listed route looks at who is asking. Old copies, and the list of addresses kept beside them, are deleted when the new worker takes over, without reopening the app.
+`lib/pwa/cache-rules.ts` now names what may be stored. Everything else is never stored or replayed, so a new route or page is safe until someone lists it. Tests read the source of every GET route and page and fail when a listed one looks at who is asking.
+
+| | Stored before | Stored now |
+|---|---|---|
+| `/api/` | Every GET answer | `/api/onboarding/summary`, `/api/geo/reverse` |
+| Pages: HTML, data (RSC) and prefetch | Every page | `/`, `/favorites`, `/list`, `/messages`, `/post`, `/privacy`, `/select-location`, `/settings`, `/terms`. The server sends them without personal data |
+| `/listing/[id]` | Always | Only while signed out: the owner's version has extra fields |
+| `/post/manage`, `/messages/[id]`, `/listing/[id]/posted`, `/admin`, unknown addresses | Yes | Never |
+| Supabase, direct (`rest`, `auth`) | Yes | Never. Public listing photos in its storage may be stored |
+| Other sites | Everything | Listing photos (Subito, Vinted, Wallapop, Facebook), map, fonts |
+| The app's own files | Yes | Unchanged |
+
+- **The feed page has no personal data while the paywall is off**: the server reads the listings without a session. With the paywall on, or with `?onboarding=1`, `/` depends on the subscription, and so does `/favorites` with the paywall on. They are then stored only while signed out.
+- "Signed out" is read from the sign-in cookie, before the request and after the answer. Browsers whose workers cannot read cookies store none of these pages.
+- Old copies, and the list of addresses kept beside them, are deleted when the new worker takes over, without reopening the app. Until a page is visited again, it does not open offline.
 
 | GET route | Kind |
 |---|---|
@@ -74,19 +90,23 @@ The service worker kept the last 16 `/api/` GET answers for a day, despite `no-s
 | `/api/admin/cleanup`, `config`, `config/proxy`, `jobs/[id]`, `operators`, `platform-usage`, `quota-usage`, `runs/[id]`, `sources`, `sources/[slug]`, `translation/cost`, `translation/pending-count` | Personal, operators only |
 | `/api/cron/match-alerts`, `/api/cron/score-appeal` | Neither: scheduled jobs with a secret. Not stored |
 
-**What changes for a visitor without a network** (measured; online the pages are the same):
+**What a visitor notices.** Online: nothing on the pages compared.
 
-| Page | Before | Now |
+| Without a network | Before | Now |
 |---|---|---|
-| Favourites, signed in | The saved list | **Stays on "Refreshing…"** with no message. By the code, no retry starts when the network returns; opening the page again helps |
-| Messages | The last conversations | "Could not load messages. Try again." with a button |
-| Settings, bottom bar | Last unread number | No number |
+| Signed out: favourites | The saved list | Error with a retry button, after about 7 s. The list came from a direct Supabase answer |
+| Signed out: all other pages, listings included | Open | The same |
+| Signed in: favourites | The saved list | Error with a retry button; comes back by itself with the connection |
+| Signed in: messages | The last conversations | Error with a retry button |
+| Signed in: unread numbers | The last number | No number |
+| Signed in: my listings, a conversation, any listing page, admin | Open if visited before | The browser's own "no connection" page |
+| Paywall on, subscriber: feed and favourites | Open | The browser's own page. For a decision before the paywall goes live |
 
-On a network slower than 10 s, these wait for the real answer instead of showing the old one. The same screens already appeared before whenever no copy existed.
+On a network slower than 10 s, signed-in pages wait for the real answer.
 
-The favourites page does not handle a failed request (`fetchFavoriteIds` in `FavoritesPageClient.tsx`). It is not changed here. The likely fix is the fallback to the ids in localStorage that it already uses for error answers, but those ids can also belong to the previous person on the device, so it needs a decision.
+**Favourites.** `FavoritesPageClient.tsx` shows the texts `favorites.loadError` and `favorites.retry`, which already existed in all three languages, in the layout of Messages. A request counts as failed after 20 s. It also no longer says "No favorites yet" when the listings could not be loaded.
 
-**Not covered by this fix, read in the code:** the service worker also stores pages for a day, among them `/post/manage`, `/messages/[id]` and `/admin`, which the server fills with personal data, and for an hour the browser's direct reads from Supabase, which can include the account's email.
+Ids copied from an account to localStorage now carry its user id (`shoumanwu_favorites_owner`). They are deleted when that person signs out or someone else is signed in. **This also stops a fault on production today:** ids left by person A were added to the account of person B at sign-in. Ids copied before this release carry no owner until A opens the app once more, so for them the fault can still happen once. After signing out, a person's favourites no longer show on that device; they stay in the account.
 
 ## For the screens task
 
@@ -96,6 +116,8 @@ The favourites page does not handle a failed request (`fetchFavoriteIds` in `Fav
 ## Not tested
 
 - The hosted Supabase project, and a real signed-in session: sign-in is replaced in all tests.
-- The service worker in Safari, Firefox and on real phones, an open conversation offline, and the admin pages offline.
+- The service worker in Safari, Firefox and on real phones. Older versions may not let a worker read cookies; there, listing pages are not kept for signed-out visitors either.
+- A public listing page for a signed-in person in the browser check: the server also looks in Postgres directly, which the check does not have. A unit test covers its rule.
+- `run-local.sh` and `db-gate.sh` were not repeated in the third round, which touches no database code; GitHub's `db-checks` runs on the final commit.
 - The wording: no owner approval, no lawyer, no native reader.
 - If the lawyer wants proof kept after account deletion, 049 and possibly `consent.ts` change.

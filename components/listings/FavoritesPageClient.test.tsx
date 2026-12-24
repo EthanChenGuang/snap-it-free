@@ -133,7 +133,7 @@ describe('FavoritesPageClient', () => {
     let fail: (e: Error) => void = () => {};
     request.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
     await signIn('B');
-    expect(text()).not.toContain('card a1');
+    expect(text()).toBe(getMessages('en').list.refreshing);
     await act(async () => fail(new TypeError('offline')));
     await flush();
     expect(text()).toBe(copy.loadError + copy.retry);
