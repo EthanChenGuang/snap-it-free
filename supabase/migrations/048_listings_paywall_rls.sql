@@ -46,6 +46,7 @@ to anon, authenticated
 using (
   status = 'active'
   and expires_at > now()
+  and (select public.has_active_subscription())
 );
 
 -- 3. listings_public runs as its owner (security_invoker = false, see 010), so RLS above does not
