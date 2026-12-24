@@ -12,7 +12,8 @@ PSQL=(psql -h 127.0.0.1 -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -e POSTGRES_PASSWORD=postgres -p "127.0.0.1:$PORT:5432" "$IMAGE" >/dev/null
-trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+# KEEP_DB=1 leaves the container running for a caller that removes it itself (scripts/verify-onboarding-funnel.mjs).
+[ "${KEEP_DB:-}" = 1 ] || trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
 for _ in $(seq 1 60); do
   "${PSQL[@]}" -Atc "select exists(select 1 from pg_roles where rolname = 'service_role')" 2>/dev/null | grep -q t && break
   sleep 2

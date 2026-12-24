@@ -19,6 +19,7 @@ import { usePwaOnboarding } from '@/components/providers/PwaOnboardingProvider';
 import { CompactLocaleChip } from '@/components/shell/CompactLocaleChip';
 import { ArrowRight, SymbolIcon } from '@/components/onboarding/SymbolIcon';
 import { Button } from '@/components/ui/button';
+import { startFunnelRun, type FunnelRun } from '@/lib/analytics/onboarding-funnel';
 import { isContactAssistantLanguage } from '@/lib/contact/templates';
 import { consumerCityLabelsFromMessages } from '@/lib/i18n/city-labels';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -212,15 +213,50 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     dispatch({ type: 'setContactAvailable', available: contactLanguage });
   }, [contactLanguage]);
 
+  // Anonymous step counters; null while counting is off (see lib/analytics/onboarding-funnel.ts).
+  const funnelRef = useRef<FunnelRun | null | undefined>(undefined);
+
   // Resume after the account step's auth redirect (?onboarding=resume) or any stored in-flight state.
   useEffect(() => {
     const resume = readResumeState(window.sessionStorage);
     const isResume = isOnboardingResumeParam(window.location.search);
-    if (resume && (isResume || resume.screen === 'account' || resume.screen === 'alerts')) {
+    const resumes = resume && (isResume || resume.screen === 'account' || resume.screen === 'alerts');
+    // Decided before the first count below: a resumed run is not a new one.
+    if (funnelRef.current === undefined) {
+      funnelRef.current = startFunnelRun({ search: window.location.search, savedScreen: resumes ? resume.screen : null });
+    }
+    if (resumes) {
       dispatch({ type: 'resume', state: resume });
       clearResumeState(window.sessionStorage);
     }
   }, []);
+
+  // `finished` applies to free mode only and is ignored after "Not now" or a paywall end.
+  useEffect(() => {
+    if (state.screen === 'done') funnelRef.current?.end('finished');
+    else funnelRef.current?.reach(state.screen);
+  }, [state.screen]);
+
+  // Hidden is the last thing a page can reliably notice before it goes away.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') funnelRef.current?.flush();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      funnelRef.current?.flush();
+    };
+  }, []);
+
+  const skipAccount = () => {
+    funnelRef.current?.end('finished_guest');
+    dispatch({ type: 'finish' });
+  };
+  const closePaywall = () => {
+    funnelRef.current?.end('paywall_closed');
+    dispatch({ type: 'finish' });
+  };
 
   // Teaser data: region-wide (hook collage + Veneto counts) and per picked city.
   const region = useRegionTeaser();
@@ -385,7 +421,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
               onBeforeRedirect={persistForRedirect}
               onContinue={() => dispatch({ type: 'next' })}
               // Alerts need an account (push subscribe returns not_logged_in), so skipping also skips that step.
-              onSkip={freeMode ? () => dispatch({ type: 'finish' }) : undefined}
+              onSkip={freeMode ? skipAccount : undefined}
             />
           ) : (
             <>
@@ -829,7 +865,8 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
       ) : (
         <PaywallScreen
           titleId={TITLE_ID}
-          onFinish={() => dispatch({ type: 'finish' })}
+          onFinish={closePaywall}
+          onOutcome={(outcome) => funnelRef.current?.end(outcome)}
           context={paywallContext}
           source="onboarding"
           returnPath="/?onboarding=resume"

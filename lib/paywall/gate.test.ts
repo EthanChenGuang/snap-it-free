@@ -7,6 +7,7 @@ import {
   isForceParamValue,
   isPaywallFlagEnabled,
   markOnboardingCompleted,
+  onboardingResumeStep,
   readOnboardingCompleted,
   resolveListingAccess,
   resolveOnboardingGate,
@@ -143,6 +144,24 @@ describe('urlWithoutForceParam', () => {
   it('removes only the onboarding param', () => {
     expect(urlWithoutForceParam('http://localhost:3000/?onboarding=1')).toBe('/');
     expect(urlWithoutForceParam('http://localhost:3000/?q=sofa&onboarding=1#top')).toBe('/?q=sofa#top');
+  });
+
+  it('removes the resume step along with it', () => {
+    expect(urlWithoutForceParam('http://localhost:3000/?onboarding=resume&resume_step=paywall&q=sofa')).toBe('/?q=sofa');
+  });
+});
+
+describe('onboardingResumeStep', () => {
+  it.each([
+    ['?onboarding=resume', 'account'],
+    ['?onboarding=resume&resume_step=account', 'account'],
+    ['?onboarding=resume&resume_step=paywall', 'paywall'],
+    ['?onboarding=resume&resume_step=hook', 'account'],
+    ['?onboarding=1&resume_step=paywall', null],
+    ['?resume_step=paywall', null],
+    ['', null],
+  ])('%s → %s', (search, expected) => {
+    expect(onboardingResumeStep(search)).toBe(expected);
   });
 });
 

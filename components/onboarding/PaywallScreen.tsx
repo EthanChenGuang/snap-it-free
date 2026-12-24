@@ -9,11 +9,12 @@ import { GoogleMark } from '@/components/onboarding/GoogleMark';
 import { SwitchAccountButton } from '@/components/onboarding/SwitchAccountButton';
 import { ArrowRight, SymbolIcon } from '@/components/onboarding/SymbolIcon';
 import { Button } from '@/components/ui/button';
+import { isFunnelFlagEnabled } from '@/lib/analytics/onboarding-funnel';
 import { isInAppBrowser } from '@/lib/auth/in-app-browser';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
 import { useOAuthSignIn } from '@/lib/auth/use-oauth-sign-in';
 import { useMessages } from '@/lib/i18n/useMessages';
-import { markOnboardingCompleted, urlWithoutForceParam } from '@/lib/paywall/gate';
+import { ONBOARDING_RESUME_STEP_PARAM, markOnboardingCompleted, urlWithoutForceParam } from '@/lib/paywall/gate';
 import { clearResumeState } from '@/lib/paywall/onboarding-flow';
 import { savePendingCheckout, takePendingCheckout, type CheckoutSource } from '@/lib/paywall/pending-checkout';
 import {
@@ -46,6 +47,8 @@ type PaywallScreenProps = {
   source?: CheckoutSource;
   /** Where Google sign-in returns to (the onboarding resumes itself; locked views reopen the paywall). */
   returnPath?: string;
+  /** Onboarding only: the visitor is leaving for Stripe, or already subscribes and goes to the feed. */
+  onOutcome?: (outcome: 'checkout' | 'already_subscribed') => void;
 };
 
 type PlanCopyKey = 'planWeekly' | 'planMonthly' | 'planYearly' | 'periodWeekly' | 'periodMonthly' | 'periodYearly';
@@ -78,7 +81,7 @@ function HighlightNumber({ text }: { text: string }) {
   );
 }
 
-export function PaywallScreen({ titleId, onFinish, context, source = 'locked', returnPath }: PaywallScreenProps) {
+export function PaywallScreen({ titleId, onFinish, context, source = 'locked', returnPath, onOutcome }: PaywallScreenProps) {
   const { messages, language } = useMessages();
   const copy = messages.paywall;
   const [selectedId, setSelectedId] = useState<PlanId>(DEFAULT_PLAN_ID);
@@ -90,6 +93,12 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
   const { email } = useAuthSession();
   const selected = getPlan(selectedId);
   const googleReturn = returnPath ?? '/';
+  // The emailed link opens a new tab that has lost the step; only the onboarding counters read this.
+  const emailReturn =
+    source === 'onboarding' && isFunnelFlagEnabled() ? `${googleReturn}&${ONBOARDING_RESUME_STEP_PARAM}=paywall` : googleReturn;
+  const reportOutcome = (outcome: 'checkout' | 'already_subscribed') => {
+    if (source === 'onboarding') onOutcome?.(outcome);
+  };
   const { signIn: signInWithGoogle, isBusy: googleBusy } = useOAuthSignIn(googleReturn);
   const price = (cents: number) => formatCents(cents, selected.currency, language);
 
@@ -131,6 +140,7 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
 
   // Leave onboarding for good and load the feed without the force param, so the server gate opens it.
   const openFeed = () => {
+    reportOutcome('already_subscribed');
     setPurchase('pending');
     markOnboardingCompleted(window.localStorage);
     clearResumeState(window.sessionStorage);
@@ -145,8 +155,10 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
   const subscribe = async (plan: PlanId = selectedId) => {
     setPurchase('pending');
     const outcome = await startCheckout(plan);
-    if (outcome.kind === 'redirect') window.location.assign(outcome.url);
-    else if (outcome.state === 'alreadySubscribed') openFeed();
+    if (outcome.kind === 'redirect') {
+      reportOutcome('checkout');
+      window.location.assign(outcome.url);
+    } else if (outcome.state === 'alreadySubscribed') openFeed();
     else setPurchase(outcome.state);
   };
 
@@ -218,7 +230,7 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
                 {messages.onboarding.account.google}
               </Button>
               <EmailCodeSignIn
-                emailRedirectTo={`${origin}/auth/callback?next=${encodeURIComponent(googleReturn)}`}
+                emailRedirectTo={`${origin}/auth/callback?next=${encodeURIComponent(emailReturn)}`}
                 onSignedIn={() => void subscribe()}
                 testIdPrefix="paywall-email"
               />
