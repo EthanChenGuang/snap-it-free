@@ -59,6 +59,9 @@ export function pruneMissingFavoriteIds(requestedIds: string[], returnedIds: str
   return writeFavoriteIds(next);
 }
 
+/** Everything Postgres takes as an id. The browser and the server use the same check, so that neither refuses the other's. */
+export const LISTING_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** Listing id to `true` for a like, `false` for a removal. */
 export type UnsentChanges = Record<string, boolean>;
 
@@ -88,11 +91,16 @@ export function confirmUnsent(userId: string, listingId: string, liked: boolean)
   if (localStorage.getItem(key) === (liked ? '1' : '0')) localStorage.removeItem(key);
 }
 
-/** The ids saved without an account become unsent likes of the person who signed in. */
+/** The ids saved without an account become unsent likes of the person who signed in: all, or none when the device is full. */
 export function adoptGuestFavorites(userId: string): void {
   const ids = readFavoriteIds();
   if (ids.length === 0) return;
-  for (const id of ids) addUnsent(userId, id, true);
+  try {
+    for (const id of ids) addUnsent(userId, id, true);
+  } catch (error) {
+    for (const id of ids) confirmUnsent(userId, id, true);
+    throw error;
+  }
   writeFavoriteIds([]);
 }
 

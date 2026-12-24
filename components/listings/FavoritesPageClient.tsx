@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { RubberbandScroll } from '@/components/ui/RubberbandScroll';
 import { ListListingCard } from '@/components/listings/ListListingCard';
 import { pruneMissingFavoriteIds } from '@/lib/favorites/storage';
+import { getFavoritesSnapshot } from '@/lib/favorites/store';
 import { useFavorites } from '@/lib/favorites/useFavorites';
 import { fetchListingsByIdsClient } from '@/lib/listings/client-queries';
 import type { ListingRow } from '@/lib/listings/types';
@@ -53,6 +54,12 @@ export function FavoritesPageClient() {
       cancelled = true;
     };
   }, [attempt, current, favoriteIds, status, userId]);
+
+  useEffect(() => {
+    // Coming from a page that already had the list: it may have changed on another device. Otherwise it is being read now.
+    const { status: before, userId: person } = getFavoritesSnapshot();
+    if (before === 'ready' && person) void refresh();
+  }, [refresh]);
 
   const retry = useCallback(() => {
     setAttempt((count) => count + 1);

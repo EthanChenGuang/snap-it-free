@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, cleanup, click, flush, render } from '@/components/test/render';
 import { addUnsent, readFavoriteIds, writeFavoriteIds } from '@/lib/favorites/storage';
-import { __resetFavoritesStoreForTests, removeFavorite } from '@/lib/favorites/store';
+import { __resetFavoritesStoreForTests, removeFavorite, subscribeFavorites } from '@/lib/favorites/store';
 import { getMessages } from '@/messages';
 
 const mocks = vi.hoisted(() => ({
@@ -87,6 +87,30 @@ describe('FavoritesPageClient', () => {
     await settle();
     expect(text()).toContain('card b1');
     expect(text()).not.toContain(copy.loadError);
+  });
+
+  it('reads the list again when it is opened from a page that already had one, once', async () => {
+    answer('b1');
+    await mount();
+    expect(request).toHaveBeenCalledTimes(1);
+    await cleanup();
+    answer('b1', 'b2'); // saved on another device meanwhile
+    request.mockClear();
+    await mount();
+    expect(text()).toContain('card b2');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read the list twice when it is already being read', async () => {
+    let release: (r: Response) => void = () => {};
+    request.mockImplementation(() => new Promise((resolve) => (release = resolve)));
+    subscribeFavorites(() => {});
+    await settle();
+    await mount();
+    await act(async () => release(new Response('{"listingIds":["b1"]}')));
+    await settle();
+    expect(text()).toContain('card b1');
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('gives both requests a time limit', async () => {

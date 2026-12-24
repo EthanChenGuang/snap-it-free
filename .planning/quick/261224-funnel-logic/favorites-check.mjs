@@ -2,7 +2,7 @@
 //
 // Do favourites reach the right account, whatever the timing? Real app and real /api/ routes of a production build in
 // Chromium; only Supabase is a local stand-in, which can be slow or refuse, per person. The build must be made with
-// NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399. Do not run it next to other work: it measures timing.
+// NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399. It also prints how many requests a visit and a like take. Do not run it next to other work: it measures timing.
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -26,7 +26,7 @@ const accounts = new Map();
 let people = 0;
 function person() {
   const id = uuid((people += 1));
-  const account = { id, favorites: new Set(), delay: 0, refuse: new Set(), renew: true };
+  const account = { id, favorites: new Set(), delay: 0, refuse: new Set(), renew: true, calls: 0 };
   accounts.set(id, account);
   return account;
 }
@@ -60,6 +60,7 @@ const stub = http.createServer(async (req, res) => {
   if (url.pathname === '/auth/v1/user') return account ? reply(200, userOf(account.id)) : reply(401, { code: 401 });
   if (url.pathname === '/rest/v1/user_favorites') {
     if (!account) return reply(401, { message: 'no user' });
+    account.calls += 1;
     await sleep(account.delay);
     if (account.refuse.has(req.method)) return reply(500, { message: 'refused', code: 'XX000' });
     if (req.method === 'GET') return reply(200, [...account.favorites].map((id) => ({ listing_id: id })));
@@ -72,6 +73,9 @@ const stub = http.createServer(async (req, res) => {
     if (rows.some((r) => r.listing_id === GONE)) return reply(409, { message: 'violates foreign key constraint', code: '23503' });
     for (const r of rows) account.favorites.add(r.listing_id);
     return reply(201, null);
+  }
+  if (url.pathname === '/rest/v1/listings') {
+    return reply(200, (url.searchParams.get('id')?.match(/[0-9a-f-]{36}/g) ?? []).filter((id) => id !== GONE).map((id) => ({ id })));
   }
   if (url.pathname === '/rest/v1/listings_public') {
     const ids = url.searchParams.get('id')?.match(/[0-9a-f-]{36}/g);
@@ -289,6 +293,91 @@ Object.assign(cases, {
   },
 });
 
+const costs = {};
+Object.assign(cases, {
+  async 'two quick taps'(d) {
+    const a = person();
+    a.delay = 400;
+    await d.signIn(a);
+    const page = await d.tab('/');
+    await sleep(1500);
+    let told = false;
+    await d.tap(page, 'Chair');
+    await d.tap(page, 'Chair', 'false');
+    let red = false;
+    for (let i = 0; i < 30; i += 1) {
+      await sleep(100);
+      told ||= (await page.locator('body').innerText()).includes(NOT_YET);
+      red ||= (await d.pressed(page)) > 0;
+    }
+    return [['no false message', !told], ['the heart does not turn red again', !red], ['not in the account', !a.favorites.has(CHAIR)]];
+  },
+  async 'like here, taken back in another tab'(d) {
+    const a = person();
+    a.delay = 800;
+    await d.signIn(a);
+    const [one, two] = await Promise.all([d.tab('/'), d.tab('/')]);
+    await sleep(2500);
+    await d.tap(one, 'Chair');
+    await two.waitForFunction(() => document.querySelector('article button[aria-pressed="true"]'));
+    await d.tap(two, 'Chair', 'false');
+    await sleep(4000);
+    return [['not in the account', !a.favorites.has(CHAIR)], ['neither tab shows it', (await d.pressed(one)) === 0 && (await d.pressed(two)) === 0]];
+  },
+  async 'favourites opened from the tab bar'(d) {
+    const a = person();
+    await d.signIn(a);
+    const page = await d.tab('/');
+    await sleep(1500);
+    a.favorites.add(LAMP); // on another device
+    await page.locator('a[href="/favorites"]').first().click();
+    await page.waitForURL(/favorites/);
+    return [['show what another device added', await until(async () => (await page.locator('article', { hasText: 'Lamp' }).count()) === 1 && (await page.locator('article').count()) === 1)]];
+  },
+  async '100 guest items, one gone, 250 ms per database call'(d) {
+    const a = person();
+    a.delay = 250;
+    const page = await d.tab('/privacy');
+    await page.evaluate((ids) => localStorage.setItem('shoumanwu_favorites', JSON.stringify(ids)), [...Array.from({ length: 99 }, (_, n) => uuid(2000 + n)), GONE]);
+    await page.close();
+    await d.signIn(a);
+    await d.tab('/settings');
+    const all = await until(() => a.favorites.size === 99, 12_000);
+    await sleep(500);
+    return [['all others arrive on the first visit', all], [`with few database calls (at most 3)`, a.calls <= 3], ['nothing is left on the device', !/0000000020\d\d/.test(await d.held())]];
+  },
+  async 'device full'(d) {
+    const a = person();
+    await d.signIn(a);
+    const page = await d.tab('/');
+    await sleep(1500);
+    await page.evaluate(() => (Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }));
+    await d.tap(page, 'Chair');
+    return [['a like reaches the account', await until(has(a))]];
+  },
+  async 'requests'(d) {
+    const a = person();
+    await d.signIn(a);
+    const page = await d.context.newPage();
+    let app = 0;
+    page.on('request', (r) => (app += r.url().includes('/api/favorites') ? 1 : 0));
+    const measure = async (what, act) => {
+      app = 0;
+      a.calls = 0;
+      await act();
+      await sleep(2000);
+      costs[what] = `${app} to the app, ${a.calls} to the favourites table`;
+    };
+    await measure('open the feed', () => page.goto(`${BASE}/`));
+    await measure('one like', () => d.tap(page, 'Chair'));
+    await measure('one removal', () => d.tap(page, 'Chair', 'false'));
+    await measure('favourites from the tab bar', () => page.locator('a[href="/favorites"]').first().click());
+    await measure('open the favourites address', () => page.goto(`${BASE}/favorites`));
+    await measure('open the settings', () => page.goto(`${BASE}/settings`));
+    return [];
+  },
+});
+
 let failures = 0;
 let checks = 0;
 const summary = {};
@@ -319,5 +408,6 @@ try {
   stub.close();
 }
 for (const [what, oks] of Object.entries(summary)) console.log(`${oks.every(Boolean) ? 'PASS' : 'FAIL'} ${what} (${oks.filter(Boolean).length} of ${oks.length})`);
+for (const [what, cost] of Object.entries(costs)) console.log(`COST ${what}: ${cost}`);
 console.log(`${checks - failures} of ${checks} pass`);
 process.exitCode = failures ? 1 : 0;
