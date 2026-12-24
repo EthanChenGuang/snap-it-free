@@ -33,7 +33,7 @@ export function subscribeMapSearch(listener: () => void): () => void {
   };
 }
 
-/** Shared map search open state (Header ↔ MapExplorer). Closes when leaving `/`. */
+/** Shared map search open state (Header and map). Closes when leaving `/`. */
 export function useMapSearchOpen(): boolean {
   const open = useSyncExternalStore(
     subscribeMapSearch,
