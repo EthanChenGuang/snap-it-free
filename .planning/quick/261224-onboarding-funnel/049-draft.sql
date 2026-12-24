@@ -2,14 +2,35 @@
 -- Aggregate onboarding counters (no person, device, session or time of day) and the marketing consent ledger.
 -- Additive only. Both tables are reachable by the service role alone.
 
+-- The checks list every accepted step, so the table stays small whatever a caller sends. Adding a step to the
+-- flow needs a new migration for these checks as well as a new flow version.
 create table if not exists public.onboarding_funnel_daily (
   day date not null,
-  flow_version smallint not null,
+  flow_version smallint not null check (flow_version between 1 and 20),
   mode text not null check (mode in ('free', 'paid')),
-  from_step text not null check (from_step ~ '^[a-z_]{1,24}$'),
-  to_step text not null check (to_step ~ '^[a-z_]{1,24}$'),
-  runs integer not null check (runs > 0),
-  primary key (day, flow_version, mode, from_step, to_step)
+  from_step text not null,
+  to_step text not null,
+  runs integer not null check (runs between 1 and 20000),
+  primary key (day, flow_version, mode, from_step, to_step),
+  constraint onboarding_funnel_forward_known_step check (
+    coalesce(
+      array_position(array['start', 'hook', 'how', 'weekly', 'map', 'favorites', 'contact', 'trust', 'interests',
+        'mobility', 'city', 'preview', 'account', 'alerts', 'paywall'], from_step)
+      < array_position(array['start', 'hook', 'how', 'weekly', 'map', 'favorites', 'contact', 'trust', 'interests',
+        'mobility', 'city', 'preview', 'account', 'alerts', 'paywall',
+        'finished', 'finished_guest', 'paywall_closed', 'checkout', 'already_subscribed'], to_step),
+      false)
+  ),
+  constraint onboarding_funnel_start_is_hook check ((from_step = 'start') = (to_step = 'hook')),
+  constraint onboarding_funnel_free_ends check (
+    to_step not in ('finished', 'finished_guest') or (mode = 'free' and from_step in ('account', 'alerts'))
+  ),
+  constraint onboarding_funnel_paid_ends check (
+    to_step not in ('paywall_closed', 'checkout', 'already_subscribed') or from_step = 'paywall'
+  ),
+  constraint onboarding_funnel_paywall_is_paid check (
+    mode = 'paid' or (from_step <> 'paywall' and to_step <> 'paywall')
+  )
 );
 alter table public.onboarding_funnel_daily enable row level security;
 revoke all on public.onboarding_funnel_daily from public, anon, authenticated, service_role;
@@ -30,7 +51,8 @@ begin
   select (now() at time zone 'Europe/Rome')::date, p_flow_version, p_mode, m.from_step, m.to_step, 1
   from (select distinct e ->> 0 as from_step, e ->> 1 as to_step from jsonb_array_elements(p_moves) as e) as m
   order by m.from_step, m.to_step -- same lock order in every call, so two calls cannot deadlock
-  on conflict (day, flow_version, mode, from_step, to_step) do update set runs = f.runs + 1;
+  on conflict (day, flow_version, mode, from_step, to_step) do update set runs = f.runs + 1
+    where f.runs < 20000; -- daily cap per row: a flood stops counting instead of growing
 end;
 $$;
 revoke all on function public.record_onboarding_moves(smallint, text, jsonb) from public, anon, authenticated;
