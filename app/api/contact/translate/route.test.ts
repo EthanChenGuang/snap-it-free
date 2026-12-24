@@ -47,12 +47,18 @@ describe('POST /api/contact/translate daily limit', () => {
     expect(rpc).toHaveBeenCalledWith('bump_contact_translation', { p_limit: 200 });
   });
 
-  it('fails open and logs when the RPC errors', async () => {
+  it('refuses with 503 and never calls Gemini when the usage counter fails', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    rpc.mockResolvedValue({ data: null, error: { message: 'function does not exist' } });
-    vi.stubGlobal('fetch', gemini('{"italian":"Ciao!","unclear":false}'));
-    expect((await post(ok)).status).toBe(200);
-    expect(spy).toHaveBeenCalledWith('[contact] usage check failed:', 'function does not exist');
+    const fetchMock = gemini('{"italian":"Ciao!","unclear":false}');
+    vi.stubGlobal('fetch', fetchMock);
+    for (const answer of [{ data: null, error: { message: 'connection lost' } }, { data: null, error: null }]) {
+      rpc.mockResolvedValueOnce(answer);
+      const res = await post(ok);
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: 'unavailable' });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith('[contact] usage check failed:', 'connection lost');
     spy.mockRestore();
   });
 
@@ -98,9 +104,9 @@ describe('POST /api/contact/translate', () => {
     expect(getSubscriptionActive).not.toHaveBeenCalled();
   });
 
-  it('502 when fetch throws, logging only the error string', async () => {
+  it('502 when fetch times out, logging only the error code', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('timeout'); }));
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('secret user text', 'TimeoutError'); }));
     expect((await post({ mode: 'compose', text: 'secret user text', language: 'zh' })).status).toBe(502);
     expect(spy).toHaveBeenCalledWith('[contact] translate failed:', 'timeout');
     spy.mockRestore();

@@ -45,10 +45,12 @@ export async function POST(request: Request) {
   const { data: withinLimit, error: usageError } = await supabase.rpc('bump_contact_translation', {
     p_limit: CONTACT_TRANSLATE_DAILY_LIMIT,
   });
-  if (usageError) {
-    // Fail open: a missing migration must not break the feature; a call costs a fraction of a cent.
-    console.error('[contact] usage check failed:', usageError.message);
-  } else if (withinLimit === false) {
+  if (usageError || typeof withinLimit !== 'boolean') {
+    // Fail closed: without a working counter nobody has a daily cap.
+    console.error('[contact] usage check failed:', usageError?.message ?? 'no_result');
+    return NextResponse.json({ error: 'unavailable' }, { status: 503 });
+  }
+  if (!withinLimit) {
     return NextResponse.json({ error: 'daily_limit' }, { status: 429 });
   }
 

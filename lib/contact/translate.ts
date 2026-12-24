@@ -114,22 +114,27 @@ export function parseTranslateResult(mode: TranslateMode, raw: string): Translat
   return replies.length > 0 ? { meaning, replies } : null;
 }
 
+/** Fixed codes only: exception text can quote the API key or part of the response, and the route logs this. */
+function failureCode(error: unknown, fallback: 'network' | 'bad_response'): string {
+  return (error as { name?: unknown } | null)?.name === 'TimeoutError' ? 'timeout' : fallback;
+}
+
 export async function translateContactText(
   input: { mode: TranslateMode; text: string; language: TranslateLanguage },
   options: { apiKey: string; model?: string; fetchFn?: typeof fetch },
 ): Promise<TranslateOutcome> {
   const fetchFn = options.fetchFn ?? fetch;
+  const model = options.model?.trim() || process.env.CONTACT_MODEL?.trim() || DEFAULT_CONTACT_MODEL;
+  let res: Response;
   try {
-    const model = options.model?.trim() || process.env.CONTACT_MODEL?.trim() || DEFAULT_CONTACT_MODEL;
-    const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       // Key in a header (not the URL), so it never lands in request logs.
       headers: { 'content-type': 'application/json', 'x-goog-api-key': options.apiKey },
       body: JSON.stringify({
-        contents: [
-          { parts: [{ text: buildPrompt(input.mode, input.language) }, { text: JSON.stringify({ text: input.text }) }] },
-        ],
+        systemInstruction: { parts: [{ text: buildPrompt(input.mode, input.language) }] },
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify({ text: input.text }) }] }],
         generationConfig: {
           temperature: 0.2,
           responseMimeType: 'application/json',
@@ -138,13 +143,17 @@ export async function translateContactText(
         },
       }),
     });
-    if (!res.ok) return { ok: false, error: `gemini_${res.status}` };
+  } catch (error) {
+    return { ok: false, error: failureCode(error, 'network') };
+  }
+  if (!res.ok) return { ok: false, error: `gemini_${res.status}` };
+  try {
     const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
     const result = parseTranslateResult(input.mode, text);
     if (!result) return { ok: false, error: 'unparsable' };
     return { ok: true, result };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'failed' };
+    return { ok: false, error: failureCode(error, 'bad_response') };
   }
 }
