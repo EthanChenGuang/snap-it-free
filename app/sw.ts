@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
 import { defaultCache } from '@serwist/next/worker';
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist';
-import { Serwist } from 'serwist';
+import { CacheExpiration, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist } from 'serwist';
+import { isApiRequest, isCacheableApiRequest } from '@/lib/pwa/api-cache';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -11,15 +12,37 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+/** Where `defaultCache` kept every /api/ answer for a day, also those of a signed-in person. */
+const OLD_API_CACHE = 'apis';
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: defaultCache,
+  runtimeCaching: [
+    {
+      // Same settings as the /api/ rule in `defaultCache`, which these two entries replace.
+      matcher: isCacheableApiRequest,
+      handler: new NetworkFirst({
+        cacheName: 'public-apis',
+        plugins: [new ExpirationPlugin({ maxEntries: 16, maxAgeSeconds: 24 * 60 * 60, maxAgeFrom: 'last-used' })],
+        networkTimeoutSeconds: 10,
+      }),
+    },
+    { matcher: isApiRequest, handler: new NetworkOnly() },
+    ...defaultCache,
+  ],
 });
 
 serwist.addEventListeners();
+
+// Removes what earlier workers stored, with the list of addresses kept beside it.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    Promise.all([caches.delete(OLD_API_CACHE), new CacheExpiration(OLD_API_CACHE, { maxEntries: 1 }).delete()]),
+  );
+});
 
 self.addEventListener('push', (event) => {
   const data = event.data?.json() as { title?: string; body?: string; url?: string } | undefined;
