@@ -105,6 +105,8 @@ async function device(browser) {
   };
   const heart = (page, title) => page.locator('article', { hasText: title }).locator('button[aria-pressed]');
   const tap = async (page, title, pressed = 'true') => {
+    // While the feed fades from the first listings to the full list, a card is there twice.
+    await until(async () => (await heart(page, title).count()) === 1);
     await heart(page, title).click();
     await page.waitForFunction(
       ([t, want]) => [...document.querySelectorAll('article')].find((a) => a.textContent.includes(t))?.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed') === want,
@@ -112,7 +114,7 @@ async function device(browser) {
     );
   };
   const pressed = async (page) => {
-    await heart(page, 'Chair').waitFor();
+    await until(async () => (await heart(page, 'Chair').count()) === 1);
     return page.locator('article button[aria-pressed="true"]').count();
   };
   const guestLikes = async (title = 'Chair') => {
