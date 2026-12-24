@@ -32,10 +32,12 @@ export function OnboardingGate({ everyVisit = false }: { everyVisit?: boolean })
   const openedRef = useRef(false);
 
   useEffect(() => {
-    readResumeState(); // Deletes an expired copy of the answers, also when the flow stays closed.
+    // Reading also deletes an expired copy, even when the flow stays closed.
+    const unfinished = readResumeState() !== null;
     if (openedRef.current || !resolveOnboardingGate(undefined, everyVisit)) return;
     // Free onboarding is for first-time visitors: a browser that already has a session or saved feed
     // filters belongs to an existing user, who must not be walked through it or have filters overwritten.
+    // Unless the session is from signing in halfway through: saved answers mean an unfinished flow.
     // `?onboarding=1` still forces it. Paid mode keeps today's behaviour.
     if (isFreeOnboarding() && !hasOnboardingForceParam(window.location.search)) {
       let hasSavedFilters = false;
@@ -47,7 +49,7 @@ export function OnboardingGate({ everyVisit = false }: { everyVisit?: boolean })
       if (!hasSavedFilters) {
         // getSession is local, so this settles at once; show nothing until it has, so a signed-in user sees no flash.
         if (loading) return;
-        if (!user) {
+        if (!user || unfinished) {
           openedRef.current = true;
           setAutoOpenSuspended(true);
           setOpen(true);

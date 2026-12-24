@@ -1,7 +1,5 @@
-import { readFilterPrefs, writeFilterPrefs } from '@/lib/filter-prefs/storage';
 import { markOnboardingCompleted, type ListingAccess } from './gate';
-import { clearResumeState, readResumeState } from './onboarding-flow';
-import { onboardingFilterPrefs } from './onboarding-interests';
+import { clearResumeState } from './onboarding-flow';
 
 export type CheckoutParam = 'success' | 'pending' | 'cancel' | null;
 
@@ -34,18 +32,11 @@ export function urlWithoutCheckoutParam(href: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** Mark onboarding done and apply quiz answers so the unlocked feed opens with city / interests / radius. */
-export function applyCheckoutReturnChoices(storage: Storage): void {
+/**
+ * The onboarding paywall already wrote its answers to the feed filters. They are not applied again here: this
+ * checkout may have started on the locked feed, by another person than the one who left the saved copy.
+ */
+export function finishOnboardingAfterCheckout(storage: Storage): void {
   markOnboardingCompleted(storage);
-  const resume = readResumeState();
-  if (!resume) return;
-  writeFilterPrefs(
-    onboardingFilterPrefs(readFilterPrefs(), {
-      city: resume.city,
-      interests: resume.interests,
-      radiusKm: resume.radiusKm,
-      locationGranted: resume.locationGranted,
-    }),
-  );
   clearResumeState();
 }

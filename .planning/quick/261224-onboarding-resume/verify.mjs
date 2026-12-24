@@ -242,6 +242,59 @@ const free = {
     same(`${t}: with the new answer`, (await v.filters(a.page)).city, 'verona');
     same(`${t}: every step counted once`, await v.counts(), chain(...INTRO, 'alerts', 'finished'));
   },
+  async 'code at the plain address, then reload'(t) {
+    const v = await visitor('free');
+    const a = await v.tab();
+    await a.walkTo('account');
+    await a.email('account-email');
+    await a.page.getByTestId('account-email-code').fill('123456');
+    await a.page.getByTestId('account-email-verify').click();
+    await a.page.getByTestId('account-continue').waitFor();
+    same(`${t}: a signed-in reload stays on the account step`, await a.reload(), 'account');
+    await a.next();
+    same(`${t}: and on alerts`, await a.reload(), 'alerts');
+    await a.notNow();
+    same(`${t}: answers applied, nothing left`, [await v.filters(a.page), await v.stored(a.page)], [SAVED_ANSWERS, []]);
+    await a.page.reload();
+    await sleep(1500);
+    same(`${t}: a finished visitor is not sent back in`, await a.overlay.count(), 0);
+    same(`${t}: every step counted once`, await v.counts(), chain(...INTRO, 'alerts', 'finished'));
+  },
+  async 'both tabs reloaded'(t) {
+    const v = await visitor('free', { quiet: true });
+    const a = await v.tab();
+    await a.walkTo('account');
+    const b = await v.tab(await a.email('account-email'));
+    await b.settled();
+    await b.page.getByTestId('account-continue').waitFor();
+    same(`${t}: first tab, then the emailed one`, [await a.reload(), await b.reload()], ['account', 'account']);
+    await b.next();
+    await b.notNow();
+    await a.page.reload();
+    await sleep(1500);
+    same(`${t}: once one has finished, the other shows the feed`, [await a.overlay.count(), await v.stored(a.page)], [0, []]);
+    await a.page.evaluate(() => {
+      localStorage.removeItem('shoumanwu_onboarding_completed_v2');
+      localStorage.removeItem('shoumanwu_filter_prefs');
+    });
+    await a.page.reload();
+    await sleep(1500);
+    same(`${t}: a signed-in visitor without a copy sees the feed`, await a.overlay.count(), 0);
+    await v.context.close();
+  },
+  async 'changed answer, reload before the account step'(t) {
+    const v = await visitor('free', { quiet: true });
+    const a = await v.tab();
+    await a.walkTo('account');
+    await a.google('account-google');
+    await a.next();
+    for (let i = 0; i < 3; i += 1) await a.press(a.page.getByRole('button', { name: 'Back', exact: true }));
+    await a.next({ city: /Verona/ });
+    same(`${t}: continues on alerts`, await a.reload(), 'alerts');
+    await a.notNow();
+    same(`${t}: with the new answer`, (await v.filters(a.page)).city, 'verona');
+    await v.context.close();
+  },
   async 'expiry'(t) {
     const v = await visitor('free', { quiet: true });
     const a = await v.tab();
@@ -371,6 +424,19 @@ const paid = {
     same(`${t}: answers applied, nothing left`, [await v.filters(b.page), await v.stored(b.page)], [SAVED_ANSWERS, []]);
     same(`${t}: every step counted once`, await v.counts(), chain(...TO_PAYWALL, 'paywall_closed'));
   },
+  async 'checkout return after someone else left the paywall'(t) {
+    const v = await visitor('paid', { quiet: true });
+    const a = await v.tab();
+    await toPaywall(a);
+    same(`${t}: the paywall itself writes the filters`, await v.filters(a.page), SAVED_ANSWERS);
+    await a.page.evaluate(() => {
+      localStorage.setItem('shoumanwu_filter_prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('shoumanwu_filter_prefs')), city: 'verona', categories: [] }));
+    });
+    await a.page.goto(`${v.base}/?checkout=success`);
+    await a.page.waitForFunction((prefix) => !Object.keys(localStorage).some((k) => k.startsWith(prefix)), RESUME);
+    same(`${t}: the return keeps the next person's filters`, await v.filters(a.page), { ...SAVED_ANSWERS, city: 'verona', categories: [] });
+    await v.context.close();
+  },
   async 'another account on the paywall'(t) {
     const v = await visitor('paid', { quiet: true });
     const a = await v.tab();
@@ -392,7 +458,7 @@ let crashed = false;
 try {
   await Promise.all([serve('free'), serve('paid')]);
   browser = await chromium.launch();
-  const QUIET = ['expiry', 'two tabs', 'sign-out', 'storage refuses the answers', 'another account on the paywall'];
+  const QUIET = ['both tabs reloaded', 'changed answer, reload before the account step', 'checkout return after someone else left the paywall', 'expiry', 'two tabs', 'sign-out', 'storage refuses the answers', 'another account on the paywall'];
   const attempt = async (mode, name, scenario) => {
     if (args.repro && !/emailed link|reload after Google/.test(name)) return;
     try {
@@ -411,7 +477,8 @@ try {
   await Promise.all([
     lane(jobs.filter((job) => job[0] === 'free' && !isQuiet(job))),
     lane(jobs.filter((job) => job[0] === 'paid' && !isQuiet(job))),
-    lane(jobs.filter(isQuiet)),
+    lane(jobs.filter(isQuiet).filter((_, i) => i % 2 === 0)),
+    lane(jobs.filter(isQuiet).filter((_, i) => i % 2 === 1)),
   ]);
 } catch (error) {
   crashed = true;

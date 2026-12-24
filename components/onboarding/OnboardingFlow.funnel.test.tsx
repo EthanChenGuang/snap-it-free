@@ -9,7 +9,7 @@ import { writeFunnelOptOut } from '@/lib/analytics/onboarding-funnel-opt-out';
 import { OnboardingFlow } from './OnboardingFlow';
 import { PaywallScreen } from './PaywallScreen';
 
-const env = vi.hoisted(() => ({ user: null as null | { id: string }, push: true, emailRedirects: [] as string[] }));
+const env = vi.hoisted(() => ({ user: null as null | { id: string }, push: true, emailRedirects: [] as string[], beforeEmail: undefined as undefined | (() => void) }));
 
 vi.mock('motion/react', () => {
   const passthrough = (tag: string) => {
@@ -44,8 +44,9 @@ vi.mock('@/components/listings/FeedSearching', () => ({ FeedSearching: () => nul
 vi.mock('@/components/listings/ListingPhoto', () => ({ ListingPhoto: () => null }));
 vi.mock('@/components/shell/CompactLocaleChip', () => ({ CompactLocaleChip: () => null }));
 vi.mock('@/components/onboarding/EmailCodeSignIn', () => ({
-  EmailCodeSignIn: ({ emailRedirectTo }: { emailRedirectTo: string }) => {
+  EmailCodeSignIn: ({ emailRedirectTo, onBeforeSend }: { emailRedirectTo: string; onBeforeSend?: () => void }) => {
     env.emailRedirects.push(emailRedirectTo);
+    env.beforeEmail = onBeforeSend;
     return null;
   },
 }));
@@ -290,6 +291,32 @@ describe('free flow', () => {
     expect(moves()).toEqual([['account', 'alerts'], ['alerts', 'finished']]);
   });
 
+  it('an answer changed after going Back survives a reload before the account step', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('account');
+    env.user = { id: 'u1' };
+    await open();
+    await next();
+    for (const step of ['account', 'preview', 'city']) {
+      await click(document.body.querySelector('button[aria-label]'));
+      expect(screen()).toBe(step);
+    }
+    await click([...document.body.querySelectorAll('[role="radio"]')].find((r) => r.textContent?.includes('Verona')));
+    await click(byTestId('onboarding-continue'));
+    await reload();
+    expect(screen()).toBe('alerts');
+    await next();
+    await flush();
+    expect(JSON.parse(localStorage.getItem(FILTER_PREFS_STORAGE_KEY)!).city).toBe('verona');
+  });
+
+  it("a run that started on its own does not overwrite another tab's saved answers", async () => {
+    await open();
+    saveResume('account'); // the other tab leaves to sign in
+    await next();
+    expect(JSON.parse(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)!)).toMatchObject({ screen: 'account', city: 'venice' });
+  });
+
   it('expired answers restart the screens, and that run counts from account only', async () => {
     window.history.replaceState(null, '', '/?onboarding=resume');
     saveResume('account', Date.now() - RESUME_TTL_MS - 1);
@@ -467,6 +494,31 @@ describe('paid flow', () => {
     await click(byTestId('paywall-cta'));
     await flush();
     expect(moves()).toEqual([...TO_PAYWALL, ['paywall', 'already_subscribed']]);
+  });
+
+  it('the feed filters are written on arrival at the paywall, before any checkout', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('paywall');
+    await open();
+    expect(JSON.parse(localStorage.getItem(FILTER_PREFS_STORAGE_KEY)!)).toMatchObject({ mode: 'city', city: 'venice', categories: ['libri-riviste'], radiusKm: 5 });
+  });
+
+  it('asking for the email on the paywall saves the answers again after a sign-out deleted them', async () => {
+    checkout = () => jsonResponse(401, {});
+    await openPaywall();
+    await click(byTestId('paywall-cta'));
+    await flush();
+    localStorage.removeItem(ONBOARDING_RESUME_STORAGE_KEY);
+    env.beforeEmail?.();
+    expect(JSON.parse(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY) ?? 'null')?.screen).toBe('paywall');
+  });
+
+  it('nothing is left for an existing subscriber', async () => {
+    stubNavigation();
+    subscription = { signedIn: true, active: true };
+    await openPaywall();
+    expect(assign).toHaveBeenCalled();
+    expect(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)).toBeNull();
   });
 
   it("the paywall's emailed link says where the visitor was, and that tab counts from the paywall", async () => {

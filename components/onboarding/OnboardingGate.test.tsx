@@ -85,14 +85,42 @@ describe('saved onboarding answers', () => {
     localStorage.setItem(ONBOARDING_RESUME_STORAGE_KEY, JSON.stringify({ savedAt, screen: 'account', city: 'venice', interests: ['books'] }));
   const saved = () => localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY);
 
-  it('are deleted when free onboarding is closed for a signed-in visitor', async () => {
-    vi.stubEnv('NEXT_PUBLIC_ONBOARDING_ENABLED', 'true');
-    vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', '');
-    auth.user = { id: 'u1' };
-    answers(Date.now());
-    await mount();
-    expect(completed()).toBe('1');
-    expect(saved()).toBeNull();
+  describe('in free mode', () => {
+    beforeEach(() => {
+      vi.stubEnv('NEXT_PUBLIC_ONBOARDING_ENABLED', 'true');
+      vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', '');
+      auth.user = { id: 'u1' };
+    });
+
+    it('reopen the flow for someone who signed in and reloaded before finishing', async () => {
+      answers(Date.now());
+      await mount();
+      expect(flow()).not.toBeNull();
+      expect(completed()).toBeNull();
+      expect(saved()).not.toBeNull();
+    });
+
+    it('do not reopen it once expired', async () => {
+      answers(0);
+      await mount();
+      expect(flow()).toBeNull();
+      expect(completed()).toBe('1');
+    });
+
+    it('never reopen it for someone who finished or skipped', async () => {
+      markOnboardingCompleted(localStorage);
+      answers(Date.now());
+      await mount();
+      expect(flow()).toBeNull();
+    });
+
+    it('are deleted, and the flow stays closed, when the browser has saved feed filters', async () => {
+      localStorage.setItem(FILTER_PREFS_STORAGE_KEY, JSON.stringify({ mode: 'city', city: 'milan' }));
+      answers(Date.now());
+      await mount();
+      expect(flow()).toBeNull();
+      expect(saved()).toBeNull();
+    });
   });
 
   it('are deleted on the next visit once expired, even when the flow does not open', async () => {

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { readFilterPrefs } from '@/lib/filter-prefs/storage';
+import { DEFAULT_FILTER_PREFS, readFilterPrefs, writeFilterPrefs } from '@/lib/filter-prefs/storage';
 import { ONBOARDING_COMPLETED_STORAGE_KEY } from './gate';
-import { ONBOARDING_RESUME_STORAGE_KEY, persistResumeState, type OnboardingState } from './onboarding-flow';
+import { INITIAL_ONBOARDING_STATE, ONBOARDING_RESUME_STORAGE_KEY, persistResumeState } from './onboarding-flow';
 import {
-  applyCheckoutReturnChoices,
   checkoutReturnNotice,
+  finishOnboardingAfterCheckout,
   parseCheckoutParam,
   urlWithoutCheckoutParam,
 } from './checkout-return';
@@ -46,33 +46,15 @@ describe('urlWithoutCheckoutParam', () => {
   });
 });
 
-describe('applyCheckoutReturnChoices', () => {
-  afterEach(() => {
-    localStorage.clear();
-  });
+describe('finishOnboardingAfterCheckout', () => {
+  afterEach(() => localStorage.clear());
 
-  it('marks onboarding complete and writes city, interests and radius from resume', () => {
-    const resume: OnboardingState = {
-      screen: 'paywall',
-      city: 'venice',
-      interests: ['books'],
-      mobility: 'bike',
-      radiusKm: 5,
-      locationGranted: false,
-    };
-    persistResumeState(resume);
-    applyCheckoutReturnChoices(localStorage);
+  it("marks onboarding complete, deletes a saved copy and leaves the feed filters alone: the copy may be someone else's", () => {
+    persistResumeState({ ...INITIAL_ONBOARDING_STATE, screen: 'paywall', city: 'padova', interests: ['books'] });
+    writeFilterPrefs({ ...DEFAULT_FILTER_PREFS, city: 'verona' });
+    finishOnboardingAfterCheckout(localStorage);
     expect(localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY)).toBe('1');
-    const prefs = readFilterPrefs();
-    expect(prefs.city).toBe('venice');
-    expect(prefs.categories).toEqual(['libri-riviste']);
-    expect(prefs.radiusKm).toBe(5);
-    expect(prefs.mode).toBe('city');
     expect(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)).toBeNull();
-  });
-
-  it('still marks complete when there is no resume state', () => {
-    applyCheckoutReturnChoices(localStorage);
-    expect(localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY)).toBe('1');
+    expect(readFilterPrefs()).toMatchObject({ city: 'verona', categories: [] });
   });
 });

@@ -219,6 +219,9 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   // Anonymous step counters; null while counting is off (see lib/analytics/onboarding-funnel.ts).
   const funnelRef = useRef<FunnelRun | null | undefined>(undefined);
 
+  // The saved copy is of this run, not of another tab's.
+  const ownsSavedCopy = useRef(false);
+
   // Resume after the account step's auth redirect (?onboarding=resume) or any stored in-flight state.
   useEffect(() => {
     const resume = readResumeState();
@@ -228,7 +231,10 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     if (funnelRef.current === undefined) {
       funnelRef.current = startFunnelRun({ search: window.location.search, savedScreen: resumes ? resume.screen : null });
     }
-    if (resumes) dispatch({ type: 'resume', state: resume });
+    if (resumes) {
+      ownsSavedCopy.current = true;
+      dispatch({ type: 'resume', state: resume });
+    }
   }, []);
 
   // `finished` applies to free mode only and is ignored after "Not now" or a paywall end.
@@ -274,11 +280,13 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
 
   // A reload or the emailed link in another tab continues here, with these answers.
   useEffect(() => {
-    if (state.screen === 'account' || state.screen === 'alerts') updateResumeState(state);
+    // Not on `hook`: the first render is an empty `hook`, also when a saved step is about to be applied.
+    const inIntro = state.screen !== 'hook' && state.screen !== 'paywall' && state.screen !== 'done';
+    if (ownsSavedCopy.current && inIntro) updateResumeState(state);
   }, [state]);
 
   // Paywall (and Stripe redirect): write city / interests / radius so the feed opens with them applied
-  // even if the user never hits `done` (they left for Checkout). Resume lets the return path re-apply.
+  // even if the user never hits `done` (they left for Checkout). The return path relies on this.
   useEffect(() => {
     if (state.screen !== 'paywall') return;
     persistResumeState(state);
@@ -345,6 +353,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   }, [createAlertFromAnswers]);
 
   const persistForRedirect = useCallback(() => {
+    ownsSavedCopy.current = true;
     persistResumeState(state);
   }, [state]);
 

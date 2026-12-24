@@ -267,7 +267,7 @@ export function readResumeState(storage = browserStorage()): OnboardingState | n
 }
 
 /**
- * Keeps a saved copy in step with the flow from the account step on. Never creates one, so nothing comes back
+ * Keeps a saved copy in step with the flow. Never creates one, so nothing comes back
  * after another tab finished. The saved step only moves forward: Back and a reload must not repeat a counted step.
  */
 export function updateResumeState(state: OnboardingState): void {

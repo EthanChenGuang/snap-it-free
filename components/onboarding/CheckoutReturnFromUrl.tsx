@@ -2,10 +2,10 @@
 
 import { Suspense, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { applyCheckoutReturnChoices, parseCheckoutParam } from '@/lib/paywall/checkout-return';
+import { finishOnboardingAfterCheckout, parseCheckoutParam } from '@/lib/paywall/checkout-return';
 
 /**
- * Stripe return: persist onboarding answers and mark the flow done so the overlay does not
+ * Stripe return: mark the flow done so the overlay does not
  * reopen. Toast / pending copy live on the feed surfaces that know whether access is open.
  */
 function CheckoutReturnFromUrlInner() {
@@ -15,7 +15,7 @@ function CheckoutReturnFromUrlInner() {
     const checkout = parseCheckoutParam(searchParams.toString());
     if (checkout !== 'success' && checkout !== 'pending') return;
 
-    applyCheckoutReturnChoices(window.localStorage);
+    finishOnboardingAfterCheckout(window.localStorage);
   }, [searchParams]);
 
   return null;
