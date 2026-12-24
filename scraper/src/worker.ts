@@ -17,10 +17,11 @@ import {
   updateLastFullRefreshAt,
   updateNextRunAt,
 } from './config-loader.js';
-import { persistBatch } from './shared/persist.js';
+import { persistBatch, type BatchPersistStats } from './shared/persist.js';
 import {
   validateBatch,
   validateBatchHttp,
+  validateSchemaRejects,
   VINTED_MIN_COUNT_RATIO_FULL,
   VINTED_MIN_COUNT_RATIO_INCREMENTAL,
   FACEBOOK_MIN_COUNT_RATIO_FULL,
@@ -217,6 +218,9 @@ export async function finishScrapeRun(
 }
 
 function parseValidationFailure(reason: string): { failureCode: string; failureDetail: string } {
+  if (reason.includes('schema rejects')) {
+    return { failureCode: 'HIGH_SCHEMA_REJECTS', failureDetail: reason };
+  }
   if (reason.includes('geo resolution rate')) {
     return { failureCode: 'LOW_GEO_RESOLUTION', failureDetail: reason };
   }
@@ -244,6 +248,7 @@ function logPersistBreakdown(stats: {
   updated: number;
   skipped: number;
   rejected: number;
+  schemaRejected: number;
 }): void {
   console.log(
     JSON.stringify({
@@ -252,6 +257,7 @@ function logPersistBreakdown(stats: {
       inserted: stats.inserted,
       updated: stats.updated,
       rejected: stats.rejected,
+      schema_rejected: stats.schemaRejected,
     }),
   );
 }
@@ -582,12 +588,16 @@ export async function runSourceScrape(
       urlBreakdown,
     };
 
-    if (!validation.ok) {
-      const { failureCode, failureDetail } = parseValidationFailure(validation.reason);
+    const failValidation = async (reason: string, stats?: BatchPersistStats) => {
+      const { failureCode, failureDetail } = parseValidationFailure(reason);
       await finishScrapeRun(supabase, run.id, {
         ...finishBase,
         status: 'failed',
-        failureReason: validation.reason,
+        inserted: stats?.inserted,
+        updated: stats?.updated,
+        skipped: stats?.skipped,
+        rejected: stats?.rejected,
+        failureReason: reason,
       });
 
       await notifyOperator(supabase, {
@@ -603,15 +613,25 @@ export async function runSourceScrape(
         failureDetail,
       });
 
-      console.error(`Validation failed: ${validation.reason}`);
+      console.error(`Validation failed: ${reason}`);
       if (jobId) {
-        await updateScrapeJob(supabase, jobId, 'failed', validation.reason);
+        await updateScrapeJob(supabase, jobId, 'failed', reason);
       }
+    };
+
+    if (!validation.ok) {
+      await failValidation(validation.reason);
       return;
     }
 
     const stats = await persistBatch(supabase, rawListings, run.id);
     logPersistBreakdown(stats);
+
+    const schemaCheck = validateSchemaRejects(rawListings.length, stats.schemaRejected);
+    if (!schemaCheck.ok) {
+      await failValidation(schemaCheck.reason, stats);
+      return;
+    }
 
     await finishScrapeRun(supabase, run.id, {
       ...finishBase,

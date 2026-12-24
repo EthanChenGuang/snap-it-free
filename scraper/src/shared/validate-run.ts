@@ -142,3 +142,15 @@ export function validateBatchHttp(
 
   return { ok: true };
 }
+
+/** Smaller runs say too little about the page to fail on. */
+const SCHEMA_REJECT_MIN_LISTINGS = 10;
+
+/** After saving: more than half of the listings failing the schema means that the page has changed. */
+export function validateSchemaRejects(
+  listingCount: number,
+  schemaRejected: number,
+): { ok: true } | { ok: false; reason: string } {
+  if (listingCount < SCHEMA_REJECT_MIN_LISTINGS || schemaRejected * 2 <= listingCount) return { ok: true };
+  return { ok: false, reason: `schema rejects ${schemaRejected}/${listingCount}` };
+}

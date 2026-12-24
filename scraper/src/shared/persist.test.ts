@@ -209,7 +209,7 @@ describe('persistBatch', () => {
 
     const stats = await persistBatch(supabase, [raw('1'), raw('2', bad as Partial<RawListing>), raw('3')], 'run-1');
 
-    expect(stats).toEqual({ inserted: 2, updated: 0, skipped: 0, rejected: 1 });
+    expect(stats).toEqual({ inserted: 2, updated: 0, skipped: 0, rejected: 1, schemaRejected: 1 });
     expect(upsert.mock.calls.map(([row]) => row.external_id)).toEqual(['1', '3']);
     expect(insertReject).toHaveBeenCalledOnce();
     expect(insertReject.mock.calls[0][0]).toMatchObject({
@@ -217,6 +217,31 @@ describe('persistBatch', () => {
       external_id: '2',
       reject_reason: reason,
     });
+  });
+
+  it.each([
+    ['subito', 'title', {}],
+    ['subito', 'photo_url', {}],
+    ['vinted', 'title', { source: 'vinted', price: '0.0', external_url: 'https://www.vinted.it/items/2' }],
+    ['vinted', 'photo_url', { source: 'vinted', price: '0.0', external_url: 'https://www.vinted.it/items/2' }],
+    ['wallapop', 'title', { source: 'wallapop', price: '0', external_url: 'https://it.wallapop.com/item/x-2' }],
+    ['wallapop', 'photo_url', { source: 'wallapop', price: '0', external_url: 'https://it.wallapop.com/item/x-2' }],
+    ['facebook', 'title', { source: 'facebook', price: '0', external_url: 'https://www.facebook.com/marketplace/item/2/' }],
+    ['facebook', 'photo_url', { source: 'facebook', price: '0', external_url: 'https://www.facebook.com/marketplace/item/2/' }],
+  ])('rejects a %s listing without a %s and keeps the rest', async (_, field, overrides) => {
+    const { supabase, insertReject } = batchSupabase();
+    const bad = raw('2', { ...overrides, [field]: undefined } as Partial<RawListing>);
+
+    const stats = await persistBatch(supabase, [bad, raw('3')], 'run-1');
+
+    expect(stats).toMatchObject({ inserted: 1, rejected: 1, schemaRejected: 1 });
+    expect(insertReject.mock.calls[0][0].reject_reason).toBe(`schema_invalid: ${field}`);
+  });
+
+  it('does not count a listing that is not free as a schema reject', async () => {
+    const { supabase } = batchSupabase();
+    const paid = raw('2', { source: 'vinted', price: '4.35', external_url: 'https://www.vinted.it/items/2' });
+    expect(await persistBatch(supabase, [paid], 'run-1')).toMatchObject({ rejected: 1, schemaRejected: 0 });
   });
 
   it('still stops when the database refuses a write', async () => {
