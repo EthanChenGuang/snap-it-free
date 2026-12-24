@@ -332,6 +332,20 @@ describe('the list', () => {
     expect(getFavoritesSnapshot()).toMatchObject({ favoriteIds: [], isAuthed: false, userId: null });
   });
 
+  it('of person B is not shown as the one of person A when the session changed on the way', async () => {
+    account('B').add(Z);
+    auth.userId = 'A';
+    let release = () => {};
+    hold = new Promise((resolve) => (release = resolve));
+    subscribeFavorites(() => {});
+    await vi.waitFor(() => expect(server).toHaveBeenCalled());
+    auth.userId = 'B';
+    hold = null;
+    release();
+    await settle();
+    expect(getFavoritesSnapshot()).toMatchObject({ userId: 'A', favoriteIds: [], status: 'error' });
+  });
+
   it('of a visitor without an account stays on the device, without any request', async () => {
     await open();
     expect(await toggleFavorite(X, false)).toEqual({ favorited: true, result: 'saved' });

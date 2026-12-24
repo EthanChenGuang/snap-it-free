@@ -307,10 +307,11 @@ try {
     })(),
     each(paying, (d) => d.visit(['/', '/favorites', '/privacy'])),
     // Person B signs in while A still is, with a working connection.
-    each({ oldMerge, newMerge }, async (d) => {
+    each({ oldMerge, newMerge }, async (d, name) => {
       await d.visit(['/favorites']);
-      // Whether A's ids are still on the device now depends on which request ended last; see `tracesOfA`. Assume they are.
-      await d.page.evaluate((ids) => localStorage.setItem('shoumanwu_favorites', ids), JSON.stringify([PEOPLE.A.favorite]));
+      // In the old build, whether A's ids are still on the device depends on which request ended last; see `tracesOfA`.
+      // Assume they are. The new build never puts them there.
+      if (isOld(name)) await d.page.evaluate((ids) => localStorage.setItem('shoumanwu_favorites', ids), JSON.stringify([PEOPLE.A.favorite]));
       await d.signIn('B');
       await d.visit(['/privacy']);
       return d.app.merged.filter((m) => m.who === 'B' && m.body.includes(PEOPLE.A.favorite)).length;
