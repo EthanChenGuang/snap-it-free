@@ -94,6 +94,9 @@ export const messages = {
     emptyDescription: 'Riprova più tardi o modifica la ricerca.',
     emptySearchTitle: 'Nessun risultato',
     emptySearchDescription: 'Prova altre parole chiave.',
+    loadErrorTitle: 'Impossibile caricare gli annunci',
+    loadErrorDescription: 'Continuiamo a riprovare in automatico. Puoi anche riprovare subito.',
+    retry: 'Riprova',
     browseFeed: 'Sfoglia feed',
   },
   selectLocation: {

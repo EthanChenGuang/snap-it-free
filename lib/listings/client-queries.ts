@@ -3,6 +3,7 @@ import { createAnonClient } from '@/lib/supabase/anon';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { FEED_PAGE_SIZE, feedLookbackSinceIso, fetchAllRowsNewestFirst } from './feed-window';
+import { createPageReader } from './page-retry';
 import type { ListingRow } from './types';
 
 const PUBLIC_LISTINGS = 'listings_public';
@@ -15,19 +16,25 @@ function listingsReadClient() {
   return isPaywallFlagEnabled() ? createClient() : createAnonClient();
 }
 
-export async function fetchActiveListingsClient(): Promise<ListingRow[]> {
+/**
+ * Downloads the complete feed, newest first. Rejects if any page is lost for good, and stops all its requests
+ * and timers when `signal` aborts.
+ */
+export async function fetchActiveListingsClient(signal?: AbortSignal): Promise<ListingRow[]> {
   if (!getSupabaseEnv()) {
     return [];
   }
 
   const supabase = listingsReadClient();
   const since = feedLookbackSinceIso();
-  const { data, error } = await fetchAllRowsNewestFirst<ListingRow>(async ({ after, upTo }) => {
+  const readPage = createPageReader<ListingRow>(async ({ after, upTo }, pageSignal) => {
     let query = supabase.from(PUBLIC_LISTINGS).select(ACTIVE_LISTING_COLUMNS).gte('posted_at', since);
     if (after) query = query.gt('id', after);
     if (upTo) query = query.lte('id', upTo);
-    return query.order('id', { ascending: true }).limit(FEED_PAGE_SIZE);
-  });
+    // supabase-js would otherwise repeat each request up to 3 times itself, on top of the page reader's retries.
+    return query.order('id', { ascending: true }).limit(FEED_PAGE_SIZE).abortSignal(pageSignal).retry(false);
+  }, signal);
+  const { data, error } = await fetchAllRowsNewestFirst<ListingRow>(readPage);
 
   if (error) {
     throw error;

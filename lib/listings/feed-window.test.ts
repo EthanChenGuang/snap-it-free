@@ -107,6 +107,17 @@ describe('fetchAllRowsNewestFirst', () => {
     expect(result.data).toHaveLength(FEED_PAGE_SIZE * 2 + 5);
   });
 
+  it('orders timestamps that differ only below a millisecond, in every length PostgREST returns', async () => {
+    // Newest first. Ids run the other way, so falling back to the id tie-break gives the wrong order.
+    const stamps = ['.123457', '.123456', '.1234', '.123', '.12', '.1', ''];
+    const data = stamps.map((fraction, i) => ({
+      id: `0000000${i}-0000-4000-8000-000000000000`,
+      posted_at: `2026-11-01T10:00:00${fraction}+00:00`,
+    }));
+    const result = await fetchAllRowsNewestFirst(source(data).fetchRange);
+    expect(result.data.map((row) => row.posted_at)).toEqual(data.map((row) => row.posted_at));
+  });
+
   it('reports a failed slice instead of returning a partial feed as complete', async () => {
     const src = source(table(FEED_PAGE_SIZE * 5));
     const result = await fetchAllRowsNewestFirst<Row>(async (range) =>

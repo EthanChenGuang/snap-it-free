@@ -34,13 +34,13 @@ export async function fetchPagedRows<T>(
   }
 }
 
-type IdRange = { after: string | null; upTo: string | null };
+export type IdRange = { after: string | null; upTo: string | null };
 
 /**
  * Reads one page of at most FEED_PAGE_SIZE rows with `after < id <= upTo`, ordered by id ascending
  * (null = unbounded).
  */
-type IdRangeFetcher<T> = (
+export type IdRangeFetcher<T> = (
   range: IdRange,
 ) => Promise<{ data: T[] | null; error: { message: string } | null }>;
 
@@ -114,8 +114,9 @@ function sliceRemainingIds(lastId: string, rowsSoFar: number): IdRange[] {
 }
 
 /**
- * posted_at desc, id desc: the order Postgres gave. Compared as text because PostgREST returns every
- * timestamp in one UTC format with microseconds, which Date would truncate to milliseconds.
+ * posted_at desc, id desc: the order Postgres gave. Compared as text because Date would truncate the
+ * microseconds. PostgREST drops trailing zeros (`10:00:00+00:00`, `10:00:00.12+00:00`), which still
+ * compares correctly: the offset is always +00:00, and `+` sorts before `.` and before every digit.
  */
 function newestFirst(a: { id: string; posted_at: string }, b: { id: string; posted_at: string }): number {
   if (a.posted_at !== b.posted_at) return a.posted_at < b.posted_at ? 1 : -1;

@@ -89,6 +89,9 @@ export const messages: Messages = {
     emptyDescription: 'Check back later or try a different search.',
     emptySearchTitle: 'No matching items',
     emptySearchDescription: 'Try different keywords.',
+    loadErrorTitle: 'Couldn’t load the listings',
+    loadErrorDescription: 'We keep trying automatically. You can also retry now.',
+    retry: 'Retry',
     browseFeed: 'Browse feed',
   },
   selectLocation: {

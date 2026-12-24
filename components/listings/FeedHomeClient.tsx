@@ -1,9 +1,10 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FeedSearching } from '@/components/listings/FeedSearching';
 import { ListListingCard } from '@/components/listings/ListListingCard';
+import { Button } from '@/components/ui/button';
 import { RubberbandScroll } from '@/components/ui/RubberbandScroll';
 import { useFeedFilter } from '@/components/shell/FeedFilterContext';
 import { useFeedScroll } from '@/components/shell/FeedScrollContext';
@@ -35,6 +36,24 @@ const INITIAL_RENDER_COUNT = 24;
 const RENDER_STEP = 20;
 /** Scroll proximity (px) before loading the next batch. */
 const SCROLL_LOAD_AHEAD_PX = 900;
+/** Failed loads in a row before an empty screen says so instead of "Searching…" (about 20 s when offline). */
+const FAILED_LOADS_BEFORE_ERROR = 3;
+
+const EMPTY_STATE_CLASS = 'feed-empty-state p-space-xl text-center';
+
+function FeedNotice({ title, description }: { title: string; description: string }) {
+  return (
+    <>
+      <span className="material-symbols-outlined mb-space-md text-h1 font-light text-on-surface-variant/60">
+        inventory_2
+      </span>
+      <p className="text-h3 font-semibold tracking-[-0.03em] text-on-surface">{title}</p>
+      <p className="mx-auto mt-2 max-w-[28ch] text-body-md leading-relaxed text-on-surface-variant">
+        {description}
+      </p>
+    </>
+  );
+}
 
 export function FeedHomeClient({
   initialListings,
@@ -49,9 +68,15 @@ export function FeedHomeClient({
   const reduceMotion = useReducedMotion();
   const [renderLimit, setRenderLimit] = useState(INITIAL_RENDER_COUNT);
 
-  const { listings, totalCount, isRefreshing, hasLoaded } = useListingsPoll(initialListings, {
+  const { listings, totalCount, isRefreshing, hasLoaded, failedLoads, refresh } = useListingsPoll(initialListings, {
     initialTotalCount,
   });
+  const [isRetrying, setIsRetrying] = useState(false);
+  const handleRetry = useCallback(async () => {
+    setIsRetrying(true);
+    await refresh();
+    setIsRetrying(false);
+  }, [refresh]);
   const [reportedIds, setReportedIds] = useState<string[]>([]);
   const [countPulse, setCountPulse] = useState(false);
   const prevCountRef = useRef<number | null>(null);
@@ -177,12 +202,17 @@ export function FeedHomeClient({
       ? messages.feed.searchingIn(cityLabels[applied.city as keyof typeof cityLabels])
       : messages.feed.searching;
 
+  // Background retries leave the error in place; only the retry button goes back to "searching".
+  const loadFailed = firstLoadPending && failedLoads >= FAILED_LOADS_BEFORE_ERROR && !isRetrying;
+
   const viewState =
-    filteredListings.length === 0 && (isRefreshing || firstLoadPending)
-      ? 'loading'
-      : filteredListings.length === 0
-        ? 'empty'
-        : 'grid';
+    filteredListings.length > 0
+      ? 'grid'
+      : loadFailed
+        ? 'error'
+        : isRefreshing || firstLoadPending
+          ? 'loading'
+          : 'empty';
 
   return (
     <main className="feed-home flex h-full min-h-0 flex-col overflow-hidden">
@@ -197,24 +227,31 @@ export function FeedHomeClient({
             </motion.div>
           )}
 
+          {viewState === 'error' && (
+            <motion.div key="error" role="status" className={EMPTY_STATE_CLASS} {...contentMotion}>
+              <FeedNotice
+                title={messages.feed.loadErrorTitle}
+                description={messages.feed.loadErrorDescription}
+              />
+              <Button type="button" className="mt-space-md" onClick={() => void handleRetry()}>
+                {messages.feed.retry}
+              </Button>
+            </motion.div>
+          )}
+
           {viewState === 'empty' && (
             <motion.div
               key={`empty-${filterKey}`}
               role="status"
-              className="feed-empty-state p-space-xl text-center"
+              className={EMPTY_STATE_CLASS}
               {...contentMotion}
             >
-              <span className="material-symbols-outlined mb-space-md text-h1 font-light text-on-surface-variant/60">
-                inventory_2
-              </span>
-              <p className="text-h3 font-semibold tracking-[-0.03em] text-on-surface">
-                {hasActiveFilter ? messages.feed.emptySearchTitle : messages.feed.emptyTitle}
-              </p>
-              <p className="mx-auto mt-2 max-w-[28ch] text-body-md leading-relaxed text-on-surface-variant">
-                {hasActiveFilter
-                  ? messages.feed.emptySearchDescription
-                  : messages.feed.emptyDescription}
-              </p>
+              <FeedNotice
+                title={hasActiveFilter ? messages.feed.emptySearchTitle : messages.feed.emptyTitle}
+                description={
+                  hasActiveFilter ? messages.feed.emptySearchDescription : messages.feed.emptyDescription
+                }
+              />
             </motion.div>
           )}
 
