@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { canCreateAlert } from '@/lib/alerts/limit';
+import { canCreateAlert, isAlertLimitDbError } from '@/lib/alerts/limit';
 import { insertAlert, selectUserAlerts } from '@/lib/alerts/db';
 import { CreateAlertSchema } from '@/lib/alerts/schemas';
 import { requireAuth } from '@/lib/supabase/auth';
@@ -69,6 +69,9 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    if (isAlertLimitDbError(error)) {
+      return NextResponse.json({ error: messages.settings.alerts.limitReached }, { status: 422 });
+    }
     return NextResponse.json({ error }, { status: 500 });
   }
 

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { canCreateAlert } from '@/lib/alerts/limit';
+import { canCreateAlert, isAlertLimitDbError } from '@/lib/alerts/limit';
 import { selectAlertById, updateAlertRow } from '@/lib/alerts/db';
 import {
   alertHasKeywordOrLocation,
@@ -92,6 +92,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   });
 
   if (error) {
+    if (isAlertLimitDbError(error)) {
+      return NextResponse.json({ error: messages.settings.alerts.limitReached }, { status: 422 });
+    }
     return NextResponse.json({ error }, { status: 500 });
   }
 

@@ -50,3 +50,7 @@ $$;
 grant usage on schema storage to postgres;
 alter table storage.buckets owner to postgres;
 alter table storage.objects owner to postgres;
+
+-- Hosted projects give the API roles these rights; row level security decides what they can reach.
+grant usage on schema storage to anon, authenticated, service_role;
+grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;

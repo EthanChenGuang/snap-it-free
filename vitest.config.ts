@@ -10,6 +10,8 @@ export default defineConfig({
       'messages/**/*.test.ts',
       'hooks/**/*.test.ts',
       'app/api/admin/**/*.test.ts',
+      'app/api/alerts/**/*.test.ts',
+      'app/api/messages/**/*.test.ts',
       'app/api/cron/**/*.test.ts',
       'app/auth/**/*.test.ts',
       'app/api/contact/**/*.test.ts',

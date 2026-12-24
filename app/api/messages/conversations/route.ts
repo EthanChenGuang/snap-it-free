@@ -7,6 +7,7 @@ import {
 import { CreateConversationSchema } from '@/lib/messages/schemas';
 import { requireAuth } from '@/lib/supabase/auth';
 import { restErrorResponse } from '@/lib/supabase/rest-error';
+import { isUgcRateLimitDbError } from '@/lib/ugc/insert-listing';
 import { RateLimitError } from '@/lib/ugc/rate-limit';
 import { getMessages } from '@/messages';
 
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Cannot message your own listing' }, { status: 422 });
     }
   } catch (error) {
-    if (error instanceof RateLimitError) {
+    if (error instanceof RateLimitError || isUgcRateLimitDbError(error)) {
       return NextResponse.json({ error: messages.dm.rateLimit }, { status: 429 });
     }
     const message = error instanceof Error ? error.message : 'Unknown error';
