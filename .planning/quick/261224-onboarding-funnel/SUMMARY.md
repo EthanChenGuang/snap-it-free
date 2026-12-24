@@ -29,7 +29,7 @@ Revised the same day after the review `68722a337efb44d1ce1f993f17d0489f34cf3c96`
 | `npm run lint` | Pass |
 | Production build | Pass, six variants inside the gate |
 | `supabase/tests/run-local.sh` | 50 migrations replayed; checks 042, 048 and 049 pass. Check 049 failed before the migration file existed |
-| `scripts/verify-onboarding-funnel.mjs --baseline 3dd88b09e8a735a05a03d20bb38e0326cec1bd2a` | **41 of 41 pass** on the commit that adds this line |
+| `scripts/verify-onboarding-funnel.mjs --baseline 3dd88b09e8a735a05a03d20bb38e0326cec1bd2a` | **41 of 41 pass** on `d46bb618b37d7e58dc46732ac7edf6e8f43285fa`; the only later commit edits this file |
 
 What the gate shows, with real builds, Chromium, Postgres and PostgREST, all local:
 - **Previews write nothing.** With `VERCEL_ENV=preview`, and with it unset, the browser sent its counts and the route answered 204. There were zero rows and zero database calls.
