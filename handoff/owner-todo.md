@@ -8,3 +8,4 @@
 
 - Check supabase_migrations.schema_migrations and whether has_active_subscription() and listings_paywall_teaser() already exist.
 - Feed under the paywall gate: bound the first page by id; read the last few days first for "newest 24" (review/feed-timeout finding 4).
+- The gate is now migration 048 (formerly 044). Never run 045 after it. No `supabase db push` before the history is checked.
