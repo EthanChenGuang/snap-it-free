@@ -44,15 +44,15 @@ function mockSupabase(routing: { telegram_chat_id?: string | null; alert_email?:
 }
 
 vi.mock('resend', () => ({
-  Resend: vi.fn().mockImplementation(() => ({
-    emails: { send: resendSend },
-  })),
+  Resend: vi.fn().mockImplementation(function () {
+    return { emails: { send: resendSend } };
+  }),
 }));
 
 vi.mock('node-telegram-bot-api', () => ({
-  default: vi.fn().mockImplementation(() => ({
-    sendMessage: telegramSend,
-  })),
+  default: vi.fn().mockImplementation(function () {
+    return { sendMessage: telegramSend };
+  }),
 }));
 
 describe('notifyOperator', () => {

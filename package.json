@@ -72,11 +72,11 @@
     "@vitejs/plugin-react": "^5.0.4",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
-    "jsdom": "^26.1.0",
+    "jsdom": "^27.0.1",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.4.6",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.12"
   }
 }
