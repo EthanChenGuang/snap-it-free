@@ -124,3 +124,51 @@ complete. This change does not touch that order. Not run on a base paid build or
 
 Real Google, email, Stripe and Supabase; hosted environments; Safari, Firefox, phones and the installed app; a base paid build; a
 flag-off build in a browser. The scraper is untouched, so its tests were not run.
+
+# Recheck
+
+**Verdict for `e0a5798f09cfa64b4226491cdb25277dbda8aaff`: pass.** Only the change since `0e17f515d5766d898fb2d6e16056eb1b72b2c488` was reviewed.
+
+| Finding | State |
+|---|---|
+| 1, 4, 5 | Fixed, checked in the browser |
+| 2 | Listed as a known limit, with a sound reason |
+| 6 | Tests added for all three lines (read; I did not undo the lines again) |
+| 3, 7, 8 | Open, left on purpose. Check 8 before the paywall goes live: the intro still covers the feed after a checkout return |
+| 9 | New in this review, but the base does the same |
+
+### 9. Low to medium, pre-existing: a resume address sends a visitor who finished back into the flow
+
+`components/onboarding/OnboardingGate.tsx:42`, `lib/paywall/gate.ts:99-101`. `?onboarding=resume` forces the flow open even when it is marked complete.
+Run in free mode, in two ways:
+
+- Ask for the email, tap "Not now", tap the emailed link later: the flow opens at `hook` over the feed.
+- Two tabs, one of them on the resume address: finish in the other, reload this one: `hook`.
+
+The saved filters stay as they are unless the visitor completes the flow again. The base does the same: in the first review, its tab at the
+resume address opened at `hook` although the flow was marked complete. This change neither causes nor worsens it, so it does not block.
+Suggested fix, not tried: do not open the flow for `resume` when it is complete and there is no live copy. `?onboarding=1` stays as it is.
+
+## The points asked for
+
+| Point | Result |
+|---|---|
+| Finished or skipped visitors are not sent back in | Holds at the plain address: two reloads and a new tab, for "Not now", "Not now" after asking for the email, and finishing signed in. Exception: finding 9 |
+| Signed in without a copy sees the feed | Yes, also on a second reload. With a copy and saved filters: feed, filters kept, copy deleted |
+| No reopening loop, two tabs | Both tabs reloaded in turn three times stay on `account`. After finishing in the plain tab, it stays closed |
+| Filters after a checkout return | Right when unchanged, changed, expired, and changed plus expired, and still right on the next visit |
+| Closing removes the copy | Yes in all three free endings, on the paywall's close button and on the checkout return |
+
+## What I ran
+
+| Check | Result |
+|---|---|
+| `npm run lint` | pass |
+| `npm test` | 1358 passed in 174 files |
+| Free and paid production builds | pass |
+| `verify.mjs` on those builds | 55 of 55 |
+| Own browser cases in Chromium | 17 of 17 assertions |
+
+Two of the 17 failed at first because my script changed the filters in the "unchanged" case. I corrected the script and ran that case again.
+
+Not tested: as in the first review. The checkout return was run by loading its address, not through Stripe.
