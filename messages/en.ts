@@ -346,8 +346,8 @@ export const messages: Messages = {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: September 7, 2025',
-    lastUpdatedPaid: 'Last updated: October 25, 2026',
+    lastUpdated: 'Last updated: December 24, 2026',
+    lastUpdatedPaid: 'Last updated: December 24, 2026',
     intro:
       'ZeroDollar ("we") helps people find and share free items in Venice. This policy describes what personal information we collect and how we use it.',
     collectTitle: 'Information we collect',
@@ -361,9 +361,9 @@ export const messages: Messages = {
       'If you choose Google sign-in, we receive the profile fields that provider shares (typically name, email, and profile picture) to create and link your account.',
     sharingTitle: 'Service providers',
     sharingBody:
-      'We use Supabase for authentication and data storage and Vercel for hosting. We do not sell your personal information to third parties.',
+      'We use Supabase for authentication and data storage and Vercel for hosting. When you are signed in and press a translate button in the contact helper, we send the text in that field to Google (Gemini API), which translates it and may suggest replies. The text can contain personal details, including the seller’s name, address or phone number. We do not attach your name, email or account ID to it. We do not store the text or the translation, only how many translations your account requests each day. Google handles the text under the Gemini API Additional Terms of Service (https://ai.google.dev/gemini-api/terms). We do not sell your personal information to third parties.',
     sharingBodyPaid:
-      'We use Supabase for authentication and data storage, Vercel for hosting and Stripe for subscription payments. We do not sell your personal information to third parties.',
+      'We use Supabase for authentication and data storage, Vercel for hosting and Stripe for subscription payments. When you are signed in and press a translate button in the contact helper, we send the text in that field to Google (Gemini API), which translates it and may suggest replies. The text can contain personal details, including the seller’s name, address or phone number. We do not attach your name, email or account ID to it. We do not store the text or the translation, only how many translations your account requests each day. Google handles the text under the Gemini API Additional Terms of Service (https://ai.google.dev/gemini-api/terms). We do not sell your personal information to third parties.',
     retentionTitle: 'Your choices',
     retentionBody:
       'You may delete your account at any time in Settings. Deletion removes your listings, messages, favorites, and other account data we store.',
@@ -864,8 +864,8 @@ export const messages: Messages = {
     templates: {
       today: 'Still available? I can come today',
       tomorrow: 'Still available? I can come tomorrow',
-      address: 'Where is the pickup address?',
-      time: 'What time can I come?',
+      address: "I'm interested. Where can I pick it up?",
+      time: "I'm interested. What time can I come?",
     },
     italianLabel: 'Italian message to send',
     step1: 'Copy the message',
@@ -874,9 +874,11 @@ export const messages: Messages = {
     primary: "Copy and open seller's page",
     firstTimeNote: "The first time, you need an account on the seller's page",
     copyFailedHint: 'Could not copy automatically. Copy the Italian text above by hand',
+    openSellerPage: "Open seller's page",
     replyLabel: "Paste the seller's reply",
     replyHint: "In the chat on the seller's page, long-press their message → Copy, then paste it here",
     aiNote: 'AI translation — it can be wrong. Trust the original for addresses, times and phone numbers.',
+    sentToGoogle: 'Your text is sent to Google for translation.',
     replyPlaceholder: "Paste the seller's Italian reply here",
     translate: 'Translate',
     translating: 'Translating…',

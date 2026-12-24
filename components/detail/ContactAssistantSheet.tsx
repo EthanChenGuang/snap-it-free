@@ -15,7 +15,7 @@ import { useMessages } from '@/lib/i18n/useMessages';
 import { CONTACT_TEMPLATES, type ContactTemplateId } from '@/lib/contact/templates';
 import type { ComposeResult, ReplyResult, TranslateMode } from '@/lib/contact/translate';
 import { listingConsumerCityLabel } from '@/lib/listings/feed-search';
-import { openExternalListingUrl } from '@/lib/listings/external-url';
+import { isAllowedExternalUrl, openExternalListingUrl } from '@/lib/listings/external-url';
 import { normalizeSubitoThumbnailUrl } from '@/lib/listings/subito-photo-url';
 import type { ListingRow } from '@/lib/listings/types';
 import { cn } from '@/lib/utils';
@@ -289,8 +289,32 @@ function SendBody({
   );
 }
 
+/** Fallback for in-app browsers that block the popup without telling us (noopener makes window.open return null either way). */
+function SellerPageLink({ url }: { url: string }) {
+  const { messages } = useMessages();
+  if (!isAllowedExternalUrl(url)) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-11 items-center justify-center text-label-md font-medium text-primary underline underline-offset-2"
+    >
+      {messages.contactAssistant.openSellerPage}
+    </a>
+  );
+}
+
 /** Next step after sending. Always mounted (live region); lives at the top of the scroll area, not in the footer. */
-function SentNotice({ visible, onGoTranslate }: { visible: boolean; onGoTranslate: () => void }) {
+function SentNotice({
+  visible,
+  sellerUrl,
+  onGoTranslate,
+}: {
+  visible: boolean;
+  sellerUrl: string;
+  onGoTranslate: () => void;
+}) {
   const { messages } = useMessages();
   const copy = messages.contactAssistant;
   return (
@@ -301,6 +325,7 @@ function SentNotice({ visible, onGoTranslate }: { visible: boolean; onGoTranslat
           <Button type="button" variant="secondary" className="min-h-11 w-full" onClick={onGoTranslate}>
             {copy.goTranslate}
           </Button>
+          <SellerPageLink url={sellerUrl} />
         </div>
       )}
     </div>
@@ -350,9 +375,12 @@ function SendFooter({
         ))}
       </ol>
       {state === 'copyFailed' && (
-        <p className="mb-space-sm text-label-sm text-error" role="alert">
-          {copy.copyFailedHint}
-        </p>
+        <div className="mb-space-sm flex flex-col">
+          <p className="text-label-sm text-error" role="alert">
+            {copy.copyFailedHint}
+          </p>
+          <SellerPageLink url={listing.external_url} />
+        </div>
       )}
       <Button
         type="button"
@@ -400,6 +428,7 @@ function TranslateTab() {
           placeholder={copy.replyPlaceholder}
           describedBy={`${replyId}-hint`}
         />
+        <p className="text-label-sm text-on-surface-variant">{copy.sentToGoogle}</p>
         <Button
           type="button"
           className="min-h-11 w-full"
@@ -452,6 +481,7 @@ function TranslateTab() {
           onChange={setComposeText}
           placeholder={copy.composePlaceholder}
         />
+        <p className="text-label-sm text-on-surface-variant">{copy.sentToGoogle}</p>
         <Button
           type="button"
           className="min-h-11 w-full"
@@ -635,6 +665,7 @@ export function ContactAssistantSheet({ open, onOpenChange, listing }: ContactAs
             >
               <SentNotice
                 visible={sendState === 'sent'}
+                sellerUrl={listing.external_url}
                 onGoTranslate={() => {
                   focusTabNext.current = true;
                   setTab('translate');

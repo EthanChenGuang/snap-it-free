@@ -9,7 +9,7 @@ export type ContactTemplate = { id: ContactTemplateId; it: string };
 export const CONTACT_TEMPLATES: readonly ContactTemplate[] = [
   { id: 'today', it: 'Ciao! È ancora disponibile? Posso passare oggi. Grazie!' },
   { id: 'tomorrow', it: 'Ciao! È ancora disponibile? Posso passare domani. Grazie!' },
-  { id: 'address', it: 'Ciao! Mi interessa. Dove si trova per il ritiro? Grazie!' },
+  { id: 'address', it: 'Ciao! Mi interessa. Dove si può ritirare? Grazie!' },
   { id: 'time', it: 'Ciao! Mi interessa. A che ora posso passare? Grazie!' },
 ];
 

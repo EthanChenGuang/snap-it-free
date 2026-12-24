@@ -10,8 +10,8 @@ const PHONE = { width: 390, height: 844 };
 const TEMPLATES = [
   { id: 'today', it: 'Ciao! È ancora disponibile? Posso passare oggi. Grazie!', zh: '还在吗？我今天可以来取', en: 'Still available? I can come today' },
   { id: 'tomorrow', it: 'Ciao! È ancora disponibile? Posso passare domani. Grazie!', zh: '还在吗？我明天可以来取', en: 'Still available? I can come tomorrow' },
-  { id: 'address', it: 'Ciao! Mi interessa. Dove si trova per il ritiro? Grazie!', zh: '请问取货地址在哪里？', en: 'Where is the pickup address?' },
-  { id: 'time', it: 'Ciao! Mi interessa. A che ora posso passare? Grazie!', zh: '请问我几点可以来取？', en: 'What time can I come?' },
+  { id: 'address', it: 'Ciao! Mi interessa. Dove si può ritirare? Grazie!', zh: '我感兴趣，请问在哪里取？', en: "I'm interested. Where can I pick it up?" },
+  { id: 'time', it: 'Ciao! Mi interessa. A che ora posso passare? Grazie!', zh: '我感兴趣，请问几点可以来取？', en: "I'm interested. What time can I come?" },
 ];
 
 const COPY = {

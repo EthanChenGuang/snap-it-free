@@ -7,9 +7,10 @@ import { getMessages } from '@/messages';
 import { ContactAssistantSheet } from './ContactAssistantSheet';
 
 const openExternal = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/listings/external-url', () => ({ openExternalListingUrl: openExternal }));
-const toast = vi.hoisted(() => vi.fn());
-vi.mock('@/components/ui/toaster', () => ({ toast }));
+vi.mock('@/lib/listings/external-url', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/listings/external-url')>()),
+  openExternalListingUrl: openExternal,
+}));
 
 const copy = getMessages('en').contactAssistant;
 const listing = {
@@ -52,7 +53,6 @@ async function mountSheet(onOpenChange = vi.fn()) {
 
 beforeEach(() => {
   openExternal.mockReset();
-  toast.mockReset();
   writeText.mockReset();
   writeText.mockResolvedValue(undefined);
   execCommand.mockReset();
@@ -130,7 +130,11 @@ describe('ContactAssistantSheet send tab', () => {
     await click(document.body.querySelectorAll('input[type="radio"]')[2]);
     expect(rows()[0].querySelector('[data-testid="contact-italian-preview"]')).toBeNull();
     expect(rows()[2].querySelector('[data-testid="contact-italian-preview"]')?.textContent).toBe(CONTACT_TEMPLATES[2].it);
-    expect(document.body.textContent).not.toContain(copy.italianLabel + ' ' ); // no card heading
+    // The label is for screen readers only: no visible card heading.
+    const visible = document.body.cloneNode(true) as HTMLElement;
+    visible.querySelectorAll('.sr-only').forEach((node) => node.remove());
+    expect(visible.textContent).toContain(CONTACT_TEMPLATES[2].it);
+    expect(visible.textContent).not.toContain(copy.italianLabel);
   });
 
   it('restores focus to the pressed button after copying (the sheet stays open)', async () => {
@@ -190,7 +194,6 @@ describe('ContactAssistantSheet send tab', () => {
     expect(notice()).toBe('');
     await act(async () => resolve());
     expect(notice()).toContain(copy.sentNext);
-    expect(toast).not.toHaveBeenCalled(); // the in-sheet notice replaces the toast
   });
 
   it('keeps the sheet open with a hint when every copy path fails', async () => {
@@ -204,15 +207,34 @@ describe('ContactAssistantSheet send tab', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it('returns to the send tab when the sheet closes', async () => {
-    const onOpenChange = await mountSheet();
-    await click(byText(copy.tabTranslate, '[role="tab"]'));
-    expect(document.body.querySelector('textarea')).not.toBeNull();
-    await click(document.body.querySelector(`button[aria-label="${copy.close}"]`));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    await click(byText(copy.tabSend, '[role="tab"]'));
-    expect(preview()).toBe(CONTACT_TEMPLATES[0].it);
-    expect(byText(copy.tabSend, '[role="tab"]')!.getAttribute('aria-selected')).toBe('true');
+  it('offers a plain link to the seller page after sending and when copying fails (a popup can be blocked silently)', async () => {
+    const link = () => byText(copy.openSellerPage, 'a') as HTMLAnchorElement | null;
+    const expectLink = () => {
+      expect(link()?.href).toBe(listing.external_url);
+      expect(link()?.target).toBe('_blank');
+      expect(link()?.rel).toBe('noopener noreferrer');
+    };
+    await mountSheet();
+    expect(link()).toBeNull();
+    await click(byText(copy.primary));
+    expectLink();
+    await click(document.body.querySelectorAll('input[type="radio"]')[1]);
+    expect(link()).toBeNull();
+    execCommand.mockReturnValue(false);
+    writeText.mockRejectedValue(new Error('denied'));
+    await click(byText(copy.primary));
+    await flush();
+    expect(document.body.textContent).toContain(copy.copyFailedHint);
+    expectLink();
+  });
+
+  it('shows no seller link for a URL that is not allowed', async () => {
+    const bad = { ...listing, external_url: 'javascript:alert(1)' } as ListingRow;
+    await render(<ContactAssistantSheet open onOpenChange={() => {}} listing={bad} />);
+    await flush();
+    await click(byText(copy.primary));
+    expect(document.body.textContent).toContain(copy.sentNext);
+    expect(byText(copy.openSellerPage, 'a')).toBeNull();
   });
 });
 
@@ -241,8 +263,29 @@ describe('ContactAssistantSheet focus', () => {
     const dialog = document.body.querySelector('[role="dialog"]')!;
     expect(dialog.contains(document.activeElement)).toBe(true);
     await click(document.body.querySelector(`button[aria-label="${copy.close}"]`));
+    // Radix gives focus back in a timer, after the sheet has unmounted.
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it('starts over after closing: Send tab, first template, no notice, empty fields', async () => {
+    await render(<Harness />);
     await flush();
-    expect(document.activeElement).toBe(trigger);
+    const open = async () => {
+      await click(document.body.querySelector('[data-testid="trigger"]'));
+      await flush();
+    };
+    await open();
+    await click(document.body.querySelectorAll('input[type="radio"]')[2]);
+    await click(byText(copy.primary));
+    await click(byText(copy.goTranslate));
+    await typeInto(document.body.querySelectorAll('textarea')[0] as HTMLTextAreaElement, 'Ciao');
+    await click(document.body.querySelector(`button[aria-label="${copy.close}"]`));
+    await flush();
+    await open();
+    expect(byText(copy.tabSend, '[role="tab"]')!.getAttribute('aria-selected')).toBe('true');
+    expect(preview()).toBe(CONTACT_TEMPLATES[0].it);
+    expect(document.body.querySelector('[data-testid="contact-sent"]')!.textContent).toBe('');
+    expect((document.body.querySelectorAll('textarea')[0] as HTMLTextAreaElement).value).toBe('');
   });
 });
 
@@ -356,6 +399,13 @@ describe('ContactAssistantSheet translate tab', () => {
     expect(document.body.textContent).toContain(copy.aiNote);
     await typeInto(field(), 'hello there');
     expect(document.body.textContent).not.toContain('Ciao ciao');
+  });
+
+  it('says before sending that the text goes to Google, above both translate buttons', async () => {
+    await openTranslate();
+    for (const label of [copy.translate, copy.toItalian]) {
+      expect(byText(label)!.previousElementSibling?.textContent).toBe(copy.sentToGoogle);
+    }
   });
 
   it('explains where the seller reply is found', async () => {

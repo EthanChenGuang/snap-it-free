@@ -339,8 +339,8 @@ export const messages: Messages = {
   },
   privacy: {
     title: '隐私政策',
-    lastUpdated: '最后更新：2025年9月7日',
-    lastUpdatedPaid: '最后更新：2026年10月25日',
+    lastUpdated: '最后更新：2026年12月24日',
+    lastUpdatedPaid: '最后更新：2026年12月24日',
     intro:
       'ZeroDollar（「我们」）帮助用户在威尼斯发现与分享免费物品。本政策说明我们收集哪些个人信息以及如何使用。',
     collectTitle: '我们收集的信息',
@@ -354,9 +354,9 @@ export const messages: Messages = {
       '若使用 Google 登录，我们会接收对方提供的资料字段（通常为姓名、邮箱与头像），用于创建并关联你的账户。',
     sharingTitle: '服务提供商',
     sharingBody:
-      '我们使用 Supabase 进行认证与数据存储，使用 Vercel 托管应用。我们不会向第三方出售你的个人信息。',
+      '我们使用 Supabase 进行认证与数据存储，使用 Vercel 托管应用。登录后，当你在中文联系助手中点击翻译按钮时，我们会把该输入框中的文字发送给 Google (Gemini API)，由其翻译，并可能给出建议回复。这些文字可能包含个人信息，包括卖家的姓名、地址或电话。我们不会附上你的姓名、邮箱或账户 ID。我们不保存原文或译文，只记录你的账户每天请求翻译的次数。Google 按 Gemini API 附加服务条款（https://ai.google.dev/gemini-api/terms）处理这些文字。我们不会向第三方出售你的个人信息。',
     sharingBodyPaid:
-      '我们使用 Supabase 进行认证与数据存储，使用 Vercel 托管应用，使用 Stripe 处理订阅付款。我们不会向第三方出售你的个人信息。',
+      '我们使用 Supabase 进行认证与数据存储，使用 Vercel 托管应用，使用 Stripe 处理订阅付款。登录后，当你在中文联系助手中点击翻译按钮时，我们会把该输入框中的文字发送给 Google (Gemini API)，由其翻译，并可能给出建议回复。这些文字可能包含个人信息，包括卖家的姓名、地址或电话。我们不会附上你的姓名、邮箱或账户 ID。我们不保存原文或译文，只记录你的账户每天请求翻译的次数。Google 按 Gemini API 附加服务条款（https://ai.google.dev/gemini-api/terms）处理这些文字。我们不会向第三方出售你的个人信息。',
     retentionTitle: '你的选择',
     retentionBody:
       '你可随时在设置中删除账户。删除后将移除我们存储的 listing、消息、收藏及其他账户数据。',
@@ -838,8 +838,8 @@ export const messages: Messages = {
     templates: {
       today: '还在吗？我今天可以来取',
       tomorrow: '还在吗？我明天可以来取',
-      address: '请问取货地址在哪里？',
-      time: '请问我几点可以来取？',
+      address: '我感兴趣，请问在哪里取？',
+      time: '我感兴趣，请问几点可以来取？',
     },
     italianLabel: '将发送的意大利语',
     step1: '复制消息',
@@ -848,9 +848,11 @@ export const messages: Messages = {
     primary: '复制消息并打开卖家页面',
     firstTimeNote: '第一次需要在卖家页面注册账号',
     copyFailedHint: '没能自动复制，请长按上面的意大利语手动复制',
+    openSellerPage: '打开卖家页面',
     replyLabel: '粘贴卖家的回复',
     replyHint: '在卖家页面的聊天里长按对方的消息 → 复制，再粘贴到这里',
     aiNote: 'AI 翻译，可能有误。地址、时间和电话请以原文为准。',
+    sentToGoogle: '文字会发送给 Google 进行翻译。',
     replyPlaceholder: '把卖家的意大利语回复粘贴到这里',
     translate: '翻译',
     translating: '翻译中…',

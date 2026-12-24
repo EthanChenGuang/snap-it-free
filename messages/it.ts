@@ -359,8 +359,8 @@ export const messages = {
   },
   privacy: {
     title: 'Informativa sulla privacy',
-    lastUpdated: 'Ultimo aggiornamento: 7 settembre 2025',
-    lastUpdatedPaid: 'Ultimo aggiornamento: 25 ottobre 2026',
+    lastUpdated: 'Ultimo aggiornamento: 24 dicembre 2026',
+    lastUpdatedPaid: 'Ultimo aggiornamento: 24 dicembre 2026',
     intro:
       'ZeroDollar («noi») aiuta le persone a trovare e condividere oggetti gratis a Venezia. Questa informativa descrive quali dati personali raccogliamo e come li usiamo.',
     collectTitle: 'Informazioni che raccogliamo',
@@ -374,9 +374,9 @@ export const messages = {
       'Se accedi con Google, riceviamo i campi del profilo che quel provider condividono (di solito nome, email e foto profilo) per creare e collegare il tuo account.',
     sharingTitle: 'Fornitori di servizi',
     sharingBody:
-      'Usiamo Supabase per autenticazione e archiviazione dati e Vercel per l\'hosting. Non vendiamo i tuoi dati personali a terzi.',
+      'Usiamo Supabase per autenticazione e archiviazione dati e Vercel per l\'hosting. Quando hai effettuato l’accesso e premi un pulsante di traduzione nell’assistente contatto, inviamo il testo di quel campo a Google (Gemini API), che lo traduce e può suggerire risposte. Il testo può contenere dati personali, compresi nome, indirizzo o numero di telefono del venditore. Non vi aggiungiamo il tuo nome, la tua email o l’ID del tuo account. Non conserviamo il testo né la traduzione, ma solo quante traduzioni richiede il tuo account ogni giorno. Google tratta il testo secondo i termini di servizio aggiuntivi dell’API Gemini (https://ai.google.dev/gemini-api/terms). Non vendiamo i tuoi dati personali a terzi.',
     sharingBodyPaid:
-      'Usiamo Supabase per autenticazione e archiviazione dati, Vercel per l\'hosting e Stripe per i pagamenti degli abbonamenti. Non vendiamo i tuoi dati personali a terzi.',
+      'Usiamo Supabase per autenticazione e archiviazione dati, Vercel per l\'hosting e Stripe per i pagamenti degli abbonamenti. Quando hai effettuato l’accesso e premi un pulsante di traduzione nell’assistente contatto, inviamo il testo di quel campo a Google (Gemini API), che lo traduce e può suggerire risposte. Il testo può contenere dati personali, compresi nome, indirizzo o numero di telefono del venditore. Non vi aggiungiamo il tuo nome, la tua email o l’ID del tuo account. Non conserviamo il testo né la traduzione, ma solo quante traduzioni richiede il tuo account ogni giorno. Google tratta il testo secondo i termini di servizio aggiuntivi dell’API Gemini (https://ai.google.dev/gemini-api/terms). Non vendiamo i tuoi dati personali a terzi.',
     retentionTitle: 'Le tue scelte',
     retentionBody:
       'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L\'eliminazione rimuove annunci, messaggi, preferiti e altri dati dell\'account che conserviamo.',
@@ -880,8 +880,8 @@ export const messages = {
     templates: {
       today: 'È ancora disponibile? Posso passare oggi',
       tomorrow: 'È ancora disponibile? Posso passare domani',
-      address: 'Dove si trova per il ritiro?',
-      time: 'A che ora posso passare?',
+      address: 'Mi interessa. Dove si può ritirare?',
+      time: 'Mi interessa. A che ora posso passare?',
     },
     italianLabel: 'Messaggio italiano da inviare',
     step1: 'Copia il messaggio',
@@ -890,9 +890,11 @@ export const messages = {
     primary: 'Copia e apri la pagina del venditore',
     firstTimeNote: 'La prima volta serve un account sulla pagina del venditore',
     copyFailedHint: 'Copia non riuscita. Copia a mano il testo italiano qui sopra',
+    openSellerPage: 'Apri la pagina del venditore',
     replyLabel: 'Incolla la risposta del venditore',
     replyHint: 'Nella chat sulla pagina del venditore, tieni premuto il suo messaggio → Copia, poi incollalo qui',
     aiNote: "Traduzione automatica: può contenere errori. Per indirizzi, orari e numeri di telefono fa fede l'originale.",
+    sentToGoogle: 'Il testo viene inviato a Google per la traduzione.',
     replyPlaceholder: 'Incolla qui la risposta del venditore',
     translate: 'Traduci',
     translating: 'Traduzione…',
