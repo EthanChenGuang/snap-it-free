@@ -135,7 +135,8 @@ export function LockedFeed({ count, photos }: { count: number | null; photos: st
   const reduceMotion = useReducedMotion();
   const fallback = useMemo(() => ({ count, photoUrls: photos }), [count, photos]);
   const { teaser, filtered } = useLockedFeedTeaser(fallback);
-  const countCopy = filtered ? copy.bodyFiltered(teaser.count ?? 0) : copy.body(teaser.count ?? 0);
+  // An unknown count (failed read) must not read as "no listings match".
+  const countCopy = filtered && teaser.count !== null ? copy.bodyFiltered(teaser.count) : copy.body(teaser.count ?? 0);
 
   return (
     <main className="feed-home relative flex h-full min-h-0 flex-col overflow-hidden" data-testid="locked-feed">

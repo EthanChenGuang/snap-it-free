@@ -88,6 +88,7 @@ export async function getActiveListingsCount(): Promise<number | null> {
     .gte('posted_at', feedLookbackSinceIso());
 
   if (error) {
+    console.error('[listings] getActiveListingsCount failed:', error.message);
     return null;
   }
 

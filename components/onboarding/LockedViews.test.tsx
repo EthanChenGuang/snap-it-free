@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, cleanup, click, flush, jsonResponse, render } from '@/components/test/render';
+import { FeedFilterProvider } from '@/components/shell/FeedFilterContext';
 import { getMessages, type AppLanguage } from '@/messages';
 import { LockedFeed, LockedPanel } from './LockedViews';
 
@@ -34,6 +35,19 @@ describe('checkout return on a locked view', () => {
     window.history.replaceState(null, '', '/?checkout=cancel');
     const container = await render(<LockedFeed count={12} photos={[]} />);
     expect(container.querySelector('[data-testid="checkout-pending"]')).toBeNull();
+  });
+});
+
+describe('locked count when the teaser read failed', () => {
+  it('does not claim that no listings match the filters', async () => {
+    localStorage.setItem('shoumanwu_filter_prefs', JSON.stringify({ mode: 'city', city: 'padova', categories: [] }));
+    const copy = getMessages('en').locked;
+    const container = await render(
+      <FeedFilterProvider>
+        <LockedFeed count={null} photos={[]} />
+      </FeedFilterProvider>,
+    );
+    expect(container.querySelector('[data-testid="locked-count"]')?.textContent).toBe(copy.body(0));
   });
 });
 

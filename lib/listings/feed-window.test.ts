@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FEED_LOOKBACK_DAYS, FEED_PAGE_SIZE, fetchPagedRows, feedLookbackSinceIso, fetchPagedRowsParallel } from './feed-window';
+import { FEED_LOOKBACK_DAYS, FEED_PAGE_SIZE, fetchPagedRows, feedLookbackSinceIso, fetchAllRowsNewestFirst } from './feed-window';
 
 describe('feedLookbackSinceIso', () => {
   it('is 180 days before now', () => {
@@ -42,56 +42,90 @@ describe('fetchPagedRows', () => {
   });
 });
 
-describe('fetchPagedRowsParallel', () => {
-  const rows = (start: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: `r${start + i}` }));
-  const table = (total: number) => rows(0, total);
+describe('fetchAllRowsNewestFirst', () => {
+  type Row = { id: string; posted_at: string };
+  type Range = { after: string | null; upTo: string | null };
 
-  function source(total: number) {
-    const data = table(total);
-    const calls: Array<[number, number]> = [];
+  /** Deterministic v4-like ids spread over the whole uuid space, with posted_at unrelated to id order. */
+  function table(total: number, idPrefix = (i: number) => (Math.imul(i + 1, 2654435761) >>> 0)): Row[] {
+    return Array.from({ length: total }, (_, i) => ({
+      id: `${idPrefix(i).toString(16).padStart(8, '0')}-0000-4000-8000-${i.toString(16).padStart(12, '0')}`,
+      posted_at: `2026-11-${String(1 + (i % 28)).padStart(2, '0')}T10:00:00.${String(100000 + (i % 7))}+00:00`,
+    }));
+  }
+
+  function source(data: Row[]) {
+    const byId = [...data].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const calls: Range[] = [];
     let inFlight = 0;
     let maxInFlight = 0;
-    const fetchPage = async (from: number, to: number) => {
-      calls.push([from, to]);
+    const fetchRange = async ({ after, upTo }: Range) => {
+      calls.push({ after, upTo });
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 1));
       inFlight -= 1;
-      return { data: data.slice(from, to + 1), error: null };
+      const rows = byId.filter((row) => (!after || row.id > after) && (!upTo || row.id <= upTo));
+      return { data: rows.slice(0, FEED_PAGE_SIZE), error: null };
     };
-    return { fetchPage, calls, data, max: () => maxInFlight };
+    return { fetchRange, calls, max: () => maxInFlight };
   }
 
-  it('returns everything in order, fetching later pages concurrently', async () => {
-    const src = source(FEED_PAGE_SIZE * 4 + 17);
-    const result = await fetchPagedRowsParallel(src.fetchPage, async () => src.data.length);
+  const newestFirst = (data: Row[]) =>
+    [...data]
+      .sort((a, b) => (a.posted_at + a.id < b.posted_at + b.id ? 1 : -1))
+      .map((row) => row.id);
+
+  it('returns every row once, newest first with id as tie-break, reading slices concurrently', async () => {
+    const data = table(FEED_PAGE_SIZE * 8 + 17);
+    const src = source(data);
+    const result = await fetchAllRowsNewestFirst(src.fetchRange);
     expect(result.error).toBeNull();
-    expect(result.data.map((row) => row.id)).toEqual(src.data.map((row) => row.id));
-    expect(src.calls).toHaveLength(5);
+    expect(result.data.map((row) => row.id)).toEqual(newestFirst(data));
     expect(src.max()).toBeGreaterThan(1);
+    expect(src.max()).toBeLessThanOrEqual(6);
+    expect(src.calls.length).toBeLessThanOrEqual(13);
   });
 
   it('stops after one request when the first page is short', async () => {
-    const src = source(12);
-    const result = await fetchPagedRowsParallel(src.fetchPage, async () => 12);
-    expect(result.data).toHaveLength(12);
-    expect(src.calls).toHaveLength(1);
+    const data = table(12);
+    const src = source(data);
+    const result = await fetchAllRowsNewestFirst(src.fetchRange);
+    expect(result.data.map((row) => row.id)).toEqual(newestFirst(data));
+    expect(src.calls).toEqual([{ after: null, upTo: null }]);
   });
 
-  it('still reads rows beyond a stale count and without a count', async () => {
-    const src = source(FEED_PAGE_SIZE * 3);
-    const stale = await fetchPagedRowsParallel(src.fetchPage, async () => FEED_PAGE_SIZE * 2);
-    expect(stale.data).toHaveLength(FEED_PAGE_SIZE * 3);
-    const noCount = await fetchPagedRowsParallel(src.fetchPage, async () => null);
-    expect(noCount.data).toHaveLength(FEED_PAGE_SIZE * 3);
+  it('is still complete when ids cluster and a slice holds more than one page', async () => {
+    const clustered = table(FEED_PAGE_SIZE * 4, (i) => (i < FEED_PAGE_SIZE ? i * 4_000_000 : 0xf0000000 + (i % 50)));
+    const result = await fetchAllRowsNewestFirst(source(clustered).fetchRange);
+    expect(result.data.map((row) => row.id)).toEqual(newestFirst(clustered));
   });
 
-  it('drops duplicates when rows shift between page reads', async () => {
-    const fetchPage = async (from: number, to: number) => ({
-      data: from === 0 ? rows(0, FEED_PAGE_SIZE) : rows(from - 1, to - from + 1).slice(0, 3),
-      error: null,
-    });
-    const result = await fetchPagedRowsParallel(fetchPage, async () => FEED_PAGE_SIZE + 2);
-    expect(new Set(result.data.map((row) => row.id)).size).toBe(result.data.length);
+  it('is still complete when the first page shares one id prefix', async () => {
+    const samePrefix = table(FEED_PAGE_SIZE * 2 + 5, () => 0);
+    const result = await fetchAllRowsNewestFirst(source(samePrefix).fetchRange);
+    expect(result.data).toHaveLength(FEED_PAGE_SIZE * 2 + 5);
+  });
+
+  it('orders timestamps that differ only below a millisecond, in every length PostgREST returns', async () => {
+    // Newest first. Ids run the other way, so falling back to the id tie-break gives the wrong order.
+    const stamps = ['.123457', '.123456', '.1234', '.123', '.12', '.1', ''];
+    const data = stamps.map((fraction, i) => ({
+      id: `0000000${i}-0000-4000-8000-000000000000`,
+      posted_at: `2026-11-01T10:00:00${fraction}+00:00`,
+    }));
+    const result = await fetchAllRowsNewestFirst(source(data).fetchRange);
+    expect(result.data.map((row) => row.posted_at)).toEqual(data.map((row) => row.posted_at));
+  });
+
+  it('reports a failed slice instead of returning a partial feed as complete', async () => {
+    const src = source(table(FEED_PAGE_SIZE * 5));
+    const result = await fetchAllRowsNewestFirst<Row>(async (range) =>
+      range.after && src.calls.length >= 3
+        ? { data: null, error: { message: 'canceling statement due to statement timeout' } }
+        : src.fetchRange(range),
+    );
+    expect(result.error?.message).toContain('statement timeout');
+    expect(result.data).toEqual([]);
   });
 });

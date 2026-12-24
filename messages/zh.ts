@@ -89,6 +89,9 @@ export const messages: Messages = {
     emptyDescription: '稍后再来看看，或调整搜索关键词。',
     emptySearchTitle: '未找到匹配物品',
     emptySearchDescription: '试试其他关键词。',
+    loadErrorTitle: '暂时无法加载物品',
+    loadErrorDescription: '我们会继续自动重试，你也可以立即重试。',
+    retry: '重试',
     browseFeed: '浏览首页',
   },
   selectLocation: {
