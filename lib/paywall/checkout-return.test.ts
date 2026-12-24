@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFilterPrefs } from '@/lib/filter-prefs/storage';
 import { ONBOARDING_COMPLETED_STORAGE_KEY } from './gate';
-import { persistResumeState, type OnboardingState } from './onboarding-flow';
+import { ONBOARDING_RESUME_STORAGE_KEY, persistResumeState, type OnboardingState } from './onboarding-flow';
 import {
   applyCheckoutReturnChoices,
   checkoutReturnNotice,
@@ -49,7 +49,6 @@ describe('urlWithoutCheckoutParam', () => {
 describe('applyCheckoutReturnChoices', () => {
   afterEach(() => {
     localStorage.clear();
-    sessionStorage.clear();
   });
 
   it('marks onboarding complete and writes city, interests and radius from resume', () => {
@@ -61,19 +60,19 @@ describe('applyCheckoutReturnChoices', () => {
       radiusKm: 5,
       locationGranted: false,
     };
-    persistResumeState(sessionStorage, resume);
-    applyCheckoutReturnChoices(localStorage, sessionStorage);
+    persistResumeState(resume);
+    applyCheckoutReturnChoices(localStorage);
     expect(localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY)).toBe('1');
     const prefs = readFilterPrefs();
     expect(prefs.city).toBe('venice');
     expect(prefs.categories).toEqual(['libri-riviste']);
     expect(prefs.radiusKm).toBe(5);
     expect(prefs.mode).toBe('city');
-    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)).toBeNull();
   });
 
   it('still marks complete when there is no resume state', () => {
-    applyCheckoutReturnChoices(localStorage, sessionStorage);
+    applyCheckoutReturnChoices(localStorage);
     expect(localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY)).toBe('1');
   });
 });

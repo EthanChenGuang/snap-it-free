@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, flush, render } from '@/components/test/render';
 import { FILTER_PREFS_STORAGE_KEY } from '@/lib/filter-prefs/storage';
 import { ONBOARDING_COMPLETED_STORAGE_KEY, markOnboardingCompleted } from '@/lib/paywall/gate';
+import { ONBOARDING_RESUME_STORAGE_KEY } from '@/lib/paywall/onboarding-flow';
 import { click } from '@/components/test/render';
 import { OnboardingGate } from './OnboardingGate';
 
@@ -76,6 +77,30 @@ describe.each([
     window.history.replaceState(null, '', '/?onboarding=1');
     await mount();
     expect(flow()).not.toBeNull();
+  });
+});
+
+describe('saved onboarding answers', () => {
+  const answers = (savedAt: number) =>
+    localStorage.setItem(ONBOARDING_RESUME_STORAGE_KEY, JSON.stringify({ savedAt, screen: 'account', city: 'venice', interests: ['books'] }));
+  const saved = () => localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY);
+
+  it('are deleted when free onboarding is closed for a signed-in visitor', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ONBOARDING_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', '');
+    auth.user = { id: 'u1' };
+    answers(Date.now());
+    await mount();
+    expect(completed()).toBe('1');
+    expect(saved()).toBeNull();
+  });
+
+  it('are deleted on the next visit once expired, even when the flow does not open', async () => {
+    markOnboardingCompleted(localStorage);
+    answers(0);
+    await mount();
+    expect(flow()).toBeNull();
+    expect(saved()).toBeNull();
   });
 });
 

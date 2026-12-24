@@ -7,7 +7,7 @@ const auth = vi.hoisted(() => ({ state: { user: null as { id: string } | null, e
 vi.mock('@/lib/auth/useAuthSession', () => ({ useAuthSession: () => auth.state }));
 
 const signOut = vi.hoisted(() => vi.fn(async () => ({ error: null })));
-vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { signOut } }) }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { signOut, signInWithOAuth: async () => ({ error: null }) } }) }));
 
 class NoopIntersectionObserver {
   observe() {}
@@ -67,5 +67,17 @@ describe('PaywallScreen account switch', () => {
     expect(container.textContent).toContain(getMessages('en').paywall.signInTitle);
     expect(container.querySelector('[data-testid="paywall-google"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="paywall-cta"]')).toBeNull();
+  });
+
+  it('hands the answers over for saving again before the next sign-in: signing out deleted them', async () => {
+    vi.stubGlobal('fetch', subscriptionStatus(false));
+    const onBeforeSignIn = vi.fn();
+    const container = await render(<PaywallScreen titleId="paywall-title" onFinish={() => {}} onBeforeSignIn={onBeforeSignIn} />);
+    await flush();
+    await click(switchButton(container));
+    await flush();
+    expect(onBeforeSignIn).not.toHaveBeenCalled();
+    await click(container.querySelector('[data-testid="paywall-google"]'));
+    expect(onBeforeSignIn).toHaveBeenCalledOnce();
   });
 });

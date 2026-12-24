@@ -1,5 +1,5 @@
-import type { ConsumerCityKey } from '@/lib/geo/italian-cities';
-import { reconcileInterestSelection } from '@/lib/paywall/onboarding-interests';
+import { isConsumerCityKey, type ConsumerCityKey } from '@/lib/geo/italian-cities';
+import { ONBOARDING_INTEREST_KEYS, reconcileInterestSelection } from '@/lib/paywall/onboarding-interests';
 
 /**
  * Snag-modelled onboarding (quick 261028-ob2; weekly/map/favorites added in 261031-ob4 to match
@@ -199,38 +199,46 @@ export function onboardingReducer(state: OnboardingState, action: OnboardingActi
 
 // --- Resume across the account step's OAuth / email redirect -----------------------------------
 
-/** Bumped to v2 for the Snag-modelled flow; the account step persists here before redirecting. */
-export const ONBOARDING_RESUME_STORAGE_KEY = 'shoumanwu_onboarding_resume_v2';
+/**
+ * The step and the answers, kept while the visitor is away to sign in. In localStorage because the emailed link
+ * opens a new tab; short-lived, and deleted when the flow ends or someone signs out. Raise the suffix when the
+ * stored shape changes. Never add anything but the answers.
+ */
+export const ONBOARDING_RESUME_STORAGE_KEY = 'shoumanwu_onboarding_resume_v3';
+export const RESUME_TTL_MS = 60 * 60 * 1000;
 
-type ReadableStorage = Pick<Storage, 'getItem'>;
-type WritableStorage = Pick<Storage, 'setItem' | 'removeItem'>;
+type ResumeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-export function serializeResumeState(state: OnboardingState): string {
-  return JSON.stringify(state);
+function browserStorage(): ResumeStorage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined; // Storage blocked: even reading the property throws.
+  }
 }
 
-/** Tolerant parse: unknown shapes return null so a bad value never breaks the flow. */
-export function parseResumeState(raw: string | null): OnboardingState | null {
+export function serializeResumeState(state: OnboardingState, now = Date.now()): string {
+  const { screen, city, interests, mobility, locationGranted } = state;
+  return JSON.stringify({ savedAt: now, screen, city, interests, mobility, locationGranted });
+}
+
+/** Unknown shapes and expired copies return null, unknown answers count as not given. */
+export function parseResumeState(raw: string | null, now = Date.now()): OnboardingState | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<OnboardingState> & { screen?: unknown };
-    if (typeof parsed.screen !== 'string' || !SCREEN_ORDER.includes(parsed.screen as OnboardingScreen)) {
-      return null;
-    }
+    const parsed = JSON.parse(raw) as Record<keyof OnboardingState | 'savedAt', unknown>;
+    const age = typeof parsed.savedAt === 'number' ? now - parsed.savedAt : NaN;
+    if (!(age >= 0 && age <= RESUME_TTL_MS)) return null;
+    if (!SCREEN_ORDER.includes(parsed.screen as OnboardingScreen)) return null;
+    const mobility = Object.keys(MOBILITY_RADIUS_KM).find((key) => key === parsed.mobility) as MobilityKey | undefined;
     return {
       screen: parsed.screen as OnboardingScreen,
-      city: (parsed.city as ConsumerCityKey | 'all' | null) ?? null,
+      city: typeof parsed.city === 'string' && (parsed.city === 'all' || isConsumerCityKey(parsed.city)) ? parsed.city : null,
       interests: Array.isArray(parsed.interests)
-        ? parsed.interests.filter((key): key is string => typeof key === 'string')
+        ? parsed.interests.filter((key) => ONBOARDING_INTEREST_KEYS.includes(key))
         : [],
-      mobility:
-        parsed.mobility === 'foot' || parsed.mobility === 'bike' || parsed.mobility === 'car'
-          ? parsed.mobility
-          : null,
-      radiusKm:
-        typeof parsed.radiusKm === 'number' && Number.isFinite(parsed.radiusKm)
-          ? parsed.radiusKm
-          : DEFAULT_ONBOARDING_RADIUS_KM,
+      mobility: mobility ?? null,
+      radiusKm: mobility ? MOBILITY_RADIUS_KM[mobility] : DEFAULT_ONBOARDING_RADIUS_KM,
       locationGranted: parsed.locationGranted === true,
     };
   } catch {
@@ -238,7 +246,7 @@ export function parseResumeState(raw: string | null): OnboardingState | null {
   }
 }
 
-export function persistResumeState(storage: WritableStorage | undefined, state: OnboardingState): void {
+export function persistResumeState(state: OnboardingState, storage = browserStorage()): void {
   try {
     storage?.setItem(ONBOARDING_RESUME_STORAGE_KEY, serializeResumeState(state));
   } catch {
@@ -246,15 +254,30 @@ export function persistResumeState(storage: WritableStorage | undefined, state: 
   }
 }
 
-export function readResumeState(storage: ReadableStorage | undefined): OnboardingState | null {
+/** Deletes a copy that has expired or cannot be read. */
+export function readResumeState(storage = browserStorage()): OnboardingState | null {
   try {
-    return parseResumeState(storage?.getItem(ONBOARDING_RESUME_STORAGE_KEY) ?? null);
+    const raw = storage?.getItem(ONBOARDING_RESUME_STORAGE_KEY) ?? null;
+    const state = parseResumeState(raw);
+    if (raw !== null && !state) clearResumeState(storage);
+    return state;
   } catch {
     return null;
   }
 }
 
-export function clearResumeState(storage: WritableStorage | undefined): void {
+/**
+ * Keeps a saved copy in step with the flow from the account step on. Never creates one, so nothing comes back
+ * after another tab finished. The saved step only moves forward: Back and a reload must not repeat a counted step.
+ */
+export function updateResumeState(state: OnboardingState): void {
+  const saved = readResumeState();
+  if (!saved) return;
+  const further = SCREEN_ORDER.indexOf(saved.screen) > SCREEN_ORDER.indexOf(state.screen);
+  persistResumeState(further ? { ...state, screen: saved.screen } : state);
+}
+
+export function clearResumeState(storage = browserStorage()): void {
   try {
     storage?.removeItem(ONBOARDING_RESUME_STORAGE_KEY);
   } catch {

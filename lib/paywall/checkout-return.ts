@@ -34,15 +34,10 @@ export function urlWithoutCheckoutParam(href: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-type WebStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
 /** Mark onboarding done and apply quiz answers so the unlocked feed opens with city / interests / radius. */
-export function applyCheckoutReturnChoices(
-  localStorageRef: WebStorage | undefined,
-  sessionStorageRef: WebStorage | undefined,
-): void {
-  markOnboardingCompleted(localStorageRef);
-  const resume = readResumeState(sessionStorageRef);
+export function applyCheckoutReturnChoices(storage: Storage): void {
+  markOnboardingCompleted(storage);
+  const resume = readResumeState();
   if (!resume) return;
   writeFilterPrefs(
     onboardingFilterPrefs(readFilterPrefs(), {
@@ -52,5 +47,5 @@ export function applyCheckoutReturnChoices(
       locationGranted: resume.locationGranted,
     }),
   );
-  clearResumeState(sessionStorageRef);
+  clearResumeState();
 }

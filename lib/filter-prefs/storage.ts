@@ -106,7 +106,11 @@ export function writeFilterPrefs(prefs: FilterPrefs): FilterPrefs {
   };
   if (typeof window === 'undefined') return normalized;
   const raw = JSON.stringify(normalized);
-  localStorage.setItem(FILTER_PREFS_STORAGE_KEY, raw);
+  try {
+    localStorage.setItem(FILTER_PREFS_STORAGE_KEY, raw);
+  } catch {
+    // Storage full: the choice is not kept, but the caller (a filter tap, the end of onboarding) must go on.
+  }
   invalidateFilterPrefsCache(raw);
   window.dispatchEvent(new CustomEvent(FILTER_PREFS_CHANGE_EVENT, { detail: normalized }));
   return normalized;

@@ -11,6 +11,7 @@ import {
   markOnboardingCompleted,
   resolveOnboardingGate,
 } from '@/lib/paywall/gate';
+import { clearResumeState, readResumeState } from '@/lib/paywall/onboarding-flow';
 
 // Loaded only once the gate passes, so the flag-off feed ships no onboarding UI.
 const OnboardingFlow = dynamic(
@@ -31,6 +32,7 @@ export function OnboardingGate({ everyVisit = false }: { everyVisit?: boolean })
   const openedRef = useRef(false);
 
   useEffect(() => {
+    readResumeState(); // Deletes an expired copy of the answers, also when the flow stays closed.
     if (openedRef.current || !resolveOnboardingGate(undefined, everyVisit)) return;
     // Free onboarding is for first-time visitors: a browser that already has a session or saved feed
     // filters belongs to an existing user, who must not be walked through it or have filters overwritten.
@@ -53,6 +55,7 @@ export function OnboardingGate({ everyVisit = false }: { everyVisit?: boolean })
         }
       }
       markOnboardingCompleted(window.localStorage);
+      clearResumeState();
       return;
     }
     openedRef.current = true;

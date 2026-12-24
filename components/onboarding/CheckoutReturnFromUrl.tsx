@@ -15,7 +15,7 @@ function CheckoutReturnFromUrlInner() {
     const checkout = parseCheckoutParam(searchParams.toString());
     if (checkout !== 'success' && checkout !== 'pending') return;
 
-    applyCheckoutReturnChoices(window.localStorage, window.sessionStorage);
+    applyCheckoutReturnChoices(window.localStorage);
   }, [searchParams]);
 
   return null;
