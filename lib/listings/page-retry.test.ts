@@ -135,6 +135,86 @@ describe('createPageReader', () => {
     expect(fetchRange).toHaveBeenCalledTimes(1);
   });
 
+  it('allows later pages, which share the connection, four times as long', async () => {
+    expect(PAGE_TIMEOUT_MS).toEqual({ first: 45_000, later: 180_000 });
+    let outcome = 'pending';
+    void createPageReader<Row>((_, signal) => hang(signal))({ after: 'x', upTo: null }).then((page) => (outcome = page.error!.message));
+    await vi.advanceTimersByTimeAsync(PAGE_TIMEOUT_MS.later - 1);
+    expect(outcome).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(outcome).toContain('no answer');
+  });
+
+  it('completes on a connection of 300 kbit/s shared by all pages in flight', async () => {
+    const rows = table(FEED_PAGE_SIZE * 41);
+    const pageKbit = 500 * 8;
+    const pages: Array<{ left: number; done: () => void }> = [];
+    const tick = setInterval(() => {
+      const share = 300 / pages.length;
+      for (const page of [...pages]) {
+        page.left -= share;
+        if (page.left > 0) continue;
+        pages.splice(pages.indexOf(page), 1);
+        page.done();
+      }
+    }, 1_000);
+    const loading = fetchAllRowsNewestFirst<Row>(
+      createPageReader<Row>(
+        (range, signal) =>
+          new Promise((resolve) => {
+            pages.push({ left: pageKbit, done: () => resolve(read(rows, range)) });
+            signal.addEventListener('abort', () => resolve({ data: null, error: { message: 'aborted' }, status: 0 }));
+          }),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    clearInterval(tick);
+    const { data, error } = await loading;
+    expect(error).toBeNull();
+    expect(data).toHaveLength(rows.length);
+  });
+
+  it.each([0, 200, 408, 429, 500, 503])('retries an error with status %d', async (status) => {
+    const fetchRange = vi.fn().mockResolvedValueOnce({ ...timeout, status }).mockResolvedValue(ok);
+    const result = createPageReader<Row>(fetchRange)(first);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await result).toBe(ok);
+  });
+
+  it('ends at the limit even if the request ignores its abort signal', async () => {
+    let outcome = 'pending';
+    void createPageReader<Row>(() => new Promise<Page>(() => {}))(first).then((page) => (outcome = page.error!.message));
+    await vi.advanceTimersByTimeAsync(PAGE_TIMEOUT_MS.first);
+    expect(outcome).toContain('no answer');
+  });
+
+  it('accepts an answer that was waiting while the phone had the page frozen past the limit', async () => {
+    let arrive = (_: Page) => {};
+    const result = createPageReader<Row>(() => new Promise<Page>((resolve) => (arrive = resolve)))(first);
+    // On waking, the overdue timer runs first and the answer is delivered just after it.
+    vi.setSystemTime(Date.now() + 10 * PAGE_TIMEOUT_MS.first);
+    vi.advanceTimersToNextTimer();
+    arrive(ok);
+    expect(await result).toBe(ok);
+  });
+
+  it('starts no new pages while a failed page is being retried', async () => {
+    const reads: string[] = [];
+    const readPage = createPageReader<Row>(async ({ after }) => {
+      reads.push(after!);
+      return after === 'bad' && reads.length === 1 ? timeout : ok;
+    });
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const bad = readPage({ after: 'bad', upTo: null });
+    await vi.advanceTimersByTimeAsync(1);
+    const next = readPage({ after: 'next', upTo: null });
+    await vi.advanceTimersByTimeAsync(598);
+    expect(reads).toEqual(['bad']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reads).toEqual(['bad', 'bad', 'next']);
+    expect([await bad, await next]).toEqual([ok, ok]);
+  });
+
   it('cancels the other pages once one is lost, and reports the original error', async () => {
     const signals: AbortSignal[] = [];
     const readPage = createPageReader<Row>((range, signal) => {

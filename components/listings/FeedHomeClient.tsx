@@ -44,7 +44,10 @@ const EMPTY_STATE_CLASS = 'feed-empty-state p-space-xl text-center';
 function FeedNotice({ title, description }: { title: string; description: string }) {
   return (
     <>
-      <span className="material-symbols-outlined mb-space-md text-h1 font-light text-on-surface-variant/60">
+      <span
+        className="material-symbols-outlined mb-space-md text-h1 font-light text-on-surface-variant/60"
+        aria-hidden
+      >
         inventory_2
       </span>
       <p className="text-h3 font-semibold tracking-[-0.03em] text-on-surface">{title}</p>
@@ -72,11 +75,18 @@ export function FeedHomeClient({
     initialTotalCount,
   });
   const [isRetrying, setIsRetrying] = useState(false);
+  const statusRef = useRef<HTMLDivElement>(null);
   const handleRetry = useCallback(async () => {
+    // The button leaves the page while searching, so park the focus instead of losing it to the body.
+    statusRef.current?.focus();
     setIsRetrying(true);
     await refresh();
     setIsRetrying(false);
   }, [refresh]);
+  /** When the error comes back, so does the focus, unless the user has moved on. */
+  const restoreRetryFocus = useCallback((button: HTMLButtonElement | null) => {
+    if (button && document.activeElement === statusRef.current) button.focus();
+  }, []);
   const [reportedIds, setReportedIds] = useState<string[]>([]);
   const [countPulse, setCountPulse] = useState(false);
   const prevCountRef = useRef<number | null>(null);
@@ -216,6 +226,10 @@ export function FeedHomeClient({
 
   return (
     <main className="feed-home flex h-full min-h-0 flex-col overflow-hidden">
+      {/* Always in the page, so that screen readers notice when its text changes. */}
+      <div ref={statusRef} role="status" tabIndex={-1} className="sr-only" data-testid="feed-status">
+        {viewState === 'error' && `${messages.feed.loadErrorTitle}. ${messages.feed.loadErrorDescription}`}
+      </div>
       <RubberbandScroll
         ref={scrollRef}
         className="feed-home-scroll no-scrollbar h-full flex-1 px-gutter pt-space-xs pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"
@@ -228,12 +242,17 @@ export function FeedHomeClient({
           )}
 
           {viewState === 'error' && (
-            <motion.div key="error" role="status" className={EMPTY_STATE_CLASS} {...contentMotion}>
+            <motion.div key="error" className={EMPTY_STATE_CLASS} {...contentMotion}>
               <FeedNotice
                 title={messages.feed.loadErrorTitle}
                 description={messages.feed.loadErrorDescription}
               />
-              <Button type="button" className="mt-space-md" onClick={() => void handleRetry()}>
+              <Button
+                ref={restoreRetryFocus}
+                type="button"
+                className="mt-space-md"
+                onClick={() => void handleRetry()}
+              >
                 {messages.feed.retry}
               </Button>
             </motion.div>
