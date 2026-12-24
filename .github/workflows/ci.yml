@@ -1,0 +1,97 @@
+name: CI
+
+# Job names are the required checks for merging to main: types, tests, build, scraper-tests.
+# This repository is public. No secrets belong here; every value below is a placeholder.
+#
+# A push covers same-repository branches. The pull_request trigger exists only for forks, whose
+# pushes do not reach this repository, so its jobs are skipped for same-repository pull requests.
+# Those skipped jobs get a "duplicate-" name: a skipped check counts as passed, so it must never
+# share a name with a real one on the same commit.
+
+on:
+  push:
+    branches-ignore:
+      - 'ops/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  types:
+    name: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'duplicate-' || '' }}types
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  tests:
+    name: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'duplicate-' || '' }}tests
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'duplicate-' || '' }}build
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+
+  scraper-tests:
+    name: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'duplicate-' || '' }}scraper-tests
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scraper
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: scraper/package-lock.json
+      - run: npm ci
+      - run: npm test
+        env:
+          SUPABASE_URL: http://127.0.0.1:54321
+          SUPABASE_SERVICE_ROLE_KEY: placeholder
