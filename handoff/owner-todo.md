@@ -20,3 +20,8 @@ DONE 2026-12-24: the database permission script and PR 17.
 DONE 2026-12-24: 047, 050, 051, 052, PR 18 to 21, a real post with a photo, a real translation.
 
 Asked 2026-12-24 16:03Z: a yes in session_01X342siYpXf1kYGpF9SUpTv, so that it may push exec/db-limits.
+
+OPEN, evening of 2026-12-24
+- Try favourites once with a real sign-in
+- Stitch key as a network secret (host stitch.googleapis.com, header X-Goog-Api-Key), needed for the four funnel designs
+- Name and mailbox for the privacy page; the lawyer's answers to the five questions
