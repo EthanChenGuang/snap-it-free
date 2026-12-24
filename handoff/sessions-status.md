@@ -2,7 +2,7 @@
 
 | Session | Role | Branch | Base sha | State | Waiting for |
 |---|---|---|---|---|---|
-| session_01X342skNaw8VZEMUSikTeKv | executor | exec/ci-checks | 2480b73a4d91f960337a49d77d59afced959cf4b | verified, for train 1 | archive once idle |
+| session_01X342skNaw8VZEMUSikTeKv | executor | exec/ci-checks | 2480b73a4d91f960337a49d77d59afced959cf4b | archived, verified, for train 1 | train 1 |
 | session_01X342shfUMVpqEQULAqwujy | executor | exec/contact-assistant-landing | 2480b73a4d91f960337a49d77d59afced959cf4b | running | its report; then reviewer |
 | session_01X342smEzKVpwxkYL7VVa45 | executor | exec/feed-timeout | 2480b73a4d91f960337a49d77d59afced959cf4b | running | its report; then reviewer |
 | session_01X342siD2Qm8cRDH2AYMymm | executor | exec/deps-security | 2480b73a4d91f960337a49d77d59afced959cf4b | running | its report; then reviewer |
