@@ -20,11 +20,15 @@ import { withRestRetry } from '@/lib/supabase/rest-retry';
 export const FUNNEL_DAILY_CAP = 20_000;
 /** Runs that must reach the account step before free onboarding is judged. */
 const TARGET_RUNS = 400;
+/** Eight weeks: free onboarding is judged then, even with fewer runs. */
+const TARGET_DAYS = 56;
 const MIN_SHOWN = 10;
 const MIN_RUNS_FOR_PERCENT = 100;
 const JUMP_MIN_STARTS = 50;
 const JUMP_FACTOR = 3;
 const JUMP_HISTORY_DAYS = 14;
+/** With fewer days of data before it the median is 0, and every busy day after launch would look like a jump. */
+const JUMP_MIN_DAYS_WITH_DATA = 8;
 const PAGE_SIZE = 1000;
 
 export type FunnelDailyRow = {
@@ -61,8 +65,6 @@ export type FlaggedDay = {
   reasons: ('cap' | 'jump')[];
   /** Starts that day in both modes and all versions, which is what the jump check compares. */
   starts: ShownCount;
-  /** Of the 14 days before. Below 8 the median is 0, so `jump` may only mean that counting had just begun. */
-  daysWithStartsBefore: number;
   /** False: left out of every number in the report. */
   included: boolean;
 };
@@ -80,9 +82,27 @@ export type FunnelReport = {
   steps: FunnelStepReport[];
   /** Runs that ended without leaving. `paywall_closed` is not here: it is in `left` at `paywall`. */
   ends: { end: FunnelEnd; runs: ShownCount }[];
-  /** Counts only the days shown and not left out. */
-  target: { step: 'account'; needed: number; reached: ShownCount; met: boolean };
+  /** The current flow version in this mode, over the last 56 days not left out, whatever days and version are shown. */
+  target: {
+    step: 'account';
+    version: number;
+    needed: number;
+    reached: ShownCount;
+    met: boolean;
+    /** First day with a count of this version and mode; null before the first one. */
+    startedOn: string | null;
+    /** 56 full days have passed since then, the first one included. */
+    timeUp: boolean;
+  };
+  /** Of the last 56 days, so also some before `from`: they matter for `target`. */
   flaggedDays: FlaggedDay[];
+  /** Of the last 56 days. A jump needs 8 days with starts among the 14 before; the cap applies from the first day. */
+  jumpCheck: {
+    /** Whether the last day shown could be judged. */
+    active: boolean;
+    /** Days with starts that could not be judged. */
+    uncheckedDays: string[];
+  };
 };
 
 export type FunnelReportOptions = {
@@ -112,11 +132,11 @@ function addDays(day: string, count: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** First and last day shown, and the first day to load: the jump check needs the 14 days before each day. */
-export function funnelWindow(now: Date, days: number): { loadFrom: string; from: string; to: string } {
+/** First and last day shown, first day of the target, and first day to load: the jump check looks 14 days further back. */
+export function funnelWindow(now: Date, days: number): { loadFrom: string; targetFrom: string; from: string; to: string } {
   const to = addDays(romeDate.format(now), -1);
-  const from = addDays(to, 1 - days);
-  return { loadFrom: addDays(from, -JUMP_HISTORY_DAYS), from, to };
+  const targetFrom = addDays(to, 1 - TARGET_DAYS);
+  return { loadFrom: addDays(targetFrom, -JUMP_HISTORY_DAYS), targetFrom, from: addDays(to, 1 - days), to };
 }
 
 /** Half the width of a 95% interval at 50%, in points, rounded up: 10 at 100 runs, 5 at 400. */
@@ -136,7 +156,12 @@ function median(values: number[]): number {
 }
 
 /** Whole days that fake or lost counts have probably spoiled. Looks at every mode and version. */
-function flagDays(rows: readonly FunnelDailyRow[], from: string, to: string, includeDays: readonly string[]): FlaggedDay[] {
+function flagDays(
+  rows: readonly FunnelDailyRow[],
+  from: string,
+  to: string,
+  includeDays: readonly string[],
+): Pick<FunnelReport, 'flaggedDays' | 'jumpCheck'> {
   const startsOn = new Map<string, number>();
   const capped = new Set<string>();
   for (const row of rows) {
@@ -144,23 +169,20 @@ function flagDays(rows: readonly FunnelDailyRow[], from: string, to: string, inc
     if (row.runs >= FUNNEL_DAILY_CAP) capped.add(row.day);
   }
 
-  const flagged: FlaggedDay[] = [];
+  const flaggedDays: FlaggedDay[] = [];
+  const jumpCheck: FunnelReport['jumpCheck'] = { active: false, uncheckedDays: [] };
   for (let day = from; day <= to; day = addDays(day, 1)) {
     const starts = startsOn.get(day) ?? 0;
     const before = Array.from({ length: JUMP_HISTORY_DAYS }, (_, i) => startsOn.get(addDays(day, -1 - i)) ?? 0);
+    jumpCheck.active = before.filter((count) => count > 0).length >= JUMP_MIN_DAYS_WITH_DATA;
+    if (!jumpCheck.active && starts > 0) jumpCheck.uncheckedDays.push(day);
     const reasons: FlaggedDay['reasons'] = [];
     if (capped.has(day)) reasons.push('cap');
-    if (starts >= JUMP_MIN_STARTS && starts > JUMP_FACTOR * median(before)) reasons.push('jump');
+    if (jumpCheck.active && starts >= JUMP_MIN_STARTS && starts > JUMP_FACTOR * median(before)) reasons.push('jump');
     if (reasons.length === 0) continue;
-    flagged.push({
-      day,
-      reasons,
-      starts: shown(starts),
-      daysWithStartsBefore: before.filter((count) => count > 0).length,
-      included: includeDays.includes(day),
-    });
+    flaggedDays.push({ day, reasons, starts: shown(starts), included: includeDays.includes(day) });
   }
-  return flagged;
+  return { flaggedDays, jumpCheck };
 }
 
 function reportStep(step: FunnelStep, rows: readonly FunnelDailyRow[]): FunnelStepReport {
@@ -181,18 +203,19 @@ function reportStep(step: FunnelStep, rows: readonly FunnelDailyRow[]): FunnelSt
   };
 }
 
-/** `rows` must cover `funnelWindow`; anything outside it is ignored. */
+/** `rows` must cover `funnelWindow`; anything outside it is ignored. `startedOn` is the first day of the current version and mode. */
 export function buildFunnelReport(
   rows: readonly FunnelDailyRow[],
   { now, days, mode, version, includeDays = [] }: FunnelReportOptions,
+  startedOn: string | null,
 ): FunnelReport {
-  const { from, to } = funnelWindow(now, days);
+  const { from, to, targetFrom } = funnelWindow(now, days);
   const inWindow = rows.filter((row) => row.mode === mode && row.day >= from && row.day <= to);
   const versions = [...new Set(inWindow.map((row) => row.flow_version))].sort((a, b) => b - a);
   const chosen = version ?? versions[0] ?? FUNNEL_VERSION;
   const all = inWindow.filter((row) => row.flow_version === chosen);
 
-  const flaggedDays = flagDays(rows, from, to, includeDays);
+  const { flaggedDays, jumpCheck } = flagDays(rows, targetFrom, to, includeDays);
   const leftOut = new Set(flaggedDays.filter((flag) => !flag.included).map((flag) => flag.day));
   const counted = all.filter((row) => !leftOut.has(row.day));
 
@@ -200,7 +223,16 @@ export function buildFunnelReport(
   const ends = FUNNEL_ENDS.filter(
     (end) => end !== 'paywall_closed' && (mode === 'free') === (end === 'finished' || end === 'finished_guest'),
   );
-  const atAccount = sumRuns(counted, (row) => row.to_step === 'account');
+  const atAccount = sumRuns(
+    rows,
+    (row) =>
+      row.to_step === 'account' &&
+      row.mode === mode &&
+      row.flow_version === FUNNEL_VERSION &&
+      row.day >= targetFrom &&
+      row.day <= to &&
+      !leftOut.has(row.day),
+  );
 
   return {
     mode,
@@ -212,8 +244,17 @@ export function buildFunnelReport(
     starts: shown(sumRuns(counted, (row) => row.to_step === 'hook')),
     steps: steps.map((step) => reportStep(step, counted)),
     ends: ends.map((end) => ({ end, runs: shown(sumRuns(counted, (row) => row.to_step === end)) })),
-    target: { step: 'account', needed: TARGET_RUNS, reached: shown(atAccount), met: atAccount >= TARGET_RUNS },
+    target: {
+      step: 'account',
+      version: FUNNEL_VERSION,
+      needed: TARGET_RUNS,
+      reached: shown(atAccount),
+      met: atAccount >= TARGET_RUNS,
+      startedOn,
+      timeUp: startedOn !== null && startedOn <= targetFrom,
+    },
     flaggedDays,
+    jumpCheck,
   };
 }
 
@@ -242,6 +283,21 @@ async function readDailyRows(supabase: SupabaseClient, from: string, to: string)
   }
 }
 
+/** The first day the current flow version was counted in this mode, however long ago. */
+async function readStartDay(supabase: SupabaseClient, mode: FunnelMode): Promise<string | null> {
+  const { data, error } = await withRestRetry(() =>
+    supabase
+      .from('onboarding_funnel_daily')
+      .select('day')
+      .eq('flow_version', FUNNEL_VERSION)
+      .eq('mode', mode)
+      .order('day')
+      .limit(1),
+  );
+  if (error) throw new Error(error.message);
+  return data?.[0]?.day ?? null;
+}
+
 /** The report for a signed-in operator. Never throws. */
 export async function loadFunnelReport(options: FunnelReportOptions): Promise<FunnelReportResult> {
   try {
@@ -249,7 +305,8 @@ export async function loadFunnelReport(options: FunnelReportOptions): Promise<Fu
     if (!supabase) return { status: 'forbidden' };
     const { loadFrom, to } = funnelWindow(options.now, options.days);
     const rows = await readDailyRows(supabase, loadFrom, to);
-    return rows ? { status: 'ok', report: buildFunnelReport(rows, options) } : { status: 'not_ready' };
+    if (!rows) return { status: 'not_ready' };
+    return { status: 'ok', report: buildFunnelReport(rows, options, await readStartDay(supabase, options.mode)) };
   } catch (error) {
     console.error('[admin/onboarding-funnel] read failed:', error instanceof Error ? error.message : 'unknown error');
     return { status: 'error' };

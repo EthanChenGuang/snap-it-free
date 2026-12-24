@@ -35,7 +35,7 @@ const daysBefore = (count: number, before = DAY) =>
 const history = (mode: 'free' | 'paid') => daysBefore(14).flatMap((day) => rowsOn(day, [['start', 'hook', 1000]], mode));
 
 const build = (rows: FunnelDailyRow[], options: Partial<FunnelReportOptions> = {}): FunnelReport =>
-  buildFunnelReport([...history(options.mode === 'paid' ? 'free' : 'paid'), ...rows], { now: NOW, days: 7, mode: 'free', ...options });
+  buildFunnelReport([...history(options.mode === 'paid' ? 'free' : 'paid'), ...rows], { now: NOW, days: 7, mode: 'free', ...options }, null);
 const step = (report: FunnelReport, name: string) => {
   const found = report.steps.find((s) => s.step === name);
   if (!found) throw new Error(`no step ${name}`);
@@ -45,9 +45,10 @@ const exact = (value: number) => ({ kind: 'exact', value });
 const few = { kind: 'few' };
 
 describe('funnelWindow', () => {
-  it('ends yesterday in Rome and loads 14 extra days', () => {
-    expect(funnelWindow(NOW, 7)).toEqual({ loadFrom: '2026-12-03', from: '2026-12-17', to: '2026-12-23' });
-    expect(funnelWindow(NOW, 28)).toEqual({ loadFrom: '2026-11-12', from: '2026-11-26', to: '2026-12-23' });
+  it('ends yesterday in Rome, and loads the 56 days of the target plus 14 for the jump check', () => {
+    const rest = { loadFrom: '2026-10-15', targetFrom: '2026-10-29', to: '2026-12-23' };
+    expect(funnelWindow(NOW, 7)).toEqual({ ...rest, from: '2026-12-17' });
+    expect(funnelWindow(NOW, 28)).toEqual({ ...rest, from: '2026-11-26' });
   });
 
   it('uses the Rome date around midnight, in winter and in summer', () => {
@@ -134,7 +135,7 @@ describe('arithmetic', () => {
   });
 
   it('says when there is no data', () => {
-    const report = buildFunnelReport([], { now: NOW, days: 7, mode: 'free' });
+    const report = buildFunnelReport([], { now: NOW, days: 7, mode: 'free' }, null);
     expect(report).toMatchObject({ empty: true, version: FUNNEL_VERSION, versions: [], starts: exact(0), flaggedDays: [] });
     expect(report.steps).toHaveLength(13);
     expect(build(rowsOn(DAY, [['start', 'hook', 1]])).empty).toBe(false);
@@ -173,12 +174,53 @@ describe('percentages and margins', () => {
   it.each([[99, null], [100, 10], [120, 9], [400, 5]])('gives the plan\'s margin for %i runs', (runs, margin) => {
     expect(marginPoints(runs)).toBe(margin);
   });
+});
 
-  it('tracks the 400 runs at the account step', () => {
-    const at = (runs: number) => build(rowsOn(DAY, [['preview', 'account', runs]])).target;
-    expect(at(399)).toEqual({ step: 'account', needed: 400, reached: exact(399), met: false });
-    expect(at(400).met).toBe(true);
-    expect(at(5)).toMatchObject({ reached: few, met: false });
+describe('the 400-run target', () => {
+  const at = (runs: number, day = DAY) => rowsOn(day, [['preview', 'account', runs]]);
+  const target = (rows: FunnelDailyRow[], options: Partial<FunnelReportOptions> = {}, startedOn: string | null = '2026-12-01') =>
+    buildFunnelReport([...history('paid'), ...rows], { now: NOW, days: 7, mode: 'free', ...options }, startedOn).target;
+
+  it('is met at 400 runs', () => {
+    expect(target(at(399))).toEqual({
+      step: 'account', version: FUNNEL_VERSION, needed: 400, reached: exact(399), met: false, startedOn: '2026-12-01', timeUp: false,
+    });
+    expect(target(at(400)).met).toBe(true);
+    expect(target(at(5))).toMatchObject({ reached: few, met: false });
+  });
+
+  it.each([7, 28] as const)('counts 56 days back whatever the report shows (%i days)', (days) => {
+    const rows = [...at(100, '2026-10-28'), ...at(150, '2026-10-29'), ...at(250)];
+    expect(target(rows, { days })).toMatchObject({ reached: exact(400), met: true });
+  });
+
+  it('counts the current version and the mode of the report only', () => {
+    const rows = [
+      ...at(100),
+      ...rowsOn(DAY, [['preview', 'account', 200]], 'free', FUNNEL_VERSION + 1),
+      ...rowsOn(DAY, [['preview', 'account', 300]], 'paid'),
+    ];
+    expect(target(rows)).toMatchObject({ reached: exact(100), version: FUNNEL_VERSION });
+    expect(target(rows, { version: FUNNEL_VERSION + 1 }).reached).toEqual(exact(100));
+  });
+
+  it('leaves out a flagged day before the days shown, names it, and counts it once included', () => {
+    const early = '2026-11-01';
+    const rows = [...at(400, early), ...rowsOn(early, [['how', 'weekly', FUNNEL_DAILY_CAP]]), ...at(20)];
+    const report = (includeDays: string[]) =>
+      buildFunnelReport([...history('paid'), ...rows], { now: NOW, days: 7, mode: 'free', includeDays }, early);
+    expect(report([])).toMatchObject({ target: { reached: exact(20) }, flaggedDays: [{ day: early, included: false }] });
+    expect(report([early]).target).toMatchObject({ reached: exact(420), met: true });
+  });
+
+  it.each([
+    ['2026-10-30', false], // 55 full days
+    ['2026-10-29', true], // 56
+    ['2026-09-01', true],
+    ['2026-12-24', false], // today
+    [null, false],
+  ])('started on %s: the eight weeks are over is %s', (startedOn, timeUp) => {
+    expect(target([], {}, startedOn)).toMatchObject({ startedOn, timeUp });
   });
 });
 
@@ -202,7 +244,7 @@ describe('warnings and days left out', () => {
     ];
     const report = build(rows);
     expect(report.flaggedDays).toEqual([
-      { day: DAY, reasons: ['cap'], starts: exact(60), daysWithStartsBefore: 14, included: false },
+      { day: DAY, reasons: ['cap'], starts: exact(60), included: false },
     ]);
     expect(report.starts).toEqual(exact(50));
     expect(report.target).toMatchObject({ reached: exact(0), met: false });
@@ -218,7 +260,7 @@ describe('warnings and days left out', () => {
   });
 
   const quiet = (perDay: number) => daysBefore(14).flatMap((day) => rowsOn(day, [['start', 'hook', perDay]]));
-  const flagged = (rows: FunnelDailyRow[]) => buildFunnelReport(rows, { now: NOW, days: 7, mode: 'free' }).flaggedDays;
+  const flagged = (rows: FunnelDailyRow[]) => buildFunnelReport(rows, { now: NOW, days: 7, mode: 'free' }, null).flaggedDays;
 
   it.each([
     [20, 60, false], // exactly three times
@@ -231,19 +273,44 @@ describe('warnings and days left out', () => {
   });
 
   it('averages the two middle days, and counts days without rows as zero', () => {
-    const before = daysBefore(14);
-    const rows = [
-      ...before.slice(0, 7).flatMap((day) => rowsOn(day, [['start', 'hook', 40]])),
-      ...rowsOn(DAY, [['start', 'hook', 61]]),
-    ];
-    expect(flagged(rows).find((d) => d.day === DAY)).toMatchObject({ reasons: ['jump'], daysWithStartsBefore: 7 }); // median 20
-    rows.at(-1)!.runs = 60;
-    expect(flagged(rows).find((d) => d.day === DAY)).toBeUndefined();
+    // Sorted: six days without rows, then 10, 30 and six times 40. The median is 20.
+    const quietDays = daysBefore(8).flatMap((day, i) => rowsOn(day, [['start', 'hook', [10, 30][i] ?? 40]]));
+    expect(flagged([...quietDays, ...rowsOn(DAY, [['start', 'hook', 61]])])).toMatchObject([{ day: DAY, reasons: ['jump'] }]);
+    expect(flagged([...quietDays, ...rowsOn(DAY, [['start', 'hook', 60]])])).toEqual([]);
+  });
+
+  describe('until 8 of the 14 days before have data', () => {
+    const launch = (daysOfData: number, starts = 5000) =>
+      buildFunnelReport(
+        [...daysBefore(daysOfData).flatMap((day) => rowsOn(day, [['start', 'hook', 10]])), ...rowsOn(DAY, [['start', 'hook', starts]])],
+        { now: NOW, days: 7, mode: 'free' },
+        null,
+      );
+
+    it('does not judge jumps, and says for which days', () => {
+      const report = launch(7);
+      expect(report.flaggedDays).toEqual([]);
+      expect(report.jumpCheck).toEqual({ active: false, uncheckedDays: [...daysBefore(7).reverse(), DAY] });
+    });
+
+    it('judges from the eighth day on', () => {
+      const report = launch(8);
+      expect(report.flaggedDays).toMatchObject([{ day: DAY, reasons: ['jump'] }]);
+      expect(report.jumpCheck).toEqual({ active: true, uncheckedDays: daysBefore(8).reverse() });
+    });
+
+    it('applies the cap from the first day', () => {
+      expect(launch(0, FUNNEL_DAILY_CAP).flaggedDays).toMatchObject([{ day: DAY, reasons: ['cap'] }]);
+    });
+
+    it('is not active, with nothing to list, without data', () => {
+      expect(buildFunnelReport([], { now: NOW, days: 7, mode: 'free' }, null).jumpCheck).toEqual({ active: false, uncheckedDays: [] });
+    });
   });
 
   it('compares starts of both modes and all versions, so a release that changes them is not a jump', () => {
     const rows = [...quiet(100), ...rowsOn(DAY, [['start', 'hook', 100]], 'paid', 2)];
-    expect(buildFunnelReport(rows, { now: NOW, days: 7, mode: 'paid' }).flaggedDays).toEqual([]);
+    expect(buildFunnelReport(rows, { now: NOW, days: 7, mode: 'paid' }, null).flaggedDays).toEqual([]);
   });
 
   it('gives both reasons at once', () => {
@@ -251,7 +318,7 @@ describe('warnings and days left out', () => {
   });
 
   it('is not empty when every day with data was left out', () => {
-    const report = buildFunnelReport([...quiet(10), ...rowsOn(DAY, [['start', 'hook', FUNNEL_DAILY_CAP]], 'paid')], { now: NOW, days: 7, mode: 'paid' });
+    const report = buildFunnelReport([...quiet(10), ...rowsOn(DAY, [['start', 'hook', FUNNEL_DAILY_CAP]], 'paid')], { now: NOW, days: 7, mode: 'paid' }, null);
     expect(report).toMatchObject({ empty: false, starts: exact(0) });
   });
 
@@ -262,19 +329,25 @@ describe('warnings and days left out', () => {
 });
 
 describe('loadFunnelReport', () => {
-  type Call = { table: string; from: string; to: string; order: string[]; range: [number, number] };
+  type Call = { table: string; from: string; to: string; order: string[]; range: [number, number]; eq: [string, unknown][] };
   let calls: Call[];
 
   /** A stand-in for PostgREST that never returns more than `maxRows`, as the hosted one does. */
   function client(rows: FunnelDailyRow[], { maxRows = 1000, error = null as null | { code?: string; message: string } } = {}) {
     return {
       from: (table: string) => {
-        const call: Call = { table, from: '', to: '', order: [], range: [0, 0] };
+        const call: Call = { table, from: '', to: '', order: [], range: [0, 0], eq: [] };
         const query = {
           select: () => query,
           gte: (_: string, day: string) => ((call.from = day), query),
           lte: (_: string, day: string) => ((call.to = day), query),
           order: (column: string) => (call.order.push(column), query),
+          eq: (column: string, value: unknown) => (call.eq.push([column, value]), query),
+          limit: () => {
+            calls.push(call);
+            const first = rows.filter((r) => call.eq.every(([k, v]) => r[k as keyof FunnelDailyRow] === v)).map((r) => r.day).sort()[0];
+            return Promise.resolve(error ? { data: null, error } : { data: first ? [{ day: first }] : [], error: null });
+          },
           range: (a: number, b: number) => {
             call.range = [a, b];
             calls.push(call);
@@ -307,15 +380,24 @@ describe('loadFunnelReport', () => {
     const result = await load();
     expect(result).toMatchObject({ status: 'ok', report: { starts: exact(3750) } });
     expect(new Set(calls.map((c) => c.table))).toEqual(new Set(['onboarding_funnel_daily']));
-    expect(calls[0]).toMatchObject({
-      from: '2026-11-12', to: '2026-12-23', order: ['day', 'flow_version', 'mode', 'from_step', 'to_step'], range: [0, 999],
+    expect(calls.find((c) => c.from)).toMatchObject({
+      from: '2026-10-15', to: '2026-12-23', order: ['day', 'flow_version', 'mode', 'from_step', 'to_step'], range: [0, 999],
     });
+  });
+
+  it('finds the day counting started even when it is longer ago than the rows it reads', async () => {
+    access.getOperatorDataClient.mockResolvedValue(client([
+      ...rowsOn('2026-01-01', [['start', 'hook', 1]], 'paid'),
+      ...rowsOn('2026-01-02', [['start', 'hook', 1]], 'free', FUNNEL_VERSION + 1),
+      ...rowsOn('2026-09-01', [['start', 'hook', 1]]),
+      ...rowsOn(DAY, [['start', 'hook', 1]]),
+    ]));
+    expect(await load()).toMatchObject({ status: 'ok', report: { target: { startedOn: '2026-09-01', timeUp: true } } });
   });
 
   it.each(['PGRST205', '42P01'])('says so while the table does not exist (%s)', async (code) => {
     access.getOperatorDataClient.mockResolvedValue(client([], { error: { code, message: 'missing' } }));
     expect(await load()).toEqual({ status: 'not_ready' });
-    expect(calls).toHaveLength(1);
   });
 
   it('answers with an error status when the read fails or throws', async () => {

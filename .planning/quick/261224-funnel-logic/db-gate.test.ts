@@ -128,20 +128,23 @@ describe('with migration 049', () => {
 
   it('reports exactly what the table holds, over many pages', async () => {
     expect(await report()).toMatchObject({ status: 'ok', report: { empty: true } });
-    const { loadFrom, from, to } = funnelWindow(NOW, 28);
+    const { loadFrom, targetFrom, from, to } = funnelWindow(NOW, 28);
     const steps = `array['hook','how','weekly','map','favorites','contact','trust','interests','mobility','city','preview','account','alerts']`;
-    // Every forward move between two steps, 42 days, runs different on each row.
+    // Every forward move between two steps, 70 days, runs different on each row.
     sql(`insert into public.onboarding_funnel_daily
       select d::date, 1, 'free', a.s, b.s, 10 + (a.n * 7 + b.n * 3 + extract(day from d)::int) % 50
       from generate_series('${loadFrom}'::date, '${to}'::date, '1 day') d,
         unnest(${steps}) with ordinality a(s, n), unnest(${steps}) with ordinality b(s, n) where a.n < b.n;
       insert into public.onboarding_funnel_daily select d::date, 1, 'free', 'start', 'hook', 2000
       from generate_series('${loadFrom}'::date, '${to}'::date, '1 day') d`);
-    expect(Number(sql('select count(*) from public.onboarding_funnel_daily'))).toBe(42 * 79);
+    expect(Number(sql('select count(*) from public.onboarding_funnel_daily'))).toBe(70 * 79);
 
     const result = await report();
     if (result.status !== 'ok') throw new Error(result.status);
     expect(result.report.flaggedDays).toEqual([]);
+    expect(result.report.jumpCheck).toEqual({ active: true, uncheckedDays: [] });
+    const atAccount = Number(sql(`select sum(runs) from public.onboarding_funnel_daily where to_step = 'account' and day between '${targetFrom}' and '${to}'`));
+    expect(result.report.target).toMatchObject({ reached: { kind: 'exact', value: atAccount }, startedOn: loadFrom, timeUp: true });
     const sums = (column: string) =>
       Object.fromEntries(
         sql(`select ${column}, sum(runs) from public.onboarding_funnel_daily where day between '${from}' and '${to}' group by 1`)
