@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { clearResumeState } from '@/lib/paywall/onboarding-flow';
-import { readFavoriteIds, writeFavoriteIds } from './storage';
+import { claimFavoriteIds, readFavoriteIds, writeFavoriteIds } from './storage';
 
 async function mergeLocalFavorites(): Promise<boolean> {
   const localIds = readFavoriteIds();
@@ -43,6 +43,7 @@ export function useMergeFavoritesOnLogin() {
         const {
           data: { session },
         } = await supabase.auth.getSession();
+        claimFavoriteIds(session?.user.id ?? null);
         if (!session) return;
 
         const ok = await mergeLocalFavorites();

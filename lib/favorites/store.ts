@@ -1,9 +1,11 @@
 'use client';
 
+import type { Session } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import {
   FAVORITES_CHANGE_EVENT,
+  claimFavoriteIds,
   readFavoriteIds,
   toggleFavoriteId,
   writeFavoriteIds,
@@ -30,6 +32,7 @@ let snapshot: FavoritesSnapshot = SERVER_SNAPSHOT;
 let started = false;
 let loadToken = 0;
 let loadedAuthed: boolean | null = null;
+let userId: string | null = null;
 
 function idsEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
@@ -50,6 +53,13 @@ function setSnapshot(patch: Partial<FavoritesSnapshot>): void {
   }
 }
 
+/** Notes who is signed in, and drops ids left by another person. Returns whether anyone is. */
+function applySession(session: Session | null): boolean {
+  userId = session?.user.id ?? null;
+  claimFavoriteIds(userId);
+  return userId !== null;
+}
+
 async function resolveAuthed(): Promise<boolean> {
   if (!getSupabaseEnv()) return false;
   try {
@@ -57,7 +67,7 @@ async function resolveAuthed(): Promise<boolean> {
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    return Boolean(session);
+    return applySession(session);
   } catch {
     return false;
   }
@@ -103,7 +113,7 @@ async function loadFavorites(
     if (token !== loadToken) return;
 
     if (remoteIds !== null) {
-      writeFavoriteIds(remoteIds);
+      writeFavoriteIds(remoteIds, userId ?? undefined);
       setSnapshot({ favoriteIds: remoteIds });
       return;
     }
@@ -132,7 +142,7 @@ function start(): void {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      const authed = Boolean(session);
+      const authed = applySession(session);
       setSnapshot({ isAuthed: authed });
       await loadFavorites(authed);
     } catch {
@@ -143,7 +153,7 @@ function start(): void {
   })();
 
   supabase.auth.onAuthStateChange((event, session) => {
-    const authed = Boolean(session);
+    const authed = applySession(session);
     setSnapshot({ isAuthed: authed });
     void loadFavorites(authed, { force: event === 'SIGNED_IN' });
   });
@@ -250,5 +260,6 @@ export function __resetFavoritesStoreForTests(): void {
   started = false;
   loadToken = 0;
   loadedAuthed = null;
+  userId = null;
   listeners.clear();
 }

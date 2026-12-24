@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { Button } from '@/components/ui/button';
 import { RubberbandScroll } from '@/components/ui/RubberbandScroll';
 import { ListListingCard } from '@/components/listings/ListListingCard';
 import {
   FAVORITES_CHANGE_EVENT,
+  claimFavoriteIds,
   pruneMissingFavoriteIds,
   readFavoriteIds,
 } from '@/lib/favorites/storage';
@@ -16,15 +18,16 @@ import type { ListingRow } from '@/lib/listings/types';
 import { createClient } from '@/lib/supabase/client';
 import { useMessages } from '@/lib/i18n/useMessages';
 
+/** Longer than this counts as failed, so that the page never waits for good. */
+const LOAD_TIMEOUT_MS = 20_000;
+
+/** Throws when the account's favourites cannot be read: the ids on the device may be older, or another person's. */
 async function fetchFavoriteIds(isAuthed: boolean): Promise<string[]> {
-  if (isAuthed) {
-    const response = await fetch('/api/favorites');
-    if (response.ok) {
-      const data = (await response.json()) as { listingIds?: string[] };
-      return data.listingIds ?? [];
-    }
-  }
-  return readFavoriteIds();
+  if (!isAuthed) return readFavoriteIds();
+  const response = await fetch('/api/favorites', { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`favorites ${response.status}`);
+  const data = (await response.json()) as { listingIds?: string[] };
+  return data.listingIds ?? [];
 }
 
 export function FavoritesPageClient() {
@@ -32,6 +35,10 @@ export function FavoritesPageClient() {
 
   const [listings, setListings] = useState<ListingRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
+  const latestLoad = useRef(0);
+  /** Whose list is on the screen; undefined before the first one. */
+  const shownFor = useRef<string | null | undefined>(undefined);
   const [isAuthed, setIsAuthed] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
 
@@ -39,50 +46,51 @@ export function FavoritesPageClient() {
     setListings((prev) => prev.filter((listing) => listing.id !== listingId));
   }, []);
 
-  const loadFavorites = useCallback(async (authed: boolean) => {
-    const ids = await fetchFavoriteIds(authed);
-    if (ids.length === 0) {
+  const loadFavorites = useCallback(async (session: Session | null) => {
+    const load = ++latestLoad.current;
+    const userId = session?.user.id ?? null;
+    claimFavoriteIds(userId);
+    setIsAuthed(userId !== null);
+    if (shownFor.current !== undefined && shownFor.current !== userId) {
+      // Another person: their predecessor's list goes at once.
+      shownFor.current = undefined;
       setListings([]);
+      setLoaded(false);
+    }
+    try {
+      const ids = await fetchFavoriteIds(userId !== null);
+      const rows = ids.length === 0 ? [] : await fetchListingsByIdsClient(ids, AbortSignal.timeout(LOAD_TIMEOUT_MS));
+      if (load !== latestLoad.current) return;
+      if (userId === null) {
+        pruneMissingFavoriteIds(ids, rows.map((row) => row.id));
+      }
+      shownFor.current = userId;
+      setListings(rows);
+      setError(false);
+    } catch {
+      if (load !== latestLoad.current) return;
+      // A list this person already sees stays.
+      setError(shownFor.current === undefined);
+    }
+    setLoaded(true);
+  }, []);
+
+  const reload = useCallback(async () => {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await createClient().auth.getSession();
+    if (sessionError) {
+      // An expired session that cannot be renewed offline: signed in or not is unknown, so this is no empty list.
+      setError(shownFor.current === undefined);
       setLoaded(true);
       return;
     }
-
-    try {
-      const rows = await fetchListingsByIdsClient(ids);
-      if (!authed) {
-        pruneMissingFavoriteIds(ids, rows.map((row) => row.id));
-      }
-      setListings(rows);
-    } catch {
-      // E5 backstop: fall back to empty state without broken layout
-      setListings([]);
-    } finally {
-      setLoaded(true);
-    }
-  }, []);
+    await loadFavorites(session);
+  }, [loadFavorites]);
 
   useEffect(() => {
-    const supabase = createClient();
-
-    const init = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const authed = Boolean(session);
-      setIsAuthed(authed);
-      await loadFavorites(authed);
-    };
-
-    void init();
-
-    const reload = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const authed = Boolean(session);
-      setIsAuthed(authed);
-      await loadFavorites(authed);
-    };
+    void reload();
 
     const onFavoritesChange = () => {
       const ids = new Set(readFavoriteIds());
@@ -90,20 +98,22 @@ export function FavoritesPageClient() {
       void reload();
     };
     window.addEventListener(FAVORITES_CHANGE_EVENT, onFavoritesChange);
+    const onOnline = () => void reload();
+    window.addEventListener('online', onOnline);
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const authed = Boolean(session);
-      setIsAuthed(authed);
-      void loadFavorites(authed);
+    } = createClient().auth.onAuthStateChange((event, session) => {
+      // `reload` above covers the first one, which cannot tell a failed renewal from being signed out.
+      if (event !== 'INITIAL_SESSION') void loadFavorites(session);
     });
 
     return () => {
       window.removeEventListener(FAVORITES_CHANGE_EVENT, onFavoritesChange);
+      window.removeEventListener('online', onOnline);
       subscription.unsubscribe();
     };
-  }, [loadFavorites]);
+  }, [loadFavorites, reload]);
 
   const syncBanner = !isAuthed && listings.length > 0 ? (
     <div className="mb-space-md flex flex-wrap items-center justify-between gap-space-sm rounded border border-outline-variant bg-surface-container px-space-md py-space-sm">
@@ -118,6 +128,17 @@ export function FavoritesPageClient() {
     return (
       <main className="flex h-full items-center justify-center px-gutter">
         <p className="text-body-md text-on-surface-variant">{messages.list.refreshing}</p>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="flex flex-col items-center gap-space-md px-gutter py-space-xl text-center">
+        <p className="text-body-md text-on-surface-variant">{messages.favorites.loadError}</p>
+        <Button type="button" variant="secondary" onClick={() => void reload()}>
+          {messages.favorites.retry}
+        </Button>
       </main>
     );
   }
