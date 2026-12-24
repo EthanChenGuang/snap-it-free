@@ -10,11 +10,12 @@
 | session_01X342smXi9u39D9Jo4hjPMv | reviewer | review/contact-assistant-landing | 3841fcadddeab04b6d2992b30518e4a6198764fa | prompt | owner click, then its report |
 | session_01X342shjZvE5oE65EZkk86M | reviewer | review/feed-timeout | 75e49733f9f214debc7a7ff797da9edd362003f6 | archived, verdict merge | train 2 |
 | session_01X342smGDjUz4X6pwJtSgoT | reviewer, train builder | ci/merge-train-1 | 2480b73a4d91f960337a49d77d59afced959cf4b | done, PR 17 verified | owner approval |
-| session_01X342shRdfqUXZorfhymLUy | executor | exec/post-form-fixes | 954c5b9c8de2e7d2d6c04670cc4f6b49708290e4 | done, verified, for train 2 | archive once idle |
-| session_01X342sjHPP4ib7mvnNZRtfW | planner | plan/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | passed with edits N1 to N5 | edited head, then parts A and B |
+| session_01X342shRdfqUXZorfhymLUy | executor | exec/post-form-fixes | 954c5b9c8de2e7d2d6c04670cc4f6b49708290e4 | archived, for train 2 | none |
+| session_01X342sjHPP4ib7mvnNZRtfW | planner | plan/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | done, verified, head f74898ecd06e8e5f5bae672b47d414593b44517f | archive once idle |
 | session_01X342sjcjDbB1k2w6xbtkyD | executor | exec/feed-retry | 75e49733f9f214debc7a7ff797da9edd362003f6 | done, verified | review |
-| session_01X342si4iMKHsUZoXY4KFMZ | plan checker | review/onboarding-funnel-plan | 5335fe3d0180c7a760187ad265c4606cc90c54db | reported: pass | archive once idle |
+| session_01X342si4iMKHsUZoXY4KFMZ | plan checker | review/onboarding-funnel-plan | 5335fe3d0180c7a760187ad265c4606cc90c54db | archived, reported: pass | none |
 | session_01X342siN8qmKFj2QBkTCz1p | reviewer | review/feed-retry | 34f3e70b0826b61bb3d3982166e579d1477e6dad | started | its report |
+| session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | started | its report, then reviewer |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. Next free: 050.
 
