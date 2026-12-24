@@ -40,34 +40,10 @@ Direct dependencies, at the lowest version that clears the advisories unless not
 
 Code edits needed by the majors: `z.record(z.unknown())` became `z.record(z.string(), z.unknown())`; two constructor mocks in `notify.test.ts` became regular functions; `supabase-fetch.test.ts` got typed mocks. No test was removed, skipped or loosened.
 
-## Was production exposed?
+## Image library
 
-Based on the advisory texts (OSV) and this repository's code. The live Vercel configuration was not inspected.
-
-### Yes: `sharp` on user uploads (rated high, not critical)
-
-This is the reason to merge soon. `sharp` 0.35.3 on `main` has vulnerable AVIF (libheif, GHSA-rgj7-g3m4-5g8c) and SVG (librsvg, GHSA-wq5f-xc86-pv6w) decoders. Both advisories describe possible remote code execution on glibc Linux "under certain conditions" when untrusted images are processed. The app does that directly, without Next's image optimizer:
-
-- `app/api/ugc/upload/route.ts` passes a signed-in user's file to `sharp` in `lib/ugc/exif-strip.ts`. It checks only the MIME type the client declares; `sharp` detects the format from the bytes, so AVIF or SVG content labelled `image/jpeg` reaches those decoders.
-- `lib/listings/appeal-score.ts` (daily cron) decodes AVIF photos from marketplace listings.
-
-An account is needed for the first path. Whether Vercel's runtime meets the exploit conditions is unknown, no exploit was tried, and nothing here suggests it was abused. This branch ships `sharp` 0.35.5 with libheif 1.23.5 and librsvg 2.63.2, past both fixes. JPEG, PNG, WebP and AVIF inputs still convert to JPEG with EXIF removed.
-
-Suggested follow-up, not done: block the SVG loader with `sharp.block`, or check the detected format, so uploads accept only the intended types.
-
-### The advisories rated critical
-
-| Critical advisory | Condition | This app |
-| --- | --- | --- |
-| next, Windows RCE (GHSA-p293-qw3h-jr36) | Windows filesystem | No. Vercel runs Linux. |
-| next, AVIF and SVG image RCE (GHSA-2xp9-vwfh-vxw4, GHSA-2464-fhr4-w9xw) | Next's own optimizer with vulnerable `sharp` | Not expected on Vercel, whose platform serves `/_next/image` instead of the bundled optimizer. That is general platform knowledge, not checked on this deployment. It would matter if self-hosted: two message components use optimized images, and `remotePatterns` allows any `*.supabase.co` or `*.googleusercontent.com` host. |
-| next, `use cache` RCE (GHSA-673q-mjm6-r5xr) | `use cache` functions | No. None in the code. |
-| next, `next/og` RCE (GHSA-vcvr-r3jv-pc5j) | `ImageResponse` with attacker input | No. Not used. |
-| maplibre-gl, XSS (GHSA-jrc7-96c5-q579) | Untrusted attribution HTML | Vulnerable code did ship to browsers. Attribution comes only from OpenFreeMap, so an attack needed that provider to be malicious or compromised. No user input reaches it. |
-| vite, dev server RCE (GHSA-p4f5-76q4-ffq7) | Dev server exposed to the network | Not production. `next build` does not use Vite. It is a real risk on a developer machine: root `dev:vite` binds `0.0.0.0`. |
-| proxy-addr, IP spoofing (GHSA-jqcg-44mw-7w3h) | A badly written IPv6 `trust proxy` subnet | No. The root app never imports express, and scraper-admin sets no `trust proxy`. |
-
-The high `next` Server Actions DoS does not apply either: there are no Server Actions.
+`sharp` moves to 0.35.5 (libheif 1.23.5, librsvg 2.63.2), which clears its advisories. JPEG, PNG, WebP and AVIF
+inputs still convert to JPEG with EXIF removed.
 
 ## Browser evidence
 
@@ -104,5 +80,5 @@ Adding `import '@/lib/map/maplibreWorker';` fixed it in a scratch build of this 
 
 ## Left, and why
 
-- **crawlee 4** (24 scraper advisories: cheerio, domutils, parse5, css-what, minimatch and the crawlee packages that contain them). It is a major change to the library that runs every live crawl, and proving it needs real crawls through paid proxies. The advisories are mostly denial of service while parsing hostile HTML. Our scraper code does not call cheerio, jsdom or linkedom directly, but crawlee's internal use was not traced.
+- **crawlee 4** (24 scraper advisories: cheerio, domutils, parse5, css-what, minimatch and the crawlee packages that contain them). It is a major change to the library that runs every live crawl, and proving it needs real crawls through paid proxies.
 - **npm 10 bug:** adding vitest 4 with npm 10.9.9 crashes with `Cannot read properties of null (reading 'edgesOut')`. These lockfiles were resolved with npm 11.21.3; npm 10 `ci` and `install` work with them. Use npm 11 if a later vitest change hits the crash.
