@@ -3,13 +3,13 @@
 | Session | Role | Branch | Base sha | State | Waiting for |
 |---|---|---|---|---|---|
 | session_01X342skNaw8VZEMUSikTeKv | executor | exec/ci-checks | 2480b73a4d91f960337a49d77d59afced959cf4b | archived, verified, for train 1 | train 1 |
-| session_01X342shfUMVpqEQULAqwujy | executor | exec/contact-assistant-landing | 2480b73a4d91f960337a49d77d59afced959cf4b | re-check passed; adding one privacy sentence | new head, then train 2 |
+| session_01X342shfUMVpqEQULAqwujy | executor | exec/contact-assistant-landing | 2480b73a4d91f960337a49d77d59afced959cf4b | done, verified, head 7afcb9945470e45f01854f5d2c7ccb4e9d07e33c | in train 2; owner on privacy text |
 | session_01X342smEzKVpwxkYL7VVa45 | executor | exec/feed-timeout | 2480b73a4d91f960337a49d77d59afced959cf4b | done, reviewed, idle | train 2 |
 | session_01X342siD2Qm8cRDH2AYMymm | executor | exec/deps-security | 2480b73a4d91f960337a49d77d59afced959cf4b | done, verified, idle | review and train 1 |
 | session_01X342siU81r3kjx44U9Vts5 | executor | exec/migration-replay | cc82a43834ea94c1f3009df675af991527d92874 | archived, verified | train 2 |
 | session_01X342smXi9u39D9Jo4hjPMv | reviewer | review/contact-assistant-landing | 3841fcadddeab04b6d2992b30518e4a6198764fa | reported: merge | archive once idle |
 | session_01X342shjZvE5oE65EZkk86M | reviewer | review/feed-timeout | 75e49733f9f214debc7a7ff797da9edd362003f6 | archived, verdict merge | train 2 |
-| session_01X342smGDjUz4X6pwJtSgoT | reviewer, train builder | ci/merge-train-1 | 2480b73a4d91f960337a49d77d59afced959cf4b | done, PR 17 verified | owner approval |
+| session_01X342smGDjUz4X6pwJtSgoT | reviewer, train builder | ci/merge-train-1 | 2480b73a4d91f960337a49d77d59afced959cf4b | archived, PR 17 verified | owner approval |
 | session_01X342shRdfqUXZorfhymLUy | executor | exec/post-form-fixes | 954c5b9c8de2e7d2d6c04670cc4f6b49708290e4 | archived, for train 2 | none |
 | session_01X342sjHPP4ib7mvnNZRtfW | planner | plan/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | done, verified, head f74898ecd06e8e5f5bae672b47d414593b44517f | archived |
 | session_01X342sjcjDbB1k2w6xbtkyD | executor | exec/feed-retry | 75e49733f9f214debc7a7ff797da9edd362003f6 | fixed, verified, head fca9cd7163d808cc9975bb1c77c6558f2e625eba | archived, for train 2 |
@@ -17,6 +17,7 @@
 | session_01X342siN8qmKFj2QBkTCz1p | reviewer | review/feed-retry | 34f3e70b0826b61bb3d3982166e579d1477e6dad | reported: merge | archive once idle |
 | session_01X342sm6GSxJMRNbn4h6bp6 | executor | exec/onboarding-funnel | 3841fcadddeab04b6d2992b30518e4a6198764fa | fixing review findings | new head, then re-check |
 | session_01X342smTzASx3e7krGfEAKQ | reviewer | review/onboarding-funnel | 169d411130061a7cf01ed29d8a0add778e040ef3 | reported: merge with the flag off | re-check |
+| session_01X342si8ckSDnqxx4kuFGPB | train builder | ci/merge-train-2 | b34e21a1706ff77664bba50a6c9d3b7ddcd6b2cb | started | PR and report |
 
 Reserved migrations: 047 feed-timeout, 048 migration-replay (the paywall gate, formerly 044), 049 onboarding-funnel. Next free: 050.
 
@@ -32,3 +33,5 @@ Queue, in order:
 9. Feed error state, low: return focus to Retry after an immediate refusal; screen readers read the error text twice (review/feed-retry, findings A and B).
 10. Train 3: onboarding-funnel, after its review; 049 waits for the lawyer's answer and the owner.
 11. Tighten the authorization of the scheduled routes under app/api/cron.
+12. Admin translation retry: refuse listings posted by users (one-line source check).
+13. Privacy page: name OpenStreetMap Nominatim, which gets coordinates from /api/geo/reverse (with funnel part F and the lawyer).
