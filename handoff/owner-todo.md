@@ -12,3 +12,5 @@
 - The gate is now migration 048 (formerly 044). Never run 045 after it. No `supabase db push` before the history is checked.
 
 Funnel plan (not urgent, asked 2026-12-24 12:06Z): own counters without a banner if the lawyer confirms; marketing question after sign-in, old ticks dropped; legal name and a mailbox that is read for the privacy page; one lawyer review together with the subscription terms.
+
+Contact assistant, before train 2 (asked 2026-12-24 12:21Z): confirm that the Google project behind the Gemini key is on paid billing and has a spending or request limit; approve the privacy text once drafted; approve the real Gemini test; one signed-in pass on an iPhone. The permission prompt in the review session is resolved.
