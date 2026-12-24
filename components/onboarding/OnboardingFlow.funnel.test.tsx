@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { cleanup, click, flush, jsonResponse, render } from '@/components/test/render';
 import { FUNNEL_ENDPOINT, areFunnelMovesValid, type FunnelMode, type FunnelMove } from '@/lib/analytics/onboarding-funnel';
-import { ONBOARDING_RESUME_STORAGE_KEY } from '@/lib/paywall/onboarding-flow';
+import { ONBOARDING_RESUME_STORAGE_KEY, RESUME_TTL_MS } from '@/lib/paywall/onboarding-flow';
+import { FILTER_PREFS_STORAGE_KEY } from '@/lib/filter-prefs/storage';
 import type { AppLanguage } from '@/messages';
 import { writeFunnelOptOut } from '@/lib/analytics/onboarding-funnel-opt-out';
 import { OnboardingFlow } from './OnboardingFlow';
 import { PaywallScreen } from './PaywallScreen';
 
-const env = vi.hoisted(() => ({ user: null as null | { id: string }, push: true, emailRedirects: [] as string[] }));
+const env = vi.hoisted(() => ({ user: null as null | { id: string }, push: true, emailRedirects: [] as string[], beforeEmail: undefined as undefined | (() => void) }));
 
 vi.mock('motion/react', () => {
   const passthrough = (tag: string) => {
@@ -43,8 +44,9 @@ vi.mock('@/components/listings/FeedSearching', () => ({ FeedSearching: () => nul
 vi.mock('@/components/listings/ListingPhoto', () => ({ ListingPhoto: () => null }));
 vi.mock('@/components/shell/CompactLocaleChip', () => ({ CompactLocaleChip: () => null }));
 vi.mock('@/components/onboarding/EmailCodeSignIn', () => ({
-  EmailCodeSignIn: ({ emailRedirectTo }: { emailRedirectTo: string }) => {
+  EmailCodeSignIn: ({ emailRedirectTo, onBeforeSend }: { emailRedirectTo: string; onBeforeSend?: () => void }) => {
     env.emailRedirects.push(emailRedirectTo);
+    env.beforeEmail = onBeforeSend;
     return null;
   },
 }));
@@ -96,10 +98,10 @@ async function walkTo(target: string) {
   expect(screen()).toBe(target);
 }
 
-const saveResume = (at: string) =>
-  sessionStorage.setItem(
+const saveResume = (at: string, savedAt = Date.now()) =>
+  localStorage.setItem(
     ONBOARDING_RESUME_STORAGE_KEY,
-    JSON.stringify({ screen: at, city: 'venice', interests: ['books'], mobility: 'bike', radiusKm: 5, locationGranted: false }),
+    JSON.stringify({ savedAt, screen: at, city: 'venice', interests: ['books'], mobility: 'bike', radiusKm: 5, locationGranted: false }),
   );
 
 beforeEach(() => {
@@ -133,13 +135,23 @@ afterEach(async () => {
   Reflect.deleteProperty(navigator, 'doNotTrack');
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  sessionStorage.clear();
   window.history.replaceState(null, '', '/');
 });
 
 /** The page as a new document that the browser loaded this way. */
 const loadedBy = (type: 'reload' | 'back_forward') =>
   vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type } as unknown as PerformanceEntry]);
+
+/** The same tab loaded again: component state is gone, browser storage is not. */
+async function reload() {
+  const stored = { ...localStorage };
+  await visibility('hidden');
+  await cleanup();
+  Object.entries(stored).forEach(([key, value]) => localStorage.setItem(key, value));
+  await visibility('visible');
+  loadedBy('reload');
+  await open();
+}
 
 /** jsdom cannot navigate; everything else on location stays real. */
 function stubNavigation() {
@@ -222,7 +234,7 @@ describe('free flow', () => {
     expect(moves()).toEqual([['account', 'alerts']]);
   });
 
-  it('emailed link in a new tab: the screens restart but only moves past account count', async () => {
+  it('emailed link in another browser: the screens restart but only moves past account count', async () => {
     window.history.replaceState(null, '', '/?onboarding=resume');
     env.user = { id: 'u1' };
     await open();
@@ -237,21 +249,92 @@ describe('free flow', () => {
     expect(moves()).toEqual([['account', 'alerts'], ['alerts', 'finished']]);
   });
 
-  it('a reload past the account step does not count that step again', async () => {
+  it('emailed link in a new tab: continues from account with the answers', async () => {
+    env.user = { id: 'u1' };
+    saveResume('account');
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    await open();
+    expect(screen()).toBe('account');
+    await next();
+    await next();
+    await flush();
+    expect(moves()).toEqual([['account', 'alerts'], ['alerts', 'finished']]);
+    expect(JSON.parse(localStorage.getItem(FILTER_PREFS_STORAGE_KEY)!)).toMatchObject({ city: 'venice', categories: ['libri-riviste'], radiusKm: 5 });
+    expect(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)).toBeNull();
+  });
+
+  it('a reload before Continue keeps the step and counts it once', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('account');
+    env.user = { id: 'u1' };
+    await open();
+    await reload();
+    expect(screen()).toBe('account');
+    await next();
+    await next();
+    await flush();
+    expect(moves()).toEqual([['account', 'alerts'], ['alerts', 'finished']]);
+  });
+
+  it.each([[false], [true]])('a reload past the account step stays there and counts nothing twice (Back first: %s)', async (back) => {
     window.history.replaceState(null, '', '/?onboarding=resume');
     saveResume('account');
     env.user = { id: 'u1' };
     await open();
     await next();
-    await visibility('hidden');
-    await cleanup();
-    await visibility('visible');
-    loadedBy('reload');
-    await open();
-    await walkTo('alerts');
+    if (back) await click(document.body.querySelector('button[aria-label]'));
+    expect(screen()).toBe(back ? 'account' : 'alerts');
+    await reload();
+    expect(screen()).toBe('alerts');
     await next();
     await flush();
-    expect(moves()).toEqual([['account', 'alerts']]);
+    expect(moves()).toEqual([['account', 'alerts'], ['alerts', 'finished']]);
+  });
+
+  it('an answer changed after going Back survives a reload before the account step', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('account');
+    env.user = { id: 'u1' };
+    await open();
+    await next();
+    for (const step of ['account', 'preview', 'city']) {
+      await click(document.body.querySelector('button[aria-label]'));
+      expect(screen()).toBe(step);
+    }
+    await click([...document.body.querySelectorAll('[role="radio"]')].find((r) => r.textContent?.includes('Verona')));
+    await click(byTestId('onboarding-continue'));
+    await reload();
+    expect(screen()).toBe('alerts');
+    await next();
+    await flush();
+    expect(JSON.parse(localStorage.getItem(FILTER_PREFS_STORAGE_KEY)!).city).toBe('verona');
+  });
+
+  it("a run that started on its own does not overwrite another tab's saved answers", async () => {
+    await open();
+    saveResume('account'); // the other tab leaves to sign in
+    await next();
+    expect(JSON.parse(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)!)).toMatchObject({ screen: 'account', city: 'venice' });
+  });
+
+  it('expired answers restart the screens, and that run counts from account only', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('account', Date.now() - RESUME_TTL_MS - 1);
+    await open();
+    expect(screen()).toBe('hook');
+    expect(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)).toBeNull();
+    await visibility('hidden');
+    expect(moves()).toEqual([]);
+  });
+
+  it('a second tab that is still open does not save the answers again after the flow finished', async () => {
+    env.user = { id: 'u1' };
+    saveResume('account');
+    await open();
+    localStorage.removeItem(ONBOARDING_RESUME_STORAGE_KEY); // the other tab finished
+    await next();
+    expect(screen()).toBe('alerts');
+    expect(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)).toBeNull();
   });
 
   it('a reload while signing in continues from account without a new start', async () => {
@@ -381,6 +464,7 @@ describe('paid flow', () => {
     await visibility('hidden');
     if (how === 'loaded again') {
       await cleanup();
+      saveResume('paywall'); // cleanup() emptied the storage that a real browser keeps
       loadedBy('back_forward');
       await visibility('visible');
       await open();
@@ -412,6 +496,31 @@ describe('paid flow', () => {
     expect(moves()).toEqual([...TO_PAYWALL, ['paywall', 'already_subscribed']]);
   });
 
+  it('the feed filters are written on arrival at the paywall, before any checkout', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('paywall');
+    await open();
+    expect(JSON.parse(localStorage.getItem(FILTER_PREFS_STORAGE_KEY)!)).toMatchObject({ mode: 'city', city: 'venice', categories: ['libri-riviste'], radiusKm: 5 });
+  });
+
+  it('asking for the email on the paywall saves the answers again after a sign-out deleted them', async () => {
+    checkout = () => jsonResponse(401, {});
+    await openPaywall();
+    await click(byTestId('paywall-cta'));
+    await flush();
+    localStorage.removeItem(ONBOARDING_RESUME_STORAGE_KEY);
+    env.beforeEmail?.();
+    expect(JSON.parse(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY) ?? 'null')?.screen).toBe('paywall');
+  });
+
+  it('nothing is left for an existing subscriber', async () => {
+    stubNavigation();
+    subscription = { signedIn: true, active: true };
+    await openPaywall();
+    expect(assign).toHaveBeenCalled();
+    expect(localStorage.getItem(ONBOARDING_RESUME_STORAGE_KEY)).toBeNull();
+  });
+
   it("the paywall's emailed link says where the visitor was, and that tab counts from the paywall", async () => {
     checkout = () => jsonResponse(401, {});
     await openPaywall();
@@ -421,7 +530,6 @@ describe('paid flow', () => {
     expect(link.pathname).toBe('/auth/callback');
     expect(link.searchParams.get('next')).toBe('/?onboarding=resume&resume_step=paywall');
     await cleanup();
-    sessionStorage.clear();
     batches = [];
 
     window.history.replaceState(null, '', link.searchParams.get('next'));

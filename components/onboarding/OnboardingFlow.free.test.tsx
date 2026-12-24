@@ -103,7 +103,6 @@ beforeEach(() => {
 afterEach(async () => {
   vi.unstubAllEnvs();
   await cleanup();
-  sessionStorage.clear();
 });
 
 describe('free onboarding', () => {
@@ -168,6 +167,17 @@ describe('free onboarding', () => {
     expect(document.body.querySelector('[data-testid^="paywall"], [data-testid*="locked"]')).toBeNull();
   });
 
+  it('still finishes when browser storage is full', async () => {
+    const { onFinish } = await walkToAccount('en');
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await click(byTestId('account-skip'));
+    await flush();
+    full.mockRestore();
+    expect(onFinish).toHaveBeenCalled();
+  });
+
   it('a signed-in visitor sees Continue and no skip control', async () => {
     auth.user = { id: 'u1' };
     auth.email = 'a@b.it';
@@ -186,9 +196,9 @@ describe('free onboarding', () => {
 
   it('resume after the OAuth redirect still lands on the account step in free mode', async () => {
     window.history.replaceState(null, '', '/?onboarding=resume');
-    sessionStorage.setItem(
+    localStorage.setItem(
       ONBOARDING_RESUME_STORAGE_KEY,
-      JSON.stringify({ screen: 'account', city: 'venice', interests: ['books'], mobility: 'bike', radiusKm: 5, locationGranted: false }),
+      JSON.stringify({ savedAt: Date.now(), screen: 'account', city: 'venice', interests: ['books'], mobility: 'bike', radiusKm: 5, locationGranted: false }),
     );
     auth.user = { id: 'u1' };
     auth.email = 'a@b.it';

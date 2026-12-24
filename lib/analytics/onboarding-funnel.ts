@@ -159,7 +159,7 @@ export function countableMode(search: string): FunnelMode | null {
 
 /**
  * Starts counting this opening of the flow, or returns null when it must not be counted.
- * `savedScreen` is the step the flow resumes at in this tab, if any.
+ * `savedScreen` is the step the flow resumes at, if any.
  */
 export function startFunnelRun({
   search,
@@ -171,9 +171,11 @@ export function startFunnelRun({
   const mode = countableMode(search);
   if (!mode) return null;
 
-  // The resume address stays until the flow ends, so loading it again would count the same steps twice. Only a
-  // saved `account` is safe: it is written just before leaving to sign in.
-  if (isOnboardingResumeParam(search) && savedScreen !== 'account' && wasReloadedOrRevisited()) return null;
+  // The resume address stays until the flow ends, so loading it again would count the same steps twice. A saved
+  // `account` or `alerts` is safe: it moves on with the visitor, and is deleted when the flow ends. A saved
+  // `paywall` is not: the visitor may already have been counted as leaving for Stripe.
+  const keepsPlace = savedScreen === 'account' || savedScreen === 'alerts';
+  if (isOnboardingResumeParam(search) && !keepsPlace && wasReloadedOrRevisited()) return null;
 
   let from: 'start' | FunnelStep = 'start';
   if (savedScreen) {
@@ -181,7 +183,7 @@ export function startFunnelRun({
     if (savedScreen === 'done' || (savedScreen === 'paywall' && mode === 'free')) return null;
     from = savedScreen;
   } else {
-    // The emailed link opens a tab without saved state: the screens restart, but this run was already counted.
+    // The emailed link was opened in another browser, or too late: the screens restart, but this run was already counted.
     const resumed = onboardingResumeStep(search);
     if (resumed) from = resumed === 'paywall' && mode === 'paid' ? 'paywall' : 'account';
   }

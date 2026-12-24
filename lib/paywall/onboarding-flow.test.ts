@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   INITIAL_ONBOARDING_STATE,
   MOBILITY_RADIUS_KM,
+  ONBOARDING_RESUME_STORAGE_KEY,
+  RESUME_TTL_MS,
   canAdvance,
   canGoBack,
   clearResumeState,
@@ -145,9 +147,59 @@ describe('resume state', () => {
   });
 
   it('rejects malformed or unknown-screen payloads', () => {
+    const now = Date.now();
     expect(parseResumeState(null)).toBeNull();
     expect(parseResumeState('not json')).toBeNull();
-    expect(parseResumeState(JSON.stringify({ screen: 'nope' }))).toBeNull();
+    expect(parseResumeState('null')).toBeNull();
+    expect(parseResumeState(JSON.stringify({ savedAt: now, screen: 'nope' }))).toBeNull();
+  });
+
+  it('drops answers it does not know', () => {
+    const saved = parseResumeState(
+      JSON.stringify({
+        savedAt: Date.now(), screen: 'account', city: 'atlantis', interests: ['books', 'gold', 7], mobility: 'jet',
+      }),
+    );
+    expect(saved).toEqual({ ...INITIAL_ONBOARDING_STATE, screen: 'account', interests: ['books'] });
+  });
+
+  it('stores the step, the answers and the time, nothing else', () => {
+    const stored = JSON.parse(
+      serializeResumeState({ ...INITIAL_ONBOARDING_STATE, screen: 'account', alertsAvailable: true, withPaywall: false, contactAvailable: true }),
+    );
+    expect(Object.keys(stored).sort()).toEqual(['city', 'interests', 'locationGranted', 'mobility', 'savedAt', 'screen']);
+  });
+
+  it('expires after an hour, and a time from the future does not count', () => {
+    const raw = serializeResumeState({ ...INITIAL_ONBOARDING_STATE, screen: 'account' }, 1_000);
+    expect(parseResumeState(raw, 1_000 + RESUME_TTL_MS)).not.toBeNull();
+    expect(parseResumeState(raw, 1_001 + RESUME_TTL_MS)).toBeNull();
+    expect(parseResumeState(raw, 999)).toBeNull();
+    expect(parseResumeState(JSON.stringify({ screen: 'account' }))).toBeNull();
+  });
+
+  it('an expired or broken copy is deleted when it is read', () => {
+    for (const raw of [serializeResumeState({ ...INITIAL_ONBOARDING_STATE, screen: 'account' }, 1_000), 'not json']) {
+      localStorage.setItem(ONBOARDING_RESUME_STORAGE_KEY, raw);
+      expect(readResumeState()).toBeNull();
+      expect(localStorage).toHaveLength(0);
+    }
+  });
+
+  it('blocked or full storage never throws', () => {
+    const fail = () => {
+      throw new DOMException('no', 'QuotaExceededError');
+    };
+    const broken = { getItem: fail, setItem: fail, removeItem: fail };
+    expect(() => persistResumeState(INITIAL_ONBOARDING_STATE, broken)).not.toThrow();
+    expect(readResumeState(broken)).toBeNull();
+    expect(() => clearResumeState(broken)).not.toThrow();
+
+    const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(fail);
+    expect(() => persistResumeState(INITIAL_ONBOARDING_STATE)).not.toThrow();
+    expect(readResumeState()).toBeNull();
+    expect(() => clearResumeState()).not.toThrow();
+    blocked.mockRestore();
   });
 
   it('persists, reads and clears through storage', () => {
@@ -158,7 +210,7 @@ describe('resume state', () => {
       removeItem: (k: string) => void store.delete(k),
     };
     const state = { ...INITIAL_ONBOARDING_STATE, screen: 'account' as const, city: 'padova' as const };
-    persistResumeState(storage, state);
+    persistResumeState(state, storage);
     expect(readResumeState(storage)?.screen).toBe('account');
     clearResumeState(storage);
     expect(readResumeState(storage)).toBeNull();
@@ -274,7 +326,7 @@ describe('contact step (zh/en only)', () => {
   });
 
   it('a resume state saved before this step existed still parses', () => {
-    const old = JSON.stringify({ screen: 'account', city: 'venice', interests: ['books'], mobility: 'bike', radiusKm: 5, locationGranted: false });
+    const old = JSON.stringify({ savedAt: Date.now(), screen: 'account', city: 'venice', interests: ['books'], mobility: 'bike', radiusKm: 5, locationGranted: false });
     expect(parseResumeState(old)?.screen).toBe('account');
   });
 });

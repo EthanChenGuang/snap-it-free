@@ -48,6 +48,8 @@ type PaywallScreenProps = {
   returnPath?: string;
   /** Where the emailed link returns to, asked when it is shown; `returnPath` without it. */
   emailReturnPath?: () => string;
+  /** Onboarding only: save the answers, the visitor is leaving to sign in. */
+  onBeforeSignIn?: () => void;
   /** Onboarding only: the visitor is leaving for Stripe, or already subscribes and goes to the feed. */
   onOutcome?: (outcome: 'checkout' | 'already_subscribed') => void;
 };
@@ -82,7 +84,7 @@ function HighlightNumber({ text }: { text: string }) {
   );
 }
 
-export function PaywallScreen({ titleId, onFinish, context, source = 'locked', returnPath, emailReturnPath, onOutcome }: PaywallScreenProps) {
+export function PaywallScreen({ titleId, onFinish, context, source = 'locked', returnPath, emailReturnPath, onBeforeSignIn, onOutcome }: PaywallScreenProps) {
   const { messages, language } = useMessages();
   const copy = messages.paywall;
   const [selectedId, setSelectedId] = useState<PlanId>(DEFAULT_PLAN_ID);
@@ -138,12 +140,13 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
     onOutcome?.('already_subscribed');
     setPurchase('pending');
     markOnboardingCompleted(window.localStorage);
-    clearResumeState(window.sessionStorage);
+    clearResumeState();
     window.location.assign(urlWithoutForceParam(window.location.href));
   };
 
   const continueWithGoogle = () => {
     savePendingCheckout(window.sessionStorage, selectedId, source);
+    onBeforeSignIn?.();
     void signInWithGoogle('google');
   };
 
@@ -226,6 +229,7 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
               </Button>
               <EmailCodeSignIn
                 emailRedirectTo={`${origin}/auth/callback?next=${encodeURIComponent(emailReturnPath?.() ?? googleReturn)}`}
+                onBeforeSend={onBeforeSignIn}
                 onSignedIn={() => void subscribe()}
                 testIdPrefix="paywall-email"
               />

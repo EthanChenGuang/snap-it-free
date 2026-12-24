@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabaseEnv } from '@/lib/supabase/env';
+import { clearResumeState } from '@/lib/paywall/onboarding-flow';
 import { readFavoriteIds, writeFavoriteIds } from './storage';
 
 async function mergeLocalFavorites(): Promise<boolean> {
@@ -62,6 +63,8 @@ export function useMergeFavoritesOnLogin() {
       }
       if (event === 'SIGNED_OUT') {
         mergedRef.current = false;
+        // Not about favorites, but this listener runs on every page: the next person starts without these answers.
+        clearResumeState();
       }
     });
 

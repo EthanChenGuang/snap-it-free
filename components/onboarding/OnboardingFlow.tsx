@@ -41,6 +41,7 @@ import {
   onboardingReducer,
   persistResumeState,
   readResumeState,
+  updateResumeState,
   type IntroStep,
   type OnboardingAction,
   type OnboardingState,
@@ -218,9 +219,12 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   // Anonymous step counters; null while counting is off (see lib/analytics/onboarding-funnel.ts).
   const funnelRef = useRef<FunnelRun | null | undefined>(undefined);
 
+  // The saved copy is of this run, not of another tab's.
+  const ownsSavedCopy = useRef(false);
+
   // Resume after the account step's auth redirect (?onboarding=resume) or any stored in-flight state.
   useEffect(() => {
-    const resume = readResumeState(window.sessionStorage);
+    const resume = readResumeState();
     const isResume = isOnboardingResumeParam(window.location.search);
     const resumes = resume && (isResume || resume.screen === 'account' || resume.screen === 'alerts');
     // Decided before the first count below: a resumed run is not a new one.
@@ -228,8 +232,8 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
       funnelRef.current = startFunnelRun({ search: window.location.search, savedScreen: resumes ? resume.screen : null });
     }
     if (resumes) {
+      ownsSavedCopy.current = true;
       dispatch({ type: 'resume', state: resume });
-      clearResumeState(window.sessionStorage);
     }
   }, []);
 
@@ -274,11 +278,18 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     titleRef.current?.focus({ preventScroll: true });
   }, [state.screen]);
 
+  // A reload or the emailed link in another tab continues here, with these answers.
+  useEffect(() => {
+    // Not on `hook`: the first render is an empty `hook`, also when a saved step is about to be applied.
+    const inIntro = state.screen !== 'hook' && state.screen !== 'paywall' && state.screen !== 'done';
+    if (ownsSavedCopy.current && inIntro) updateResumeState(state);
+  }, [state]);
+
   // Paywall (and Stripe redirect): write city / interests / radius so the feed opens with them applied
-  // even if the user never hits `done` (they left for Checkout). Resume lets the return path re-apply.
+  // even if the user never hits `done` (they left for Checkout). The return path relies on this.
   useEffect(() => {
     if (state.screen !== 'paywall') return;
-    persistResumeState(window.sessionStorage, state);
+    persistResumeState(state);
     writeFilterPrefs(
       onboardingFilterPrefs(readFilterPrefs(), {
         city: state.city,
@@ -293,6 +304,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   useEffect(() => {
     if (state.screen !== 'done') return;
     markOnboardingCompleted(window.localStorage);
+    clearResumeState();
     writeFilterPrefs(
       onboardingFilterPrefs(readFilterPrefs(), {
         city: state.city,
@@ -301,7 +313,6 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
         locationGranted: state.locationGranted,
       }),
     );
-    clearResumeState(window.sessionStorage);
     window.history.replaceState(window.history.state, '', urlWithoutForceParam(window.location.href));
     onFinish();
     const pendingInstallGuide =
@@ -342,7 +353,8 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   }, [createAlertFromAnswers]);
 
   const persistForRedirect = useCallback(() => {
-    persistResumeState(window.sessionStorage, state);
+    ownsSavedCopy.current = true;
+    persistResumeState(state);
   }, [state]);
 
   const motionProps = reduceMotion
@@ -868,11 +880,12 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
         <PaywallScreen
           titleId={TITLE_ID}
           onFinish={closePaywall}
+          onBeforeSignIn={persistForRedirect}
           onOutcome={(outcome) => funnelRef.current?.end(outcome)}
           context={paywallContext}
           source="onboarding"
           returnPath={RESUME_PATH}
-          // The emailed link opens a new tab that has lost the step. Named only for a visitor who may
+          // The emailed link may open in another browser, which does not know the step. Named only for a visitor who may
           // be counted, also after a reload that is not: the new tab must not count the steps before it again.
           emailReturnPath={() =>
             countableMode(window.location.search) ? `${RESUME_PATH}&${ONBOARDING_RESUME_STEP_PARAM}=paywall` : RESUME_PATH
