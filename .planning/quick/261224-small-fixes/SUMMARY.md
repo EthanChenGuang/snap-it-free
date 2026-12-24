@@ -12,6 +12,9 @@ No database was accessed, nothing was spent, and migration 050 is not applied to
 - **Why JPEG only:** the upload route accepts JPEG, PNG and WebP, but converts all of them to JPEG before storing.
 - **Why 10 MiB and not the route's 5 MiB:** the converted file can be larger than the upload. With synthetic photos of 12
   to 48 megapixels it was up to 1.48 times as large (WebP, quality 60). A 5 MiB limit would refuse some photos that work today.
+- **Known limit:** a photo close to 5 MiB that more than doubles is refused with an upload error. That takes a WebP of very
+  low quality and very high resolution. The largest result for an accepted upload, measured in the review, was 7.2 MiB, and no realistic
+  photo above 10 MiB was found, so the limit stays.
 - **Other writers:** none. The upload route is the only code in the app, scraper and scripts that writes to storage.
   Account deletion only lists and removes files.
 - **Evidence:** the check file failed without the migration and passed with it, on a local Postgres 16 that held only the
@@ -41,6 +44,11 @@ No database was accessed, nothing was spent, and migration 050 is not applied to
   ended the run and dropped every listing after it.
 - **Changed:** the listing is logged in `scrape_rejects` as `schema_invalid: <fields>`, counted as rejected, and the batch
   continues. Other errors, such as a failed database write, still stop the run.
+- **Alert (after review):** schema failures are counted separately. If they are more than half of a run of at least 10
+  listings, the run is recorded as failed with the usual alert, and the full refresh timer is not reset. Valid listings of
+  that run stay saved. Smaller runs only record the rejects.
+- **Missing title or photo address (after review):** rejects that listing, for all four sources.
+- **Evidence for both:** 3 worker tests for the failed run and 8 batch tests for missing fields failed before the change.
 - **Evidence:** 4 tests (three Subito cases, one Vinted) failed with the schema error before the change. A fifth test
   checks that a database error still stops the run.
 
