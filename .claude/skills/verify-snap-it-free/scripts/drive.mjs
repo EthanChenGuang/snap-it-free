@@ -568,7 +568,7 @@ async function persist(browser) {
   const teaser = (await page.getByTestId('onboarding-preview').innerText()).trim();
   check(
     /\d[\d,]* free items? in Rome/.test(teaser),
-    `flag on: preview shows a real count for a non-subscriber via the 044 RPC/rows fallback: "${teaser.split('\n').find((l) => /Rome/.test(l)) ?? teaser.split('\n')[0]}"`,
+    `flag on: preview shows a real count for a non-subscriber via the 048 RPC/rows fallback: "${teaser.split('\n').find((l) => /Rome/.test(l)) ?? teaser.split('\n')[0]}"`,
   );
   await shot(page, '20-flag-on-preview-count');
   await context.close();

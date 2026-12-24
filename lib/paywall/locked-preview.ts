@@ -8,8 +8,8 @@ export type PaywallTeaser = { count: number | null; photoUrls: string[] };
 export const TEASER_PHOTO_LIMIT = 6;
 
 /**
- * Reads public.listings_paywall_teaser (migration 044). Returns null when the function is missing
- * (044 not applied yet) or fails, so callers fall back to building the teaser from listing rows.
+ * Reads public.listings_paywall_teaser (migration 048). Returns null when the function is missing
+ * (048 not applied yet) or fails, so callers fall back to building the teaser from listing rows.
  */
 export async function fetchPaywallTeaser(
   client: SupabaseClient,
@@ -29,7 +29,7 @@ export async function fetchPaywallTeaser(
   return { count: Number.isFinite(count) ? count : null, photoUrls: photoUrls.slice(0, TEASER_PHOTO_LIMIT) };
 }
 
-/** Pre-044 fallback: the same shape from listing rows, distinct photos, newest first. */
+/** Pre-048 fallback: the same shape from listing rows, distinct photos, newest first. */
 export function teaserFromListings(
   listings: readonly ListingRow[],
   count: number | null,
