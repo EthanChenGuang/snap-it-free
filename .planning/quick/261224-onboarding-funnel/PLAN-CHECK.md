@@ -1,5 +1,81 @@
 # PLAN-CHECK: onboarding funnel and marketing opt-in
 
+## Second check
+
+Checked 2026-12-24 at `825ac78c136e91a224ae601be31350edffabbd93` (branch `plan/onboarding-funnel`). The plan files were not changed.
+
+### Verdict: PASS, with two edits
+
+Parts A, B and C can start. Fix N1 before part D and N2 before part G. The other points are low.
+
+### The 13 first findings
+
+| # | State | Evidence |
+|---|---|---|
+| 1 | Resolved | `paywall_closed` counts as leaving at `paywall`. SQL refuses `finished` in paid mode (tested). Component tests cover the button, Escape and notice screens. |
+| 2 | Resolved | A link without saved state sends no `start` and counts from `account`. Component test required. |
+| 3 | Resolved | Zero-row gate in B, named log messages, a baseline and a limit. The messages exist in the code; the count message arrives with `exec/feed-timeout`. See N2 for G4. |
+| 4 | Resolved | The route checks `v` and `mode`; SQL lists steps, ends and versions. I tried every pair of 21 step names, one of them invented, in both modes: 178 accepted, as the plan says. |
+| 5 | Resolved | D depends on B. F waits for the Gemini wording, B, C and E. C names questions 1 and 2. |
+| 6 | Partly | Storage is bounded and there is an emergency deny rule. False counts and function calls are still not limited; the plan says so. Leaving out the rate-limit rule is a fair choice, since Vercel lists it as a priced feature. See N1. |
+| 7 | Resolved | Accuracy is per step reached, ±7 for free against paid, eight weeks at most. |
+| 8 | Resolved | EDPB and Garante texts now match the pages. An off switch is added, and storing that choice is a lawyer question. |
+| 9 | Resolved | Small counts are hidden in the report. The remaining exact counts in the table and the two indirect hints are disclosed and go to the lawyer. |
+| 10 | Resolved | All listed in 4.6. |
+| 11 | Resolved | The check applies the migration twice, the real route runs against local Postgres, and the address must be local. |
+| 12 | Resolved | Before-and-after query for phones; `finished_guest` left out of the comparison. |
+| 13 | Resolved | Consent proof blocks 049 until the lawyer answers. The sends and Umami notes are added. |
+
+### New findings
+
+**N1. Medium: a stranger can freeze a day's count, and the plan does not say so.**
+- **Evidence:** 20,000 posts of one full free run put all 14 rows at the cap. Locally, calling the database function directly, this took 9 seconds. A real visit after that was accepted but not counted. It lasts until midnight in Rome and can be repeated daily.
+- **What the plan says:** 4.3 says the cap limits storage, not false counts. D warns when a row reaches the cap. Neither says that real visits are then lost.
+- **In its favour:** that day is already spoiled by 20,000 false runs, so the cap adds little harm. The larger problem is that one such day spoils the 7-day and 28-day totals, and the report cannot leave it out.
+- **Fix:** state the freeze in 4.6. In D, leave out whole days that hit the cap or trigger the jump warning, show which days were left out, and allow the owner to include them. No SQL change is needed if D reads the daily rows.
+
+**N2. Medium: drop the preview proof in G4.**
+- **Evidence:** the gate in B already runs the real route with `VERCEL_ENV=preview` and unset, and requires zero rows. The only thing left is whether Vercel sets the value. [Vercel's page](https://vercel.com/docs/environment-variables/system-environment-variables) says `VERCEL_ENV` is available at build and runtime, with the value `production`, `preview` or `development`. If it is missing, the route writes nothing.
+- **Cost of keeping it:** the owner must set and remove a Preview flag. If the check were broken, the proof itself would write to the shared production database, and the service role cannot delete the row.
+- **Fix:** remove G4. Keep one read-only check that the table is empty just before G6. Require B's gate to pass on the exact commit that is released.
+
+**N3. Low: OWNER-SUMMARY.md says there is "one thing" to do after release.** PLAN.md also asks the owner to test on real phones (G8), and to look at four designs and approve the release beforehand. Add the phone test and the designs.
+
+**N4. Low: a later step change can stop counting silently.** The steps are now listed in the code and in SQL. If someone adds a step without a migration, the database refuses the whole batch, and the route still answers 204. Add a test in B that compares the steps in the code with the list in the 049 file.
+
+**N5. Low: say that `checkout` is final.** After Stripe, the browser's Back button can restore the page with its memory. If the visitor then closes the paywall, the code could send `checkout` to `paywall_closed`, and the route would refuse that batch. State that nothing is counted after an end value, and test it.
+
+### The four points you asked about
+
+- **Daily cap:** yes, a stranger can freeze counting for a day, and it is not stated (N1).
+- **Preview proof:** the local proof in B is enough; drop G4 (N2).
+- **$0 at 100,000 visitors:** acceptable. The plan and the summary both show the condition, and the plan says that 3 sends is a guess and that 15 would not fit. One addition: going over the limit on Hobby does not create a bill, but [Vercel](https://vercel.com/docs/plans/hobby) may pause the feature for up to 30 days, which would affect the whole site. On Pro, the 1.5M worst case costs at most about $0.90 in calls, plus computing time.
+- **`resume_step=paywall`:** correct. `/auth/callback` keeps the query in `next`. The old tab's run stays at `paywall`, and the new tab counts only what comes after it, so totals balance, also after a reload. The plan admits that continuing in both tabs counts twice. This link appears only when a signed-out person reaches the paywall, so it is rare.
+
+### OWNER-SUMMARY.md
+
+It is still about one page and in plain words. Prices, the lawyer condition, the 400 runs at the sign-up step and the eight weeks match PLAN.md. Only N3 needs a change.
+
+### Final owner questions
+
+| Question | Recommended answer |
+|---|---|
+| 1. Own counters, no banner, off switch on the privacy page | Yes, if the lawyer confirms |
+| 2. Ask about marketing after sign-in; old ticks are dropped | Yes |
+| 3. Collect consent now, send nothing until unsubscribe exists | Yes |
+| 4. Two new tables (049) | Yes, after the tests pass and the lawyer has answered on keeping consent proof |
+| 5. Name and mailbox on the privacy page | Real legal name or company, and a mailbox that is read |
+| 6. One lawyer review with the subscription terms | Yes, including the off switch and consent proof |
+| 7. Run free onboarding until about 400 runs reach sign-up, eight weeks at most | Yes |
+
+### Tested in this round
+
+The revised check passes alone, and after a full replay of 51 migrations (`exec/migration-replay` plus 046, 047 and 049) with the path change described in part A. Production, Vercel settings, hosted database speed and real phones were not checked. The plan's 200,000-run simulation was not repeated for the new version.
+
+---
+
+# First check
+
 Checked 2026-12-24 at `5335fe3d0180c7a760187ad265c4606cc90c54db`. PLAN.md, OWNER-SUMMARY.md and both SQL drafts were not changed.
 
 ## Verdict: FAIL, small revision needed
