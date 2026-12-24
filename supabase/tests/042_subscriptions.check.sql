@@ -49,7 +49,9 @@ reset role;
 set local role anon;
 do $$
 begin
-  assert (select count(*) from public.subscriptions) = 0, 'anon sees no rows';
+  perform 1 from public.subscriptions;
+  raise exception 'anon must not read subscriptions'; -- no right on the table, see 052
+exception when insufficient_privilege then null;
 end $$;
 reset role;
 
