@@ -2,14 +2,28 @@
 
 Branch `exec/contact-assistant-landing` = `main` `2480b73a4d91f960337a49d77d59afced959cf4b`
 + `git merge --no-ff c20c2cbe3561af63887136792234a30d6d5059f2` (head of `preview/recent-changes`), merge commit
-`a315b24215676c472bba872ef8c17bb2c5ddd934`. After the merge only this folder was added. No defect needed a code fix. Nothing was merged to `main`.
+`a315b24215676c472bba872ef8c17bb2c5ddd934`. After the merge came this folder and the review fixes below. Nothing was merged to `main`.
 
 **Read this first**
 1. **The assistant has no flag of its own.** Merging to `main` switches it on in production for zh and en users, whatever the
    onboarding and paywall flags say. So both-flags-off and paid modes do *not* stay exactly as they are on `main` (details below).
 2. **Real Gemini has still never been called.** See "Proposed live test".
-3. **The privacy page does not mention Google's AI.** Text pasted into Translate goes to Google's Gemini API; the page names Supabase,
-   Vercel and (paid builds) Stripe only. Wording is the owner's decision, best made before release.
+3. **The new privacy text needs the owner's approval.** It now names Google (Gemini API); see "Review fixes".
+4. **Google's Gemini API terms** (effective 23 March 2026, read 2026-12-24) allow only paid services for apps with users in the EEA, bar apps
+   likely to be used by under-18s, and describe the API as for professional or business purposes, "not for consumer use". The owner should
+   confirm billing is on for the key's project and that the use fits.
+
+## Review fixes (after the independent review of `3841fcadddeab04b6d2992b30518e4a6198764fa`)
+
+| Finding | Result |
+| --- | --- |
+| 1 privacy | Both `sharingBody` variants in en, it and zh name Google, what is sent and when, that it may hold the seller's details, and that only a daily count is kept; date is 24 December 2026. Nothing is said about Google's retention. A line above both translate buttons says the text goes to Google |
+| 2 cap failed open | 503 and no Gemini call when the counter errors or gives no answer |
+| 3 no overall limit, 4 no switch | Not done: owner decisions |
+| 5 blocked popup | "Open seller's page" link in the sent and copy-failed notices, only for allowed URLs |
+| 6 exception text in logs | Fixed codes: `timeout`, `network`, `bad_response`, `unparsable`, `gemini_<status>`. The rules moved to `systemInstruction`; not yet tried on the real API |
+| 7 tests that could not fail | Rewritten; the reset test was seen to fail with the reset removed. The focus test, which proved timing-sensitive, now waits for the focus change |
+| 8 copy | zh and en meanings now include "I'm interested"; the Italian is "Dove si può ritirare?". Still open: the onboarding promise when Gemini is down, and checking "Contatta" and the account note on the real seller page |
 
 ## Conflicts
 
@@ -37,12 +51,13 @@ keys. The Chinese name is 零元购 everywhere in `zh.ts`; no bare 零元 is lef
 | Extra onboarding step "contact" for zh/en, between favorites and trust (13 steps, was 12) | no | yes | **yes** |
 | Hover on default buttons and the favorites link: slight fade instead of a colour that was unreadable in dark mode | yes | yes | yes |
 | Drawer handle without an action is decorative, no longer an unnamed keyboard stop (alerts, messages and filter sheets) | yes | yes | yes |
+| Privacy page names Google (Gemini API), new date | yes | yes | yes |
 
-Unchanged: Italian users, Vinted/Wallapop/Facebook and user-posted listings, signed-out detail page, feed, prices, Terms, Privacy.
+Unchanged: Vinted/Wallapop/Facebook and user-posted listings, signed-out detail page, feed, prices, Terms; for Italian users everything but the hover, drawer and privacy rows.
 Not user-visible: `supabase/config.toml` `site_url` becomes `https://zero.laoxiang.app`; migration file 046; docs; `HANDOFF.md` (merge only).
 
 Checked by rendering 7 pages (`/`, a listing, settings, favorites, map, terms, privacy), signed out, in zh and it, on builds of both commits
-(`compare-pages.mjs`): 27 of 28 identical once the hover class, React comment markers and image loading are normalised. The one difference
+(`compare-pages.mjs`, run before the review fixes, so the privacy page differs now): 27 of 28 identical once the hover class, React comment markers and image loading are normalised. The one difference
 is the extra progress dot and step count on the paid zh first screen.
 
 ## Gates
@@ -50,7 +65,7 @@ is the extra progress dot and step count on the paid zh first screen.
 | Gate | Result |
 | --- | --- |
 | `npm ci` (root, scraper), `npm run lint` | pass |
-| `npm test` | 1028 passed, 0 failed, 0 skipped, 155 files (`main` baseline 942 in 149) |
+| `npm test` | 1042 passed, 0 failed, 0 skipped, 156 files (`main` baseline 942 in 149) |
 | `npm run build`, placeholder Supabase values | pass |
 | scraper `npm test` | 261 passed, 0 failed, 0 skipped, 41 files |
 
@@ -58,7 +73,8 @@ Two baseline builds of `main` failed once with a `next/font` Google download err
 
 ## Journeys
 
-Local production builds, Node 22, Chromium.
+Local production builds, Node 22, Chromium. `contact` was repeated after the review fixes with the same result, together with 31 one-off checks of
+the new link, the Google line and the privacy page at 320 px, all passed. The other journeys ran before the fixes, which do not touch their code.
 
 | Journey | Build | Pass | Fail | Skip |
 | --- | --- | --- | --- | --- |
@@ -119,13 +135,14 @@ Afterwards the owner does one signed-in pass on a real iPhone: copy, open the se
 - In git: revert the landing commit (`git revert -m 1 <merge>` for a merge commit, plain `git revert` for a squash). Bringing the feature back after
   reverting a merge commit means reverting the revert first.
 - Leave migration 046 in place: it is additive and the old code does not use it. No other data changes.
-- There is no switch for the assistant alone. Removing `GEMINI_API_KEY` stops only Translate, and also stops appeal scoring and the admin
+- There is no switch for the assistant alone. Setting `CONTACT_MODEL` to an invalid name and redeploying stops Translate only. Removing
+  `GEMINI_API_KEY` does too, but also stops appeal scoring and the admin
   translation retry, which share the key.
 
 ## Deferred
 
 - Owner decision: a separate on/off flag for the assistant. Not added, because it is new behaviour beyond this merge.
-- Owner decision: privacy wording for text sent to Google.
-- The daily cap is per user (200) and lets calls through if the counter fails; there is no overall daily limit on spend.
+- Owner decision: approve the privacy wording; set a quota or spending limit on the Google project.
+- The daily cap is per user (200); there is no overall daily limit on spend.
 - Italian strings for the assistant are not reviewed by a native speaker (Italian users never see them).
 - `HANDOFF.md`, `ROADMAP.md` and `STATE.md` still call `preview/recent-changes` the only working branch. `HANDOFF.md` also says to remove it before a landing PR is marked ready.
