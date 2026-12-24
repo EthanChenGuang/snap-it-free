@@ -16,3 +16,5 @@ Funnel plan (not urgent, asked 2026-12-24 12:06Z): own counters without a banner
 Contact assistant, before train 2 (asked 2026-12-24 12:21Z): confirm that the Google project behind the Gemini key is on paid billing and has a spending or request limit; approve the privacy text once drafted; approve the real Gemini test; one signed-in pass on an iPhone. The permission prompt in the review session is resolved.
 
 DONE 2026-12-24: the database permission script and PR 17.
+
+DONE 2026-12-24: 047, 050, 051, 052, PR 18 and PR 19. Open for the owner: one real translation, one test post with a photo.
