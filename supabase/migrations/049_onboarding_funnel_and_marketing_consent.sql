@@ -2,7 +2,7 @@
 -- Aggregate onboarding counters (no person, device, session or time of day) and the marketing consent ledger.
 -- Additive only. Both tables are reachable by the service role alone.
 -- All or nothing: the reference to auth.users briefly blocks sign-ins, so this gives up after 3 s of waiting.
--- After "canceling statement due to lock timeout" nothing has changed; run the whole file again.
+-- After "canceling statement due to lock timeout" nothing has changed: run `rollback;`, then the whole file again.
 begin;
 set local lock_timeout = '3s';
 

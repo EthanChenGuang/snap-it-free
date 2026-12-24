@@ -351,16 +351,6 @@ describe('startFunnelRun', () => {
     expect(startFunnelRun({ search: '', savedScreen: null })).not.toBeNull();
   });
 
-  it('knows whether it is still counting', () => {
-    const run = startFunnelRun({ search: '', savedScreen: null })!;
-    expect(run.isCounting()).toBe(true);
-    writeFunnelOptOut(true);
-    expect(run.isCounting()).toBe(false);
-    writeFunnelOptOut(false);
-    run.end('finished');
-    expect(run.isCounting()).toBe(false);
-  });
-
   it('a paywall saved by a paid build is not counted by a free one', () => {
     expect(startFunnelRun({ search: '?onboarding=resume', savedScreen: 'paywall' })).toBeNull();
   });

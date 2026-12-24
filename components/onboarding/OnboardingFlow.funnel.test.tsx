@@ -130,6 +130,7 @@ beforeEach(() => {
 afterEach(async () => {
   await cleanup();
   vi.restoreAllMocks();
+  Reflect.deleteProperty(navigator, 'doNotTrack');
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   sessionStorage.clear();
@@ -431,8 +432,23 @@ describe('paid flow', () => {
     expect(realLocation.search).toBe('');
   });
 
+  it('a reload at the paywall is not counted, but its emailed link still says where the visitor was', async () => {
+    window.history.replaceState(null, '', '/?onboarding=resume');
+    saveResume('paywall');
+    loadedBy('reload');
+    checkout = () => jsonResponse(401, {});
+    await open();
+    await click(byTestId('paywall-cta'));
+    await flush();
+    await visibility('hidden');
+    expect(moves()).toEqual([]);
+    // Otherwise the new tab would count account → paywall a second time.
+    expect(new URL(env.emailRedirects.at(-1)!).searchParams.get('next')).toBe('/?onboarding=resume&resume_step=paywall');
+  });
+
   it.each<[string, () => void]>([
     ['the flag off', () => vi.stubEnv('NEXT_PUBLIC_ONBOARDING_FUNNEL_ENABLED', '')],
+    ['Do Not Track', () => void Object.defineProperty(navigator, 'doNotTrack', { value: '1', configurable: true })],
     ['the opt-out', () => void writeFunnelOptOut(true)],
     ['a Preview build', () => vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'preview')],
   ])('with %s the emailed link does not name the step', async (_name, arrange) => {

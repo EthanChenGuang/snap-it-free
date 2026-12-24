@@ -111,7 +111,8 @@ const restName = `snapit-funnel-rest-${restPort}`;
 const psql = (sql, user = 'postgres') =>
   execFileSync('psql', ['-h', '127.0.0.1', '-p', String(dbPort), '-U', user, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAtX', '-c', sql], {
     encoding: 'utf8',
-    env: { ...process.env, PGPASSWORD: 'postgres' },
+    // An inherited PGHOSTADDR would win over the 127.0.0.1 above.
+    env: { ...process.env, PGPASSWORD: 'postgres', PGHOSTADDR: '127.0.0.1' },
   }).trim();
 const rows = () =>
   Object.fromEntries(
@@ -609,7 +610,7 @@ async function checkOff(storedWithFunnel) {
 function compare(mode, now, before) {
   const count = (list) => list.reduce((sum, r) => sum.set(r, (sum.get(r) ?? 0) + 1), new Map());
   for (const [what, keep] of [
-    ['app requests (method, address, query, body, count)', (r) => !r.includes('/_next/')],
+    ['app requests (method, address, query, body, count; link prefetches by number only)', (r) => !r.includes('/_next/')],
     // The service worker stores every build file, so the new route's own file is the one expected addition.
     ["build file requests (names without hashes, count; apart from the new route's own file)",
       (r) => r.includes('/_next/') && !r.includes('app/api/onboarding/funnel/route-HASH.js')],

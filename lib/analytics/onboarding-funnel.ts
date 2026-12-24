@@ -73,7 +73,6 @@ export type FunnelRun = {
   end: (end: FunnelEnd) => void;
   /** Sends the moves not sent yet. */
   flush: () => void;
-  isCounting: () => boolean;
 };
 
 type FunnelRunOptions = {
@@ -116,7 +115,6 @@ export function createFunnelRun({ mode, from, mayCount, send }: FunnelRunOptions
       flush();
     },
     flush,
-    isCounting: () => !over && mayCount(),
   };
 }
 
@@ -150,6 +148,15 @@ function wasReloadedOrRevisited(): boolean {
   return entry?.type === 'reload' || entry?.type === 'back_forward';
 }
 
+/** The mode to count this visit in, or null: flag off, not production, a test visit, an opt-out or a privacy signal. */
+export function countableMode(search: string): FunnelMode | null {
+  if (!isFunnelFlagEnabled() || process.env.NEXT_PUBLIC_VERCEL_ENV !== 'production') return null;
+  // `?onboarding=1` is testing.
+  if (new URLSearchParams(search).get(ONBOARDING_FORCE_PARAM) === '1') return null;
+  const mode = funnelMode();
+  return mode && mayCountHere() ? mode : null;
+}
+
 /**
  * Starts counting this opening of the flow, or returns null when it must not be counted.
  * `savedScreen` is the step the flow resumes at in this tab, if any.
@@ -161,11 +168,8 @@ export function startFunnelRun({
   search: string;
   savedScreen: OnboardingScreen | null;
 }): FunnelRun | null {
-  const mode = funnelMode();
-  if (!mode || !isFunnelFlagEnabled() || process.env.NEXT_PUBLIC_VERCEL_ENV !== 'production') return null;
-  // `?onboarding=1` is testing.
-  if (new URLSearchParams(search).get(ONBOARDING_FORCE_PARAM) === '1') return null;
-  if (!mayCountHere()) return null;
+  const mode = countableMode(search);
+  if (!mode) return null;
 
   // The resume address stays until the flow ends, so loading it again would count the same steps twice. Only a
   // saved `account` is safe: it is written just before leaving to sign in.

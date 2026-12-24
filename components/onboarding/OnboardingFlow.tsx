@@ -19,7 +19,7 @@ import { usePwaOnboarding } from '@/components/providers/PwaOnboardingProvider';
 import { CompactLocaleChip } from '@/components/shell/CompactLocaleChip';
 import { ArrowRight, SymbolIcon } from '@/components/onboarding/SymbolIcon';
 import { Button } from '@/components/ui/button';
-import { startFunnelRun, type FunnelRun } from '@/lib/analytics/onboarding-funnel';
+import { countableMode, startFunnelRun, type FunnelRun } from '@/lib/analytics/onboarding-funnel';
 import { isContactAssistantLanguage } from '@/lib/contact/templates';
 import { consumerCityLabelsFromMessages } from '@/lib/i18n/city-labels';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -872,9 +872,10 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           context={paywallContext}
           source="onboarding"
           returnPath={RESUME_PATH}
-          // The emailed link opens a new tab that has lost the step. Named only for a run that is being counted.
+          // The emailed link opens a new tab that has lost the step. Named only for a visitor who may
+          // be counted, also after a reload that is not: the new tab must not count the steps before it again.
           emailReturnPath={() =>
-            funnelRef.current?.isCounting() ? `${RESUME_PATH}&${ONBOARDING_RESUME_STEP_PARAM}=paywall` : RESUME_PATH
+            countableMode(window.location.search) ? `${RESUME_PATH}&${ONBOARDING_RESUME_STEP_PARAM}=paywall` : RESUME_PATH
           }
         />
       )}

@@ -1,5 +1,15 @@
--- Checks 049_onboarding_funnel_and_marketing_consent.sql. Throwaway local Postgres only (supabase/tests/run-local.sh).
--- Rolls back its data.
+-- Checks 049_onboarding_funnel_and_marketing_consent.sql. 
+-- DESTROYS DATA: drops both tables, with every consent record in them, and creates them again empty.
+-- Only for the throwaway container of supabase/tests/run-local.sh. It refuses any other database: the host must be
+-- 127.0.0.1 and the database must carry the marker that script sets, so a tunnel to a real project does not pass.
+\set ON_ERROR_STOP on
+\set throwaway false
+select :'HOST' = '127.0.0.1' and coalesce(current_setting('snapit.throwaway', true), '') = 'yes' as throwaway \gset
+\if :throwaway
+\else
+do $$ begin raise exception 'REFUSED: this check destroys data and this is not the throwaway database of run-local.sh'; end $$;
+\quit
+\endif
 begin;
 set local client_min_messages = warning;
 -- Guards that no call below would notice if they went missing.
