@@ -66,7 +66,7 @@ export function interestsToAlertKeyword(interests: string[]): string | null {
   return BY_KEY.get(specific[0])?.keyword ?? null;
 }
 
-/** Build the filter prefs the onboarding answers imply, layered over the current prefs. */
+/** Build the filter prefs the onboarding answers imply, layered over the current prefs. An unanswered city or interests step keeps the current value. */
 export function onboardingFilterPrefs(
   base: FilterPrefs,
   answers: { city: ConsumerCityKey | 'all' | null; interests: string[]; radiusKm: number; locationGranted: boolean },
@@ -75,7 +75,7 @@ export function onboardingFilterPrefs(
     ...base,
     mode: answers.locationGranted ? 'map' : 'city',
     city: answers.city ?? base.city ?? DEFAULT_FILTER_PREFS.city,
-    categories: interestsToSubitoSlugs(answers.interests),
+    categories: answers.interests.length > 0 ? interestsToSubitoSlugs(answers.interests) : base.categories,
     radiusKm: answers.radiusKm,
     radiusEnabled: answers.locationGranted,
   };

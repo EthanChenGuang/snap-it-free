@@ -341,7 +341,8 @@ export function PostForm() {
   }, []);
 
   const addPhotoFiles = (files: FileList | File[]) => {
-    const incoming = Array.from(files).filter((file) => file.type.startsWith('image/'));
+    // Some phones give no type; preparePhotoForUpload settles what such a file is.
+    const incoming = Array.from(files).filter((file) => !file.type || file.type.startsWith('image/'));
     if (incoming.length === 0) return;
 
     const current = photosRef.current;

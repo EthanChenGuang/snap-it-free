@@ -63,4 +63,8 @@ export function createListingSchemaForUser(userId: string) {
 export type CreateListingInput = z.infer<typeof CreateListingSchema>;
 
 export const ALLOWED_UPLOAD_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/**
+ * Per photo, on the client and in the route. Vercel refuses request bodies over 4.5 MB before the
+ * route runs, so this must stay below that with room for the multipart envelope.
+ */
+export const MAX_UPLOAD_BYTES = 4_000_000;
