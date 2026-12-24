@@ -1,0 +1,149 @@
+# Orchestrator overlay: Snap-it-free (零元购 / ZeroDollar)
+
+Project configuration for the `orchestrator` skill. It applies to the orchestrator and the sessions it starts.
+Rows marked **PENDING** have no owner answer yet; the strict value shown applies until the owner answers.
+Names of secrets only, never values. This repository is public: no personal data, no private notes.
+
+Last updated: 2026-12-24
+
+## 1. Project
+
+| Field | Value |
+|---|---|
+| `<PROJECT>` | Snap-it-free, a Next.js PWA for free second-hand listings (Subito), Supabase backend, Vercel hosting |
+| Repository | `EthanChenGuang/snap-it-free` (public) |
+| `<MAIN_BRANCH>` | `main`. **A merge to `main` deploys production.** |
+| `<OPS_BRANCH>` | `ops/orchestrator`. **PENDING**: not created; needs the owner's permission to push it |
+| `<AGENT_GUIDE>` | `CLAUDE.md`, then `HANDOFF.md` |
+| `<COMMON_BRIEF_PATH>` | `briefs/common.md` on the ops branch |
+| `<WORKFLOW_COMMANDS>` | none in Claude sessions (GSD is installed for Cursor only). Skills: `verify-snap-it-free`, `verify-subscription-sync` |
+| Plans and results | `.planning/quick/<yymmdd>-<slug>/` with `PLAN.md`, `SUMMARY.md`, `REVIEW.md`, `VERIFICATION.md`, `CHECKPOINT.md` |
+| Git host access | `gh api` (REST) only; `gh pr` and GraphQL are refused in cloud sessions |
+
+`HANDOFF.md` and `.planning/STATE.md` on `main` predate the merge of PR 10. Check their claims on the git host.
+
+## 2. Reports
+
+| Field | Value |
+|---|---|
+| `<REPORT_LANGUAGE>` | Chinese |
+| Length and cadence | short; only when something changed or the owner is needed (**PENDING**) |
+| Briefs, code, commits | English |
+
+## 3. Owner rules
+
+| Date | Rule as recorded in the repository | In practice | Source |
+|---|---|---|---|
+| 2026-11-08 | "Act autonomously. Do everything you are able to do yourself without asking the owner first" | Decide technical and design details; the approvals in §4 still apply | `CLAUDE.md` |
+| undated | "always include a direct clickable URL to the exact page" | Every owner request carries the dashboard deep link | `CLAUDE.md` |
+| 2026-11-07 | "any new or changed UI design goes through Stitch first" | Stitch project and design system are in `HANDOFF.md` §1; copy-only and data-only changes are exempt | `HANDOFF.md` |
+| 2026-11-04 | `preview/recent-changes` is "the only working branch" | **PENDING**: later work reached `main` from `claude/*` branches (PRs 11 to 16). No child is started until the owner confirms separate branches | `HANDOFF.md` |
+| 2026-11-04 | "Never push to `main`, force-push, merge, deploy to production, run remote migrations, change Vercel settings, or delete data without Guang's confirmation." | See §4 | `HANDOFF.md` |
+| undated | "do not write the EU 14-day withdrawal clause"; no free trial at launch | Leave both out | `HANDOFF.md` |
+
+These are the repository's wording, not quotes of the owner's chat messages. New owner rules go here verbatim with date and session.
+
+## 4. Authority and approvals
+
+| Action | Who decides | Approval words |
+|---|---|---|
+| Technical and design choices | orchestrator, recorded | not needed |
+| Merge to `main` (this is a production deploy) | owner, each time | **PENDING**, proposed "同意上线 <PR 链接>" |
+| Merge into a non-production branch | owner, each time (**PENDING**) | |
+| Any write or migration on the shared Supabase project | owner, each time | **PENDING**, proposed "同意执行 <脚本>" |
+| Vercel, Supabase, Stripe or Resend settings | owner, each time | |
+| Spend | owner, each time (**PENDING**) | proposed "同意花费 <金额>" |
+| Migration 044 together with `NEXT_PUBLIC_PAYWALL_ENABLED=true` | owner only; never applied by an agent session | |
+| Credentials, signatures, accepted risks, product direction | owner | |
+
+- Relay the owner's words to a child: no (**PENDING**).
+- The owner must type in the child's own session: any step the child's permission layer refuses.
+
+## 5. Spend
+
+| Field | Value |
+|---|---|
+| `<SPEND_THRESHOLD>` | USD 0: every paid run needs approval (**PENDING**) |
+| Cap | none set (**PENDING**) |
+| Paid or metered services | Gemini, OpenRouter, DataImpulse proxy, Resend, Stripe (test mode) |
+| Free tiers to respect | Vercel Hobby (100 deploys a day, daily crons, 300 s functions), Supabase Free. Every push to a branch builds a Vercel Preview, so push in batches |
+
+## 6. Secrets and shell
+
+| Field | Value |
+|---|---|
+| Never read or used | `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SERVICE_ROLE_JWT`, `SCRAPER_ADMIN_SERVICE_ROLE_KEY`, `SUPABASE_DB_PASSWORD`, `SCRAPER_SECRETS_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `VAPID_PRIVATE_KEY`, `PROXY_URL`, `FB_SESSION_JSON` (owner may shorten this list) |
+| `<SHELL_PREFIX>` | `env -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_SERVICE_ROLE_JWT -u SCRAPER_ADMIN_SERVICE_ROLE_KEY -u SUPABASE_DB_PASSWORD -u SCRAPER_SECRETS_KEY -u STRIPE_SECRET_KEY -u STRIPE_WEBHOOK_SECRET -u CRON_SECRET -u VAPID_PRIVATE_KEY -u PROXY_URL -u FB_SESSION_JSON` |
+| Usable by name | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public reads), `VERCEL_BYPASS_SECRET` (Preview tests, allowed 2026-11-05), `STITCH_API_KEY` (design) |
+| Entering a credential | platform credential form, or the settings deep link from `CLAUDE.md` |
+
+The prefix does not cover connectors: Supabase and Vercel MCP tools reach the live projects. Children use them read-only.
+
+## 7. Environments
+
+| Name | Purpose | Where | Who may write |
+|---|---|---|---|
+| production | live app | https://zero.laoxiang.app (older host https://zerodollar-blond.vercel.app) | owner approval, each time |
+| Vercel Preview | one per pushed branch | Vercel project `zerodollar`, login-protected | code: any session. **Data: shares the production database**, so no sign-ups and no data writes |
+| Supabase `wnerhajyjjmrtsdmdpzu` | the one shared database | https://supabase.com/dashboard/project/wnerhajyjjmrtsdmdpzu | owner approval, each time |
+| disposable test | migrations and RLS checks | `supabase/tests/run-local.sh` | any session, but it needs Docker, which was not running in the cloud container on 2026-12-24 |
+
+## 8. Deploy
+
+- How: a merge to `main` builds production on Vercel. The scraper runs from `main` through GitHub Actions `subito-scheduler.yml` every 12 hours.
+- Order: additive migration (approved) first, then code. 044 and the paywall flag ship together.
+- Live check: the newest `Production` deployment on the git host has the merge sha and state `success`, and the site returns 200.
+- Rollback: promote the previous deployment at https://vercel.com/chenguangregis-gmailcoms-projects/zerodollar/deployments, then revert on `main`.
+- On hold: migration 044, the paywall flag, live Stripe mode.
+
+## 9. Checks
+
+**No CI runs lint, tests or build on pull requests.** A green PR here proves only that Vercel built it. Until a CI workflow exists, a train also needs all local gates run on the exact head sha by a session other than the author.
+
+| Field | Value |
+|---|---|
+| `<CI_CHECK_COUNT>` | 1 check-run (`Vercel Preview Comments`) plus 1 commit status (`Vercel`) |
+| Allowed skips | none |
+| Merge method | merge commit |
+
+Local gates, always (measured 2026-12-24 on `main` 2480b73a4d91f960337a49d77d59afced959cf4b):
+
+| Command | Time | Result |
+|---|---|---|
+| `npm ci` | 17 s | ok |
+| `npm run lint` | 11 s | clean |
+| `npm test` | 28 s | 942 passed in 149 files |
+| `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder npm run build` | 50 s | ok |
+
+Only when touched:
+
+- `scraper/` → in `scraper/`: `npm ci`, then `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=placeholder npm test` (7 s, 261 passed)
+- UI or onboarding → `verify-snap-it-free` skill
+- Stripe sync, webhook, checkout return → `verify-subscription-sync` skill
+- `supabase/migrations/` → `supabase/tests/run-local.sh`
+
+Traps: without the placeholder values, the build stops at `/admin/billing` and 5 scraper test files fail to load. The build rewrites the tracked `public/sw.js`; restore it with `git checkout -- public/sw.js`.
+
+## 10. Sessions and models
+
+| Role | Model | Fallback |
+|---|---|---|
+| Code, fixes, debugging, review, verification, trains | opus (**PENDING**) | sonnet |
+| Planning, research, design | opus (**PENDING**) | sonnet |
+| Chores | sonnet (**PENDING**) | haiku |
+
+| Field | Value |
+|---|---|
+| `<MAX_PARALLEL_SESSIONS>` | 2 (**PENDING**, proposed 4) |
+| `<SELF_CHECK_MINUTES>` | 30 |
+| Branch names | `plan/`, `exec/`, `review/`, `verify/`, `chore/`, `ci/merge-train-<N>` |
+
+## 11. Project rules every child must know
+
+- Never show watermarked listing photos: only `*-new-*` card presets (`lib/listings/subito-photo-url.ts` and its guard test).
+- Listing images stay hot-linked. Call out anything that would make us host images.
+- Do not revive AI cutouts or featured picks (`claude/featured-picks`); the owner rejected them.
+- No invented reviews, counts, scarcity or discounts. Every number shown comes from real data or real prices.
+- User-facing copy exists in `messages/en.ts`, `it.ts` and `zh.ts`; change all three.
+- Migration numbers: 045 is the last on `main`; 046 is used on `preview/recent-changes` and already applied to the shared database. Next free: 047, reserved by the orchestrator.
+- Not edited by children: `CLAUDE.md`, `HANDOFF.md`, `.claude/rules/`, `.claude/skills/orchestrator/`, applied migrations.
