@@ -14,7 +14,6 @@ do $$ declare u uuid:='00000000-0000-0000-0000-0000000000a1'; i int; begin
  perform public.record_onboarding_moves(1::smallint,'free','[["start","hook"],["hook","how"]]');
  perform public.record_onboarding_moves(1::smallint,'free','[["start","hook"],["start","hook"]]');
  assert (select runs from public.onboarding_funnel_daily where to_step='hook')=2,'hook 2';
- assert (select sum(runs) from public.onboarding_funnel_report(current_date-1,current_date+1))=3,'report';
  begin perform public.record_onboarding_moves(1::smallint,'free','[]'); raise exception 'bad'; exception when invalid_parameter_value then null; end;
  begin perform public.record_onboarding_moves(1::smallint,'free','[["Start 1","x"]]'); raise exception 'bad'; exception when check_violation then null; end;
  -- One bad move refuses the whole call: free paywall, backwards, start past hook, unknown end, wrong mode end, unknown mode or version.
@@ -41,7 +40,7 @@ end $$;
 reset role;
 do $$ declare r text; q text; begin foreach r in array array['anon','authenticated'] loop
  foreach q in array array['select 1 from public.onboarding_funnel_daily','select 1 from public.marketing_consent_events',
-  'select public.record_onboarding_moves(1::smallint,''free'',''[["start","hook"]]'')','select * from public.onboarding_funnel_report(current_date,current_date)',
+  'select public.record_onboarding_moves(1::smallint,''free'',''[["start","hook"]]'')',
   'select public.set_marketing_consent(''00000000-0000-0000-0000-0000000000a1'',true,''v'',''it'',''settings'')'] loop
   execute 'set local role '||r;
   begin execute q; raise exception 'allowed % %',r,q; exception when insufficient_privilege then null; end;

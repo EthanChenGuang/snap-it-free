@@ -45,7 +45,7 @@ Sources:
 
 **Why own counters.** They answer the question, cost nothing extra, and are the only option where no visitor hash is ever computed. The price is that we cannot see unique people, returning people, time per step or traffic source.
 
-**Capacity.** A visit sends once each time the page is hidden with new moves. We assume about 3 sends; nobody has measured it, and the limit is 15. At 100,000 visitors that is about 300,000 function calls, or 1.5M at worst. Hobby includes 1M a month for the whole site, so the worst case would not fit. On Pro, [extra calls cost $0.60 per million](https://vercel.com/docs/functions/usage-and-pricing). Check real use after launch.
+**Capacity.** A visit sends once each time the page is hidden with new moves. We assume about 3 sends; nobody has measured it, and the limit is 15. At 100,000 visitors that is about 300,000 function calls, or 1.5M at worst. Hobby includes 1M a month for the whole site, so the worst case would not fit. Going over on Hobby creates no bill, but [Vercel may pause the feature for up to 30 days](https://vercel.com/docs/plans/hobby), which would affect the whole site. On Pro, [extra calls cost $0.60 per million](https://vercel.com/docs/functions/usage-and-pricing), so 1.5M cost at most about $0.90, plus computing time. Check real use after launch.
 
 **Database load.** Tested in a throwaway local Postgres on the first draft: 8 clients all updating the same 15 rows ran 43,236 calls in 15 s, 2.8 ms on average, no failures. The reviewer's 60 clients averaged 27 ms, also without failures. Hosted Supabase was not measured. The checks in the table accept at most 178 different rows a day, so even a flood adds at most 64,970 rows and about 7 MB a year per flow version. The feed's timeouts came from full reads of `listings` (`exec/feed-timeout`), which this never touches.
 
@@ -80,6 +80,7 @@ One kind of event: **a run moved forward from its furthest step to a later one**
 - **Left at step S = moves into S minus moves out of S**, where `paywall_closed` does not count as a move out. Runs started = moves into `hook`. Going back and forth adds nothing.
 - In paid mode the flow can only end from the paywall, so `finished` never occurs there.
 - Checked with 200,000 random runs on the real reducer, in both modes, with back, skip, missing push, Italian, and 32,226 continuations in a new tab from the sign-in email: totals always balanced, and each run left at one step or had one end. This models the components' behaviour; part B must test the components themselves.
+- **Every end value is final.** After it, nothing more is counted for that run, even if the browser's Back button restores the page from Stripe and the visitor then closes the paywall.
 - No separate skip event is needed: a move from a value step before `city` straight to `preview` is a skip.
 - Completed purchases are **not** funnel events. Read them from `subscriptions`. `checkout` means "went to Stripe", never "paid".
 
@@ -98,14 +99,14 @@ One kind of event: **a run moved forward from its furthest step to a later one**
 
 - Return 204 without writing unless `VERCEL_ENV === 'production'` and the flag is on. **This is what keeps previews out of the shared database.** The browser check is only the first barrier.
 - **Reject any `v` other than the current constant and any `mode` that does not match the build.** Also reject bodies over 2 KB, unknown steps, more than 16 moves, moves that do not go forward or do not chain, and requests whose `Sec-Fetch-Site` is present and not `same-origin` (easy to fake, so only a first filter).
-- **Abuse:** the table refuses unknown steps, wrong ends, backward moves and versions outside 1 to 20, and each row stops at 20,000 a day. That is about six times the starts expected per day at 100,000 visitors a month. This limits storage, not false counts or function calls.
+- **Abuse:** the table refuses unknown steps, wrong ends, backward moves and versions outside 1 to 20, and each row stops at 20,000 a day. That is about six times the starts expected per day at 100,000 visitors a month. This limits storage, not false counts or function calls, and it lets a stranger freeze a day's count (4.6).
 - **No Vercel rate-limit rule.** [Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/usage-and-pricing) lists rate limiting under priced features. Its [limits table](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) includes one rule and 1M allowed requests on Hobby, but does not call it free, and Pro is usage-based. In a real attack, switch the flag off, or add a plain deny rule for this path: the same page says custom rules are free on all plans.
 - Call `record_onboarding_moves` with the service role and a 2 s limit. On error, log the error message only, never the body, and still return 204.
 - Never read or log the IP, user agent, cookies or session in this route. Steps travel in the body, never in the address, because addresses appear in hosting logs.
 
 ### 4.4 Data model (`049-draft.sql`)
 
-`onboarding_funnel_daily`: `day` (Rome date), `flow_version`, `mode`, `from_step`, `to_step`, `runs`; primary key on the first five. No other columns. RLS on, no policies, no access for `anon` or `authenticated`. The service role can read it, and can write only through the function. Constraints list the allowed steps, their order and the ends allowed in each mode.
+`onboarding_funnel_daily`: `day` (Rome date), `flow_version`, `mode`, `from_step`, `to_step`, `runs`; primary key on the first five. No other columns. RLS on, no policies, no access for `anon` or `authenticated`. The service role can read it, and can write only through `record_onboarding_moves`. There is no report function: part D reads the daily rows, because it must be able to leave out single days. Constraints list the allowed steps, their order and the ends allowed in each mode.
 
 ### 4.5 What it must not collect
 
@@ -125,6 +126,7 @@ Language is excluded because the app reads it from device storage. **Two things 
 - If the same person continues in both the old tab and the email's new tab, later moves count twice.
 - A production test with `?onboarding=1` sends nothing, but after Google sign-in it returns as `resume` and its later moves count. Do not sign in during such a test.
 - Anyone can post fake moves. They can distort totals but cannot read anything.
+- **A stranger can freeze a day's count.** About 20,000 fake runs fill every row to the cap; the reviewer did it locally in 9 seconds by calling the database function directly. Real visits are then accepted but not counted until midnight in Rome, and this can be repeated daily. That day is already spoiled by the fake runs, so the report leaves such days out (part D).
 
 **Small numbers**
 - The report shows counts from 1 to 9 as "fewer than 10", and hides percentages below 100 runs. The raw table still holds exact counts, so on a quiet day the owner could match one to a sign-up by time.
@@ -228,9 +230,10 @@ Start all code parts from the release that contains `3841fcadddeab04b6d2992b3051
 - **Read:** `lib/paywall/onboarding-flow.ts`, `lib/paywall/gate.ts`, `lib/supabase/service.ts`.
 - **Write:** `lib/analytics/onboarding-funnel.ts` (steps, end values, version, pure "furthest step" function, sender), `lib/analytics/onboarding-funnel-opt-out.ts` and tests; `lib/paywall/gate.ts` (`resume_step`); `app/api/onboarding/funnel/route.ts`; `components/onboarding/OnboardingFlow.tsx`; `components/onboarding/PaywallScreen.tsx` (report `checkout` only when Stripe's address is returned, and `already_subscribed`, both only for `source === 'onboarding'`; `resume_step` in the email link); `.env.example`.
 - **Flag:** `NEXT_PUBLIC_ONBOARDING_FUNNEL_ENABLED`, off unless `true`, read as a literal by browser and server.
+- **Step list test:** compare the steps, their order and the end values in the code with the lists in the 049 file, and fail on any difference. Otherwise a new step without a migration makes the database refuse whole batches while the route still answers 204.
 - **Unit tests:** the random-run check of 4.1 with a fixed seed; nothing sent for preview, local, flag off, `?onboarding=1`, opt-out or privacy signals; no cookies on the request; the route refuses every bad case in 4.3, including wrong `v` and `mode`; body never logged; the flow still works when the request fails.
-- **Component tests** (the simulation cannot see these): the paywall's close button, Escape and notice button each give `paywall_closed`; `checkout` and `already_subscribed`; "Not now"; Italian; no push; resume with saved state; **email link without saved state**, from the account step and from the paywall.
-- **Database gate:** run the real route against local Postgres with 049 behind a local PostgREST, so a wrong function name or argument fails. With `VERCEL_ENV=preview`, and again with it unset: **zero rows**. With `production`: the expected rows.
+- **Component tests** (the simulation cannot see these): the paywall's close button, Escape and notice button each give `paywall_closed`; `checkout` and `already_subscribed`; **closing the paywall after `checkout`, as after the Back button from Stripe, sends nothing more**; "Not now"; Italian; no push; resume with saved state; **email link without saved state**, from the account step and from the paywall.
+- **Database gate:** run the real route against local Postgres with 049 behind a local PostgREST, so a wrong function name or argument fails. With `VERCEL_ENV=preview`, and again with it unset: **zero rows**. With `production`: the expected rows. **This gate must pass on the exact commit that is released** (step G4). It is the proof that previews write nothing: [Vercel sets `VERCEL_ENV`](https://vercel.com/docs/environment-variables/system-environment-variables) at build and at runtime, and without it the route writes nothing.
 - **Browser check:** build with `VERCEL_ENV=production`, but **only** with a `127.0.0.1` database address and placeholder or local keys; the script must refuse any other address. Walk zh and it, close the tab at three different steps, compare the counts.
 - **Stop if:** it needs any device storage beyond the opt-out key, or any field listed in 4.5.
 - **Rollback:** flag off and redeploy.
@@ -243,8 +246,10 @@ Start all code parts from the release that contains `3841fcadddeab04b6d2992b3051
 ### D. Admin report
 - **Read:** `app/admin/billing/page.tsx`, `lib/admin/operator-access.ts`.
 - **Write:** `app/admin/onboarding/page.tsx`, `components/admin/OnboardingFunnelClient.tsx`, `lib/admin/onboarding-funnel.ts` and tests, `lib/admin/dashboard-links.ts`, `components/admin/admin-messages.ts` (Chinese, like the rest of admin).
+- **Reads:** the daily rows of `onboarding_funnel_daily`, in pages ordered by primary key: 28 days can exceed the 1,000 rows Supabase returns by default. Load 14 extra days for the jump check.
+- **Leaves out whole days** on which any row reached the cap or the jump warning fired. It lists the days left out and why, and the owner can include them again. The 400-run target counts included days only.
 - **Shows:** last 7 or 28 full days up to yesterday; free and paid separate; one flow version at a time; per step: reached and left, with `paywall_closed` counted as left. "Went on" only when "left" is 0 or at least 10, so that a hidden count is not simply subtracted. "次打开", never "人". Counts from 1 to 9 as "少于 10". Percentages only from 100 runs reaching that step, with the margin from 4.6. The limits from 4.6. An empty state that says there is no data yet. Warnings when a step has more moves out than in, when a row hits the daily cap, and when a day has at least 50 starts and more than three times the median of the 14 days before.
-- **Tests:** arithmetic with skips, detours and every end value; hidden counts; thresholds; warnings; empty data, non-operators refused.
+- **Tests:** arithmetic with skips, detours and every end value; hidden counts; thresholds; warnings; days left out and included again; more than 1,000 rows; empty data, non-operators refused.
 - **Stop if:** it would read any other table. **Rollback:** revert the commit.
 
 ### E. Marketing opt-in
@@ -265,9 +270,9 @@ Start all code parts from the release that contains `3841fcadddeab04b6d2992b3051
 1. Owner approves and runs 049. Confirm read-only that both tables exist and are empty.
 2. Release A to F with the funnel flag off. Merging deploys production, so the owner approves it.
 3. Check the live privacy page and its switch.
-4. **Preview proof:** open onboarding on a Preview with the flag on for Preview only, walk a few steps without signing in, **and post one valid body directly to the Preview's `/api/onboarding/funnel`** (the browser code sends nothing on previews, so only this tests the server's check), then confirm that `select count(*) from public.onboarding_funnel_daily` is still 0. The table cannot show where a row came from, so this only works before step 6. Remove the Preview flag afterwards.
+4. **Before go-live:** confirm that part B's database gate passed on the exact commit now running in production, and read-only that `select count(*) from public.onboarding_funnel_daily` is still 0. **If either fails, stop.** Do not test this through a Preview: a broken check would write to the shared production table, and the service role cannot delete the row.
 5. **Error baseline:** in Vercel's production [runtime logs](https://vercel.com/chenguangregis-gmailcoms-projects/zerodollar/logs), count these messages over the last hour: `[listings] getActiveListings failed`, `[listings] getActiveListingsCount failed`, `[onboarding/summary] read failed`. Hobby keeps [one hour of logs](https://vercel.com/docs/logs/runtime), so do this just before step 6.
-6. The owner sets the flag to `true` for **Production only** and redeploys.
+6. The owner sets the flag to `true` for **Production only** and redeploys the same commit.
 7. Count the same messages after one hour, and in the baseline's clock hour the next day. **Switch the flag off if either count is at least 3 and above the baseline**, or if any `[onboarding/funnel]` line contains a body.
 8. **Real phones** (not testable from a cloud session): on an iPhone, an Android phone and in WeChat's browser, at a quiet time. The owner notes today's rows in the [SQL editor](https://supabase.com/dashboard/project/wnerhajyjjmrtsdmdpzu/sql/new), opens the site in a private window, leaves at a chosen step, and runs the query again. The moves up to that step should each rise by one; another visitor at the same moment can blur this, so repeat if unclear.
    `select from_step, to_step, runs from public.onboarding_funnel_daily where day = (now() at time zone 'Europe/Rome')::date order by 1, 2;`
@@ -308,7 +313,7 @@ Report: `4cad52df1075ad9a139c781274400e27e1481a9b`. All 13 findings were accepte
 |---|---|
 | 1 | New end value `paywall_closed`, counted as leaving at `paywall`; `finished` is free mode only, enforced in SQL; component tests in B |
 | 2 | Email link without saved state: no `start`, furthest step is `account`. **Added:** the paywall's email link has the same problem and now carries `resume_step=paywall` |
-| 3 | Zero-row gate in B, preview proof in G4, named log messages, baseline and limit in G5 and G7 |
+| 3 | Zero-row gate in B on the released commit, empty-table check in G4, named log messages, baseline and limit in G5 and G7 |
 | 4 | Route checks `v` and `mode`; SQL lists steps, order, ends and versions 1 to 20. Accepted rows fall to 178 a day |
 | 5 | D depends on B; F comes after the Gemini wording, B, C and E; C's questions corrected to 1 and 2 |
 | 6 | SQL daily cap and a jump warning. No Vercel rate-limit rule, because its page does not say it is free on Hobby; a free deny rule is the emergency brake |
@@ -319,3 +324,16 @@ Report: `4cad52df1075ad9a139c781274400e27e1481a9b`. All 13 findings were accepte
 | 11 | Second application inside the check, real route against local Postgres, component tests, rising test count, local-only address |
 | 12 | Phone test compares rows before and after in SQL. No one-day view was added, because it would show "fewer than 10". Account comparison corrected |
 | 13 | Consent proof is a lawyer question that blocks 049; sends per visit marked as an assumption, 15 at worst; Umami with one property noted |
+
+## 12. Changes after the second check
+
+Report: `b8de7192f7bdbe875079a45b0bbb3bb77df87169`, passed with small edits.
+
+| # | Edit |
+|---|---|
+| N1 | 4.6 states that a stranger can freeze a day. The report leaves out capped and jump days, names them, and lets the owner include them. It reads daily rows, so the unused report function was removed from the draft SQL |
+| N2 | Preview proof removed. G4 is now a read-only empty-table check, and B's gate must pass on the released commit |
+| N3 | Owner summary lists the designs, the release approval and the phone test, not only the switch |
+| N4 | Test in B compares the steps in the code with the 049 file |
+| N5 | End values are final, with a test for Back from Stripe |
+| Hobby limit | Section 3 states the pause of up to 30 days, and about $0.90 on Pro |

@@ -13,7 +13,7 @@
 
 | 方案 | 每月 1 千 / 1 万 / 10 万访客的费用 |
 |---|---|
-| **自己计数（推荐）** | **0 / 0 / 0 美元**（10 万访客时要留意 Vercel 免费额度） |
+| **自己计数（推荐）** | **0 / 0 / 0 美元**（10 万访客时可能超出 Vercel 免费额度：不会扣钱，但网站功能可能被暂停最多 30 天） |
 | Vercel 自带统计 | 约 20 / 25 / 65 美元 |
 | PostHog | 0 / 0 / 25 美元 |
 | Plausible | 39 / 59 / 179 美元 |
@@ -33,7 +33,10 @@
 | 6. 请律师看一次，和订阅条款一起看？也要问：关闭开关是否合适，用户删号后同意记录能留多久 | 可以，合并成一次 |
 | 7. 先让免费版引导在正式网站运行，等约 400 次走到"注册"这一步，最多等 8 周，再上线收费？ | 可以。400 次时误差约 ±5 个百分点，100 次时约 ±10 |
 
-**上线后要你做一件事：** 在 Vercel 的[环境变量页](https://vercel.com/chenguangregis-gmailcoms-projects/zerodollar/settings/environment-variables)打开统计开关。到时会告诉你怎么填。
+**还需要你动手的事**
+- 上线前：看 4 个设计稿，并批准发布。
+- 上线时：在 Vercel 的[环境变量页](https://vercel.com/chenguangregis-gmailcoms-projects/zerodollar/settings/environment-variables)打开统计开关，到时会告诉你怎么填。
+- 上线后：用 iPhone、安卓手机和微信各打开一次，确认数字有变化。
 
 **另外提醒：** Vercel 免费版只允许个人或非商业使用。开始收费后很可能要升级到 Pro，每月 20 美元，和选哪个统计方案无关。[查看当前套餐](https://vercel.com/chenguangregis-gmailcoms-projects/~/settings/billing)
 

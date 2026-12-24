@@ -58,22 +58,6 @@ $$;
 revoke all on function public.record_onboarding_moves(smallint, text, jsonb) from public, anon, authenticated;
 grant execute on function public.record_onboarding_moves(smallint, text, jsonb) to service_role;
 
-create or replace function public.onboarding_funnel_report(p_from date, p_to date)
-returns table (flow_version smallint, mode text, from_step text, to_step text, runs bigint)
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select f.flow_version, f.mode, f.from_step, f.to_step, sum(f.runs)::bigint
-  from public.onboarding_funnel_daily f
-  where f.day between p_from and p_to
-  group by 1, 2, 3, 4
-  order by 1, 2, 3, 4;
-$$;
-revoke all on function public.onboarding_funnel_report(date, date) from public, anon, authenticated;
-grant execute on function public.onboarding_funnel_report(date, date) to service_role;
-
 create table if not exists public.marketing_consent_events (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
