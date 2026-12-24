@@ -1,5 +1,92 @@
 # REVIEW: contact assistant landing
 
+## Re-check of the fixes (2026-12-24)
+
+**Verdict: merge, once the owner steps below are done.** No further code change is required. This replaces the verdict of the first review, kept below unchanged.
+
+Checked: `3841fcadddeab04b6d2992b30518e4a6198764fa` to `dd104b24af4b6a30697df5ffd44a2db34999a21a` on `exec/contact-assistant-landing`, changes only.
+
+**Owner steps before the merge**
+1. Approve the privacy wording.
+2. On the Google project behind the key: confirm billing is on and a quota or spending limit is set (finding 3).
+3. Confirm the use fits Google's terms: Paid Services only for apps offered in the EEA, no apps likely to be used by under-18s, and "for professional or business purposes, not for consumer use".
+4. Approve and run the live Gemini test, now more important (new finding 9), and do one signed-in iPhone pass.
+
+### Gates on `dd104b24af4b6a30697df5ffd44a2db34999a21a`
+
+| Gate | Result |
+| --- | --- |
+| `npm run lint` | pass |
+| `npm test` (run as two shards) | 1042 passed, 0 failed, 0 skipped, 156 files |
+| scraper `npm test` (scraper and lockfiles unchanged) | 261 passed, 0 failed, 0 skipped, 41 files |
+| `npm run build`, placeholder Supabase values | pass |
+
+### Earlier findings
+
+I undid 11 pieces of the fixes, one at a time, in a throwaway copy. The matching test file failed every time.
+
+| # | Status | Evidence |
+| --- | --- | --- |
+| 1 privacy | Resolved in code; owner approval open | Text checked below. Removing Google from the zh paid text, or the line above the second translate button, fails a test |
+| 2 cap failed open | Resolved | A counter error, or an answer that is not true/false, gives 503 before any Gemini call. Undoing either half fails a test |
+| 3 no overall limit | Open, owner step | No code change, as agreed |
+| 4 no switch | Open, owner decision | No code change |
+| 5 blocked popup | Resolved | Link in both notices. Removing either link, the host check or `rel` fails a test |
+| 6 exception text in logs | Resolved | Only fixed codes and `gemini_<status>` are returned. Restoring the old catch fails 2 tests |
+| 7 tests that could not fail | Resolved | Deleting the reset now fails; making the hidden label visible fails; the toast check is gone |
+| 8 copy | Partly | Meanings and Italian fixed. Still open: the onboarding promise when Gemini is down, and "Contatta" and the account note on the real seller page |
+
+### Privacy text against the code
+
+The Google passage is identical in the free and paid variants in each language, and says the same in all three.
+
+| Statement | True? |
+| --- | --- |
+| Sent when signed in and a translate button is pressed | Yes. The route answers 401 otherwise, and nothing is sent while typing. Paid builds also need a subscription, which the text does not say; harmless |
+| The text in that field goes to Google (Gemini API), which translates it and may suggest replies | Yes. Our fixed instructions go too; they hold no personal data |
+| It can contain personal details, including the seller's | Yes |
+| Name, email or account ID are not attached | Yes. The request has only the instructions, the text and settings. If the user types their own name it is part of the text, which the previous sentence covers |
+| Text and translation are not stored | Yes: no database write, no browser storage, no logging of either |
+| Only a daily count per account is kept | Yes, in `contact_translation_usage`. It is kept until the account is deleted, which the "Your choices" section covers |
+| Google handles the text under its Gemini API terms | Matches the linked page. It makes no claim about retention, which is right |
+
+Small gaps: "Information we collect" does not mention the pasted text or the count (they are only under "Service providers"). The date is 24 December 2026; change it if the release is later.
+
+### Gemini request against Google's reference
+
+Compared with the [REST reference](https://ai.google.dev/api/generate-content) and Google's machine-readable v1beta description, revision 20261223. No live call was made.
+
+| Part | Result |
+| --- | --- |
+| `systemInstruction: { parts: [{ text }] }` | Correct: top-level `Content`, text only |
+| `contents: [{ role: 'user', parts: [{ text }] }]` | Correct |
+| `responseMimeType`, `maxOutputTokens`, schema types, `minItems`, `maxItems`, `propertyOrdering` | Correct |
+| `temperature: 0.2` | Valid, but ignored on Gemini 3.6 Flash and newer |
+| `responseSchema` | Still accepted by the description, but **deprecated**: see finding 9 |
+
+### The new link
+
+Shown only if `isAllowedExternalUrl` passes (https and the exact host list); `target="_blank"`, `rel="noopener noreferrer"`. It uses existing colour, text and spacing classes and the underline
+style already used elsewhere, with a 44 px target. No new design.
+
+### Remaining and new findings
+
+- **9. LOW (new): `responseSchema` is deprecated.** `lib/contact/translate.ts`, `generationConfig`. Google's description says "Deprecated. Use `response_format` instead", and the reference page no longer lists the field.
+  It was there before the fixes; I missed it in the first review. Appeal scoring does not use it, so nothing in production shows that it works. If Google ignored it, the prompt still asks for the JSON shape and
+  the parser rejects anything else, so users would at worst see "unavailable".
+  Fix: check it in the live test; later move to `responseFormat.text` with `mimeType` and `schema`.
+- **10. LOW for this merge, already on `main`: the privacy page is still incomplete about Google.** `lib/listings/appeal-score.ts:113-121` sends the title, category and photo of every active listing with a photo to
+  Gemini, with no filter on source, so listings that users post themselves are included. The new text names only the translate buttons, so a reader could think that is all.
+  Fix: one more sentence, or leave user-posted listings out of scoring. Good to decide while the owner is approving the wording.
+- **3 and 4 (medium):** owner decisions, as above. **8 (low):** the parts listed above.
+- **Note:** `HANDOFF.md` item 4b still says an RPC error "still fails open". That is now wrong.
+
+Not verified, as before: real Gemini, Safari, WeChat, real phones, a signed-in session, and the live state of migration 046 (the database refusal stands; not retried).
+
+---
+
+# First review (of `3841fcadddeab04b6d2992b30518e4a6198764fa`)
+
 **Verdict: merge after fixes.** No blocker and no broken path found in the code.
 
 Before the merge:
