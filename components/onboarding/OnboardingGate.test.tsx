@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, flush, render } from '@/components/test/render';
 import { FILTER_PREFS_STORAGE_KEY } from '@/lib/filter-prefs/storage';
@@ -75,6 +76,95 @@ describe.each([
   it('?onboarding=1 still forces the flow for a signed-in user', async () => {
     auth.user = { id: 'u1' };
     window.history.replaceState(null, '', '/?onboarding=1');
+    await mount();
+    expect(flow()).not.toBeNull();
+  });
+});
+
+describe.each([
+  ['free mode', { onboarding: 'true', paywall: '' }],
+  ['paid mode', { onboarding: '', paywall: 'true' }],
+])('the resume address in %s', (_name, env) => {
+  const copy = (savedAt: number) =>
+    localStorage.setItem(ONBOARDING_RESUME_STORAGE_KEY, JSON.stringify({ savedAt, screen: 'account', city: 'venice', interests: [] }));
+  const address = () => window.location.pathname + window.location.search;
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_ONBOARDING_ENABLED', env.onboarding);
+    vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', env.paywall);
+    window.history.replaceState(null, '', '/?onboarding=resume&resume_step=paywall&code=x');
+  });
+
+  it.each([
+    ['no copy', () => {}],
+    ['an expired copy', () => copy(0)],
+  ])('does not reopen a completed flow with %s, and loses only its own parameters', async (_copy, save) => {
+    markOnboardingCompleted(localStorage);
+    save();
+    await mount();
+    expect(flow()).toBeNull();
+    expect(address()).toBe('/?code=x');
+  });
+
+  it.each([
+    ['no copy (expired, or another browser)', () => {}],
+    ['a live copy', () => copy(Date.now())],
+  ])('opens an unfinished flow with %s, also when signed in with saved filters', async (_copy, save) => {
+    auth.user = { id: 'u1' };
+    localStorage.setItem(FILTER_PREFS_STORAGE_KEY, JSON.stringify({ mode: 'city', city: 'milan' }));
+    save();
+    await mount();
+    expect(flow()).not.toBeNull();
+    expect(address()).toContain('onboarding=resume');
+  });
+
+  it('continues a flow that was started again after completion', async () => {
+    markOnboardingCompleted(localStorage);
+    copy(Date.now());
+    await mount();
+    expect(flow()).not.toBeNull();
+  });
+
+  it('?onboarding=1 still forces a completed flow', async () => {
+    markOnboardingCompleted(localStorage);
+    window.history.replaceState(null, '', '/?onboarding=1');
+    await mount();
+    expect(flow()).not.toBeNull();
+    expect(address()).toBe('/?onboarding=1');
+  });
+});
+
+describe('back from Stripe in paid mode', () => {
+  // Like the feed, which is mounted before the gate and tidies the address in its own effect.
+  function Feed() {
+    useEffect(() => window.history.replaceState(null, '', '/'), []);
+    return null;
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_ONBOARDING_ENABLED', '');
+    vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', 'true');
+  });
+
+  it.each([
+    ['success', false],
+    ['pending', false],
+    ['pending', true],
+  ])('checkout=%s leaves the feed uncovered (everyVisit: %s)', async (state, everyVisit) => {
+    window.history.replaceState(null, '', `/?checkout=${state}`);
+    await render(
+      <>
+        <Feed />
+        <OnboardingGate everyVisit={everyVisit} />
+      </>,
+      'zh',
+    );
+    await flush();
+    expect(flow()).toBeNull();
+  });
+
+  it('a cancelled checkout still opens the unfinished flow', async () => {
+    window.history.replaceState(null, '', '/?checkout=cancel');
     await mount();
     expect(flow()).not.toBeNull();
   });

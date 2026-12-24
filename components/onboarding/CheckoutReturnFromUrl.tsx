@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { finishOnboardingAfterCheckout, parseCheckoutParam } from '@/lib/paywall/checkout-return';
+import { finishOnboardingAfterCheckout, isPaidCheckoutReturn } from '@/lib/paywall/checkout-return';
 
 /**
  * Stripe return: mark the flow done so the overlay does not
@@ -12,8 +12,7 @@ function CheckoutReturnFromUrlInner() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    const checkout = parseCheckoutParam(searchParams.toString());
-    if (checkout !== 'success' && checkout !== 'pending') return;
+    if (!isPaidCheckoutReturn(searchParams.toString())) return;
 
     finishOnboardingAfterCheckout(window.localStorage);
   }, [searchParams]);

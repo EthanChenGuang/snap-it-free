@@ -12,6 +12,12 @@ export function parseCheckoutParam(search: string): CheckoutParam {
   return null;
 }
 
+/** Paid, even if the subscription is not active yet. */
+export function isPaidCheckoutReturn(search: string): boolean {
+  const checkout = parseCheckoutParam(search);
+  return checkout === 'success' || checkout === 'pending';
+}
+
 /**
  * What to show after Checkout returns.
  * Unlocked → "You're in" (the feed is actually open, even if the return route said pending).
