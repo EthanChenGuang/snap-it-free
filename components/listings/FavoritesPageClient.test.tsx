@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, cleanup, click, flush, render } from '@/components/test/render';
 import { addUnsent, readFavoriteIds, writeFavoriteIds } from '@/lib/favorites/storage';
-import { __resetFavoritesStoreForTests, removeFavorite } from '@/lib/favorites/store';
+import { __resetFavoritesStoreForTests, removeFavorite, subscribeFavorites } from '@/lib/favorites/store';
 import { getMessages } from '@/messages';
 
 const mocks = vi.hoisted(() => ({
@@ -98,6 +98,18 @@ describe('FavoritesPageClient', () => {
     request.mockClear();
     await mount();
     expect(text()).toContain('card b2');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read the list twice when it is already being read', async () => {
+    let release: (r: Response) => void = () => {};
+    request.mockImplementation(() => new Promise((resolve) => (release = resolve)));
+    subscribeFavorites(() => {});
+    await settle();
+    await mount();
+    await act(async () => release(new Response('{"listingIds":["b1"]}')));
+    await settle();
+    expect(text()).toContain('card b1');
     expect(request).toHaveBeenCalledTimes(1);
   });
 

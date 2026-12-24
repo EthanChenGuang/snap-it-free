@@ -238,7 +238,7 @@ describe('a change by a signed-in person', () => {
     await vi.waitFor(() => expect(readUnsent('A')).toEqual({ [X]: false }));
     hold = null;
     release();
-    await Promise.all([first, second]);
+    expect((await Promise.all([first, second])).map((r) => r.result)).toEqual(['superseded', 'saved']);
     expect([...account('A')]).toEqual([Y]);
     expect(shown()).toEqual([Y]);
   });
@@ -350,6 +350,27 @@ describe('when the device is full', () => {
     fail.add('POST');
     expect(await toggleFavorite(X, false)).toEqual({ favorited: false, result: 'refused' });
     expect(shown()).toEqual([]);
+  });
+
+  it('a like replaces the removal that was still waiting', async () => {
+    auth.userId = 'A';
+    account('A').add(Y);
+    await open();
+    fail.add('DELETE');
+    await toggleFavorite(Y, true);
+    fillStorage();
+    expect(await toggleFavorite(Y, false)).toEqual({ favorited: true, result: 'saved' });
+    fail.clear();
+    await refreshFavorites();
+    expect(shown()).toEqual([Y]);
+    expect([...account('A')]).toEqual([Y]);
+  });
+
+  it('a like of a listing that is gone does not look saved', async () => {
+    auth.userId = 'A';
+    await open();
+    fillStorage();
+    expect(await toggleFavorite(GONE, false)).toEqual({ favorited: false, result: 'refused' });
   });
 
   it('a like without an account does not look saved', async () => {

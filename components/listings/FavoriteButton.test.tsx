@@ -62,7 +62,15 @@ it('shows what the store says once the like is done, not what was tapped', async
 });
 
 it('leaves the heart and the message to a later tap', async () => {
-  mocks.toggle.mockResolvedValue({ favorited: true, result: 'superseded' });
-  await tap();
+  const done: ((change: unknown) => void)[] = [];
+  mocks.toggle.mockImplementation(() => new Promise((resolve) => done.push(resolve)));
+  mocks.stored = true;
+  const container = await render(<FavoriteButton listingId="x" />);
+  const button = container.querySelector('button')!;
+  await click(button); // off
+  await click(button); // on
+  await click(button); // off, and not in the store yet
+  await act(async () => done[0]({ favorited: false, result: 'superseded' }));
+  expect(button.getAttribute('aria-pressed')).toBe('false');
   expect(mocks.toast).not.toHaveBeenCalled();
 });
