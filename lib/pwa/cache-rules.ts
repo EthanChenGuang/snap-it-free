@@ -18,14 +18,20 @@ export type StorageRule =
 
 export const PUBLIC_API_PATHS: readonly string[] = ['/api/geo/reverse', '/api/onboarding/summary'];
 
-/** The server sends these the same to everyone; personal parts are loaded by the browser through /api/. */
+/**
+ * The server sends these the same to everyone; personal parts are loaded by the browser through /api/.
+ * No page that redirects: another page's answer would be stored under its address and its rule.
+ */
 export const PUBLIC_PAGES: readonly string[] = [
-  '/', '/favorites', '/list', '/messages', '/post', '/privacy', '/select-location', '/settings', '/terms',
+  '/', '/favorites', '/messages', '/post', '/privacy', '/select-location', '/settings', '/terms',
 ];
 /** With the paywall on, these depend on the visitor's subscription. */
 const PAYWALLED_PAGES: readonly string[] = ['/', '/favorites'];
 /** Shows the owner fields that nobody else gets. */
 const LISTING_PAGE = /^\/listing\/[0-9a-f-]{36}$/i;
+
+/** In the address after signing in. The whole address is the key of a stored copy. */
+const SIGN_IN_SECRETS: readonly string[] = ['code', 'token', 'token_hash', 'access_token', 'refresh_token'];
 
 const STATIC_PATHS = /^\/(_next|icons|images|maplibre)\/|^\/manifest\.webmanifest$/;
 const FONT_HOSTS: readonly string[] = ['fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -38,6 +44,7 @@ export function storageRule(url: URL, sameOrigin: boolean): StorageRule {
     const isPublicPhoto = hostname.endsWith('.supabase.co') && pathname.startsWith('/storage/v1/object/public/');
     return isPublicPhoto || PUBLIC_FILE_HOSTS.test(hostname) ? 'public-file' : 'never';
   }
+  if (SIGN_IN_SECRETS.some((name) => searchParams.has(name))) return 'never';
   if (pathname.startsWith('/api/')) return PUBLIC_API_PATHS.includes(pathname) ? 'public-api' : 'never';
   if (STATIC_PATHS.test(pathname)) return 'static';
   if (LISTING_PAGE.test(pathname)) return 'if-signed-out';

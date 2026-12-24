@@ -54,6 +54,20 @@ describe('pages', () => {
     expect(read(file!)).not.toMatch(PERSONAL);
   });
 
+  // The answer would be another page's, stored under this address and this address's rule.
+  it.each(PUBLIC_PAGES)('%s does not send the visitor elsewhere', (page) => {
+    expect(read(pages.find((candidate) => address(candidate) === page)!)).not.toMatch(/redirect\(/i);
+  });
+
+  it('does not store an address with a sign-in code or token', () => {
+    for (const secret of ['code=1', 'token_hash=1&type=email', 'token=1', 'access_token=1', 'refresh_token=1']) {
+      for (const page of ['/?onboarding=resume&', '/favorites?', '/listing/550e8400-e29b-41d4-a716-446655440000?', '/api/onboarding/summary?']) {
+        expect(at(page + secret), page + secret).toBe('never');
+      }
+    }
+    expect(at('/?onboarding=resume')).toBe('public-page');
+  });
+
   it('knows every listed page that asks who may see listings', () => {
     vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', 'true');
     for (const page of PUBLIC_PAGES) {
