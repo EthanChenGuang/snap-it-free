@@ -103,7 +103,7 @@ with a screen reader.
 
 ## Gates
 
-lint pass; 994 tests in 152 files, 0 failed (base 948 in 150); placeholder build pass; scraper 261 in 41 files, 0 failed.
+lint pass; 992 tests in 152 files, 0 failed (base 948 in 150); placeholder build pass; scraper 261 in 41 files, 0 failed.
 
 ## Deferred
 
