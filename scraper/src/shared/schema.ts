@@ -22,7 +22,7 @@ export const CanonicalListingSchema = z
     content_hash: z.string().length(64),
     crawl_content_hash: z.string().length(64).optional().nullable(),
     category: z.string().nullable().optional(),
-    raw_payload: z.record(z.unknown()).optional(),
+    raw_payload: z.record(z.string(), z.unknown()).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.lat == null || data.lng == null) return;
