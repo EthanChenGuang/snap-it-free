@@ -335,41 +335,81 @@ export const messages: Messages = {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: December 24, 2026',
-    lastUpdatedPaid: 'Last updated: December 24, 2026',
+    lastUpdated: 'Last updated: December 25, 2026',
+    lastUpdatedPaid: 'Last updated: December 25, 2026',
     intro:
-      'ZeroDollar ("we") helps people find and share free items in Venice. This policy describes what personal information we collect and how we use it.',
-    collectTitle: 'Information we collect',
-    collectBody:
-      'Account details (name, email, profile picture) when you sign in; listings, messages, and favorites you create; notification and zone preferences you save in Settings.',
+      'ZeroDollar ("we") helps people find and share free items in Italy. This policy describes what personal information we use, which services receive it and what you can ask us to do.',
+    collectTitle: 'Information we store',
+    collectBody: [
+      'Account: your email address, your language and, with Google sign-in, the name and profile picture that Google shares.',
+      'Listings you post: title, description, category, photos, date and the pickup point you mark on the map. Other people can see all of this, including the exact pickup point. We remove hidden data from the photos, such as the place where they were taken. Anyone who has the address of a photo can open it, even after the listing has ended.',
+      'Messages, favorites, and the reports you send about listings.',
+      'Alerts: the keywords, areas and cities you choose, the listings that match them and whether you opened them.',
+      'Notifications, if you turn them on: the address that your browser’s push service gives this device, two encryption keys, the name and version of your browser and system, and the language. We also store the quiet hours you set.',
+      'Contact helper: how many translations your account requests each day.',
+    ],
+    sourcesTitle: 'Listings from other sites',
+    sourcesBody:
+      'We also show free listings published on other marketplaces, such as Subito. We store their title, description, category, place, date, link and the address of the photo. The seller may have written personal details in the text. If one of these listings is yours, you can write to us at the address below.',
+    deviceTitle: 'What stays in your browser',
+    deviceBody: [
+      'Your browser keeps the sign-in cookies, your language, appearance and filters, the place you chose on the map, the listings you reported, which messages you have read, which notices you closed, and the draft of a listing until you post it or close the tab. We set cookies only for sign-in.',
+      'Favorites saved without an account stay in your browser and move to your account when you sign in. Your answers in the introduction are kept while you sign in and can be used for one hour.',
+      'For a poor connection, the browser also keeps copies of public pages and place names, used for up to 24 hours, and of photos and maps, used for up to one hour. You can delete all of this in your browser settings.',
+    ],
+    locationTitle: 'Your location',
+    locationBody:
+      'If you allow it, your browser gives the app your position to sort and filter listings by distance. For this, it stays in your browser. When you open the map to choose a place, the app sends the marked point to our server. That point can be your exact position, if you allowed it. Our server asks OpenStreetMap (Nominatim) for the name of the place and sends it the exact coordinates and the language, but not your IP address, name, email or account ID. We store the point only if you post a listing with it.',
     useTitle: 'How we use information',
     useBody:
-      'To authenticate you, operate the marketplace (listings, messaging, favorites), send alerts you opt into, and keep the service secure.',
-    authTitle: 'Sign-in providers',
+      'To authenticate you, operate the marketplace (listings, messaging, favorites), translate and order listings, send alerts you opt into, and keep the service secure.',
+    authTitle: 'Signing in',
     authBody:
-      'If you choose Google sign-in, we receive the profile fields that provider shares (typically name, email, and profile picture) to create and link your account.',
+      'If you choose Google sign-in, we receive the profile fields that provider shares (typically name, email, and profile picture) to create and link your account. If you sign in by email, we send a code to your address.',
     sharingTitle: 'Service providers',
-    sharingBody:
-      'We use Supabase for authentication and data storage and Vercel for hosting. When you are signed in and press a translate button in the contact helper, we send the text in that field to Google (Gemini API), which translates it and may suggest replies. The text can contain personal details, including the seller’s name, address or phone number. We do not attach your name, email or account ID to it. We do not store the text or the translation, only how many translations your account requests each day. Google handles the text under the Gemini API Additional Terms of Service (https://ai.google.dev/gemini-api/terms). If you post a listing, we also send its title, category and first photo to Google (Gemini API), under the same terms, to rate how appealing the item looks. We use the rating to order the feed. We do not sell your personal information to third parties.',
-    sharingBodyPaid:
-      'We use Supabase for authentication and data storage, Vercel for hosting and Stripe for subscription payments. When you are signed in and press a translate button in the contact helper, we send the text in that field to Google (Gemini API), which translates it and may suggest replies. The text can contain personal details, including the seller’s name, address or phone number. We do not attach your name, email or account ID to it. We do not store the text or the translation, only how many translations your account requests each day. Google handles the text under the Gemini API Additional Terms of Service (https://ai.google.dev/gemini-api/terms). If you post a listing, we also send its title, category and first photo to Google (Gemini API), under the same terms, to rate how appealing the item looks. We use the rating to order the feed. We do not sell your personal information to third parties.',
-    retentionTitle: 'Your choices',
-    retentionBody:
-      'You may delete your account at any time in Settings. Deletion removes your listings, messages, favorites, and other account data we store.',
-    retentionBodyPaid:
-      'You may delete your account at any time in Settings. Deletion first cancels an active subscription, then removes your listings, messages, favorites, subscription record and other account data we store. Stripe keeps its own records of past payments under its privacy policy.',
+    sharingBody: [
+      'We do not sell your personal information to third parties. These services receive data:',
+      'Supabase: sign-in, database and photo storage. Vercel: hosting. Your browser connects to both, so they receive your IP address.',
+      'Resend: sends the sign-in emails and receives your email address and the code.',
+      'Google (Gemini API), contact helper: When you are signed in and press a translate button in the contact helper, we send the text in that field to Google (Gemini API), which translates it and may suggest replies. The text can contain personal details, including the seller’s name, address or phone number. We do not attach your name, email or account ID to it. We do not store the text or the translation, only how many translations your account requests each day. Google handles the text under the Gemini API Additional Terms of Service (https://ai.google.dev/gemini-api/terms).',
+      'Google (Gemini API), listings: If you post a listing, we also send its title, category and first photo to Google (Gemini API), under the same terms, to rate how appealing the item looks. We use the rating to order the feed. We do the same with listings from other sites. The title, description and category of those listings can also go to Google (Gemini API) or OpenRouter to be translated.',
+      'Google Fonts: your browser loads the app’s icons from Google, which receives your IP address.',
+      'OpenStreetMap (Nominatim): receives the point marked on the map, as described under “Your location”.',
+      'OpenFreeMap: your browser loads the maps from it. It receives your IP address and the part of the map you look at.',
+      'Other marketplaces: photos of their listings come straight from their image servers, such as those of Subito and Vinted. Your browser connects to them, so they receive your IP address.',
+      'Your browser’s push service, if you turn on notifications: it receives the address of your device and the encrypted notification.',
+    ],
+    sharingStripe:
+      'Stripe: subscription payments, as described under “Payments and subscriptions”.',
     paymentsTitle: 'Payments and subscriptions',
     paymentsBody:
-      'If you subscribe, Stripe (Stripe Payments Europe, Limited) processes your payment. You enter your card and payment details on Stripe pages, and Stripe handles them under its own privacy policy. We never see or store them. We store your Stripe customer and subscription identifiers, your plan, the subscription status and the end of the current period, together with the email address of your account, so that we can unlock listings for you.',
+      'If you subscribe, Stripe (Stripe Payments Europe, Limited) processes your payment. You enter your card and payment details on Stripe pages, and Stripe handles them under its own privacy policy. We never see or store them. We send Stripe the email address and the ID of your account. We store your Stripe customer and subscription identifiers, your plan and price, the subscription status, the end of the current period, whether the subscription ends then, and since when a payment has been overdue, so that we can unlock listings for you.',
+    keepTitle: 'How long we keep data',
+    keepBody: [
+      'A listing you post is shown for up to 7 days, or until you mark it as delivered. After that we keep it until we clear out ended listings or you delete your account. Its photos are kept until you delete your account.',
+      'Listings from other sites are shown for up to 180 days after they were published.',
+      'We delete the push address of a device when you turn off notifications or sign out there, or when the push service reports that it no longer works.',
+      'Your other account data has no automatic deletion date. We keep it until you delete it or your account.',
+    ],
+    retentionTitle: 'Your choices',
+    retentionBody:
+      'You may delete your account at any time in Settings. Deletion removes your listings and their photos, messages, favorites, alerts, push addresses and other account data we store.',
+    retentionBodyPaid:
+      'You may delete your account at any time in Settings. Deletion first cancels an active subscription, then removes your listings and their photos, messages, favorites, alerts, push addresses, subscription record and other account data we store. Stripe keeps its own records of past payments under its privacy policy.',
+    rightsTitle: 'Your rights',
+    rightsBody: [
+      'You can ask us for access to your data, a copy of it, its correction or deletion, and you can ask us to limit or stop using it. You can turn off notifications in Settings and location in your browser at any time.',
+      'You can also lodge a complaint with the Italian data protection authority, the Garante per la protezione dei dati personali (https://www.garanteprivacy.it).',
+    ],
     contactTitle: 'Contact',
     contactBody:
-      'For privacy questions, use the Contact link in the app footer or reach out through your usual support channel for ZeroDollar.',
+      'For privacy questions, or to use your rights, write to support@laoxiang.app.',
     backHome: 'Back to home',
   },
   terms: {
     title: 'Terms of Service',
-    lastUpdated: 'Last updated: September 8, 2025',
-    lastUpdatedPaid: 'Last updated: October 25, 2026',
+    lastUpdated: 'Last updated: December 25, 2026',
+    lastUpdatedPaid: 'Last updated: December 25, 2026',
     intro:
       'These terms govern your use of ZeroDollar, a community marketplace for free items. By signing in or using the service, you agree to these terms.',
     serviceTitle: 'The service',
@@ -394,8 +434,7 @@ export const messages: Messages = {
     paymentsBody:
       'Payments are processed by Stripe (Stripe Payments Europe, Limited). If a renewal payment fails, you keep access for up to 3 days while Stripe retries the payment. After that, listings are locked until the payment succeeds or you subscribe again.',
     contactTitle: 'Contact',
-    contactBody:
-      'Questions about these terms: use the Contact link in the app footer or your usual support channel for ZeroDollar.',
+    contactBody: 'For questions about these terms, write to support@laoxiang.app.',
     backHome: 'Back to home',
   },
   onboarding: {

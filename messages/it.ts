@@ -348,41 +348,81 @@ export const messages = {
   },
   privacy: {
     title: 'Informativa sulla privacy',
-    lastUpdated: 'Ultimo aggiornamento: 24 dicembre 2026',
-    lastUpdatedPaid: 'Ultimo aggiornamento: 24 dicembre 2026',
+    lastUpdated: 'Ultimo aggiornamento: 25 dicembre 2026',
+    lastUpdatedPaid: 'Ultimo aggiornamento: 25 dicembre 2026',
     intro:
-      'ZeroDollar («noi») aiuta le persone a trovare e condividere oggetti gratis a Venezia. Questa informativa descrive quali dati personali raccogliamo e come li usiamo.',
-    collectTitle: 'Informazioni che raccogliamo',
-    collectBody:
-      'Dati dell\'account (nome, email, foto profilo) quando accedi; annunci, messaggi e preferiti che crei; preferenze di notifica e zone salvate in Impostazioni.',
+      'ZeroDollar («noi») aiuta le persone a trovare e condividere oggetti gratis in Italia. Questa informativa descrive quali dati personali usiamo, quali servizi li ricevono e che cosa puoi chiederci.',
+    collectTitle: 'Dati che conserviamo',
+    collectBody: [
+      'Account: il tuo indirizzo email, la lingua e, se accedi con Google, il nome e la foto profilo che Google condivide.',
+      'Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa. Le altre persone possono vedere tutto questo, compreso il punto di ritiro esatto. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio.',
+      'Messaggi, preferiti e segnalazioni di annunci che invii.',
+      'Avvisi: le parole chiave, le zone e le città che scegli, gli annunci corrispondenti e se li hai aperti.',
+      'Notifiche, se le attivi: l’indirizzo che il servizio push del tuo browser assegna a questo dispositivo, due chiavi di cifratura, nome e versione del browser e del sistema, e la lingua. Conserviamo anche le ore di silenzio che imposti.',
+      'Assistente contatto: quante traduzioni richiede il tuo account ogni giorno.',
+    ],
+    sourcesTitle: 'Annunci da altri siti',
+    sourcesBody:
+      'Mostriamo anche annunci gratuiti pubblicati su altri marketplace, come Subito. Ne conserviamo titolo, descrizione, categoria, luogo, data, link e indirizzo della foto. Il venditore può aver scritto dati personali nel testo. Se uno di questi annunci è tuo, puoi scriverci all’indirizzo indicato sotto.',
+    deviceTitle: 'Che cosa resta nel tuo browser',
+    deviceBody: [
+      'Il tuo browser conserva i cookie di accesso, la lingua, l’aspetto e i filtri, il luogo scelto sulla mappa, gli annunci che hai segnalato, quali messaggi hai letto, quali avvertenze hai chiuso e la bozza di un annuncio finché non lo pubblichi o chiudi la scheda. Usiamo cookie solo per l’accesso.',
+      'I preferiti salvati senza account restano nel browser e passano al tuo account quando accedi. Le risposte date nell’introduzione sono conservate mentre accedi e si possono usare per un’ora.',
+      'Per i casi di connessione debole, il browser conserva anche copie di pagine pubbliche e nomi di luoghi, usate per 24 ore al massimo, e di foto e mappe, usate per un’ora al massimo. Puoi cancellare tutto questo nelle impostazioni del browser.',
+    ],
+    locationTitle: 'La tua posizione',
+    locationBody:
+      'Se lo consenti, il browser comunica all’app la tua posizione per ordinare e filtrare gli annunci in base alla distanza. A questo scopo resta nel tuo browser. Quando apri la mappa per scegliere un luogo, l’app invia al nostro server il punto segnato. Quel punto può essere la tua posizione esatta, se l’hai consentito. Il nostro server chiede a OpenStreetMap (Nominatim) il nome del luogo e gli invia le coordinate esatte e la lingua, ma non il tuo indirizzo IP, nome, email o ID dell’account. Conserviamo il punto solo se pubblichi un annuncio in quel luogo.',
     useTitle: 'Come usiamo le informazioni',
     useBody:
-      'Per autenticarti, gestire il marketplace (annunci, messaggi, preferiti), inviare avvisi che attivi e mantenere il servizio sicuro.',
-    authTitle: 'Provider di accesso',
+      'Per autenticarti, gestire il marketplace (annunci, messaggi, preferiti), tradurre e ordinare gli annunci, inviare avvisi che attivi e mantenere il servizio sicuro.',
+    authTitle: 'Accesso',
     authBody:
-      'Se accedi con Google, riceviamo i campi del profilo che quel provider condividono (di solito nome, email e foto profilo) per creare e collegare il tuo account.',
+      'Se accedi con Google, riceviamo i campi del profilo che quel provider condivide (di solito nome, email e foto profilo) per creare e collegare il tuo account. Se accedi via email, inviamo un codice al tuo indirizzo.',
     sharingTitle: 'Fornitori di servizi',
-    sharingBody:
-      'Usiamo Supabase per autenticazione e archiviazione dati e Vercel per l\'hosting. Quando hai effettuato l’accesso e premi un pulsante di traduzione nell’assistente contatto, inviamo il testo di quel campo a Google (Gemini API), che lo traduce e può suggerire risposte. Il testo può contenere dati personali, compresi nome, indirizzo o numero di telefono del venditore. Non vi aggiungiamo il tuo nome, la tua email o l’ID del tuo account. Non conserviamo il testo né la traduzione, ma solo quante traduzioni richiede il tuo account ogni giorno. Google tratta il testo secondo i termini di servizio aggiuntivi dell’API Gemini (https://ai.google.dev/gemini-api/terms). Se pubblichi un annuncio, inviamo a Google (Gemini API), alle stesse condizioni, anche il titolo, la categoria e la prima foto, per valutare quanto l’oggetto è attraente. Usiamo la valutazione per ordinare il feed. Non vendiamo i tuoi dati personali a terzi.',
-    sharingBodyPaid:
-      'Usiamo Supabase per autenticazione e archiviazione dati, Vercel per l\'hosting e Stripe per i pagamenti degli abbonamenti. Quando hai effettuato l’accesso e premi un pulsante di traduzione nell’assistente contatto, inviamo il testo di quel campo a Google (Gemini API), che lo traduce e può suggerire risposte. Il testo può contenere dati personali, compresi nome, indirizzo o numero di telefono del venditore. Non vi aggiungiamo il tuo nome, la tua email o l’ID del tuo account. Non conserviamo il testo né la traduzione, ma solo quante traduzioni richiede il tuo account ogni giorno. Google tratta il testo secondo i termini di servizio aggiuntivi dell’API Gemini (https://ai.google.dev/gemini-api/terms). Se pubblichi un annuncio, inviamo a Google (Gemini API), alle stesse condizioni, anche il titolo, la categoria e la prima foto, per valutare quanto l’oggetto è attraente. Usiamo la valutazione per ordinare il feed. Non vendiamo i tuoi dati personali a terzi.',
-    retentionTitle: 'Le tue scelte',
-    retentionBody:
-      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L\'eliminazione rimuove annunci, messaggi, preferiti e altri dati dell\'account che conserviamo.',
-    retentionBodyPaid:
-      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L\'eliminazione annulla prima un abbonamento attivo, poi rimuove annunci, messaggi, preferiti, dati dell\'abbonamento e altri dati dell\'account che conserviamo. Stripe conserva i propri registri dei pagamenti passati secondo la sua informativa sulla privacy.',
+    sharingBody: [
+      'Non vendiamo i tuoi dati personali a terzi. Questi servizi ricevono dati:',
+      'Supabase: accesso, database e archiviazione delle foto. Vercel: hosting. Il tuo browser si collega a entrambi, che quindi ricevono il tuo indirizzo IP.',
+      'Resend: invia le email di accesso e riceve il tuo indirizzo email e il codice.',
+      'Google (Gemini API), assistente contatto: Quando hai effettuato l’accesso e premi un pulsante di traduzione nell’assistente contatto, inviamo il testo di quel campo a Google (Gemini API), che lo traduce e può suggerire risposte. Il testo può contenere dati personali, compresi nome, indirizzo o numero di telefono del venditore. Non vi aggiungiamo il tuo nome, la tua email o l’ID del tuo account. Non conserviamo il testo né la traduzione, ma solo quante traduzioni richiede il tuo account ogni giorno. Google tratta il testo secondo i termini di servizio aggiuntivi dell’API Gemini (https://ai.google.dev/gemini-api/terms).',
+      'Google (Gemini API), annunci: Se pubblichi un annuncio, inviamo a Google (Gemini API), alle stesse condizioni, anche il titolo, la categoria e la prima foto, per valutare quanto l’oggetto è attraente. Usiamo la valutazione per ordinare il feed. Facciamo lo stesso con gli annunci da altri siti. Titolo, descrizione e categoria di quegli annunci possono anche essere inviati a Google (Gemini API) o a OpenRouter per la traduzione.',
+      'Google Fonts: il tuo browser carica le icone dell’app da Google, che riceve il tuo indirizzo IP.',
+      'OpenStreetMap (Nominatim): riceve il punto segnato sulla mappa, come descritto in «La tua posizione».',
+      'OpenFreeMap: il tuo browser ne carica le mappe. Riceve il tuo indirizzo IP e la parte di mappa che guardi.',
+      'Altri marketplace: le foto dei loro annunci arrivano direttamente dai loro server di immagini, come quelli di Subito e Vinted. Il tuo browser si collega a questi server, che quindi ricevono il tuo indirizzo IP.',
+      'Il servizio push del tuo browser, se attivi le notifiche: riceve l’indirizzo del tuo dispositivo e la notifica cifrata.',
+    ],
+    sharingStripe:
+      'Stripe: pagamenti degli abbonamenti, come descritto in «Pagamenti e abbonamenti».',
     paymentsTitle: 'Pagamenti e abbonamenti',
     paymentsBody:
-      'Se ti abboni, il pagamento è elaborato da Stripe (Stripe Payments Europe, Limited). Inserisci i dati della carta e di pagamento sulle pagine di Stripe, che li tratta secondo la propria informativa sulla privacy. Noi non li vediamo né li conserviamo. Conserviamo gli identificativi cliente e abbonamento di Stripe, il piano, lo stato dell’abbonamento e la fine del periodo in corso, insieme all’indirizzo email del tuo account, per sbloccare gli annunci.',
+      'Se ti abboni, il pagamento è elaborato da Stripe (Stripe Payments Europe, Limited). Inserisci i dati della carta e di pagamento sulle pagine di Stripe, che li tratta secondo la propria informativa sulla privacy. Noi non li vediamo né li conserviamo. Inviamo a Stripe l’indirizzo email e l’ID del tuo account. Conserviamo gli identificativi cliente e abbonamento di Stripe, il piano e il prezzo, lo stato dell’abbonamento, la fine del periodo in corso, se l’abbonamento termina in quella data e da quando un pagamento è in ritardo, per sbloccare gli annunci.',
+    keepTitle: 'Per quanto tempo conserviamo i dati',
+    keepBody: [
+      'Un annuncio che pubblichi è visibile per 7 giorni al massimo, o finché non lo segni come consegnato. Poi lo conserviamo finché non eliminiamo gli annunci terminati o tu non elimini l’account. Le sue foto restano finché non elimini l’account.',
+      'Gli annunci da altri siti sono visibili per 180 giorni al massimo dalla pubblicazione.',
+      'Eliminiamo l’indirizzo push di un dispositivo quando lì disattivi le notifiche o esci dall’account, oppure quando il servizio push segnala che non funziona più.',
+      'Per gli altri dati dell’account non c’è una scadenza automatica. Li conserviamo finché non elimini quei dati o l’account.',
+    ],
+    retentionTitle: 'Le tue scelte',
+    retentionBody:
+      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push e altri dati dell’account che conserviamo.',
+    retentionBodyPaid:
+      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione annulla prima un abbonamento attivo, poi rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push, dati dell’abbonamento e altri dati dell’account che conserviamo. Stripe conserva i propri registri dei pagamenti passati secondo la sua informativa sulla privacy.',
+    rightsTitle: 'I tuoi diritti',
+    rightsBody: [
+      'Puoi chiederci l’accesso ai tuoi dati, una copia, la rettifica o la cancellazione, e puoi chiederci di limitarne o interromperne l’uso. Puoi disattivare in qualsiasi momento le notifiche in Impostazioni e la posizione nel browser.',
+      'Puoi anche presentare un reclamo al Garante per la protezione dei dati personali (https://www.garanteprivacy.it).',
+    ],
     contactTitle: 'Contatti',
     contactBody:
-      'Per domande sulla privacy, usa il link Contatti nel footer dell\'app o il tuo canale di supporto abituale per ZeroDollar.',
+      'Per domande sulla privacy o per esercitare i tuoi diritti, scrivi a support@laoxiang.app.',
     backHome: 'Torna alla home',
   },
   terms: {
     title: 'Termini di servizio',
-    lastUpdated: 'Ultimo aggiornamento: 8 settembre 2025',
-    lastUpdatedPaid: 'Ultimo aggiornamento: 25 ottobre 2026',
+    lastUpdated: 'Ultimo aggiornamento: 25 dicembre 2026',
+    lastUpdatedPaid: 'Ultimo aggiornamento: 25 dicembre 2026',
     intro:
       'Questi termini regolano l\'uso di ZeroDollar, un marketplace comunitario per oggetti gratis. Accedendo o usando il servizio, accetti questi termini.',
     serviceTitle: 'Il servizio',
@@ -407,8 +447,7 @@ export const messages = {
     paymentsBody:
       'I pagamenti sono elaborati da Stripe (Stripe Payments Europe, Limited). Se un pagamento di rinnovo non va a buon fine, mantieni l’accesso fino a 3 giorni mentre Stripe ritenta il pagamento. Dopo, gli annunci restano bloccati finché il pagamento non riesce o non ti abboni di nuovo.',
     contactTitle: 'Contatti',
-    contactBody:
-      'Per domande su questi termini, usa il link Contatti nel footer dell\'app o il tuo canale di supporto abituale per ZeroDollar.',
+    contactBody: 'Per domande su questi termini, scrivi a support@laoxiang.app.',
     backHome: 'Torna alla home',
   },
   onboarding: {
