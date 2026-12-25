@@ -1,18 +1,18 @@
 # 隐私政策修改稿（等你批准）
 
-状态：草稿，未上线。批准后才发布。联系邮箱统一为 support@laoxiang.app。
+状态：草稿，未上线。批准后才发布。文字按改进后的应用写成，所以要先上线 exec/privacy-fixes 分支，再上线这份文字。联系邮箱统一为 support@laoxiang.app。
 
 ## 一、改了什么（旧 → 新）
 
 1. **范围**：旧「在威尼斯」→ 新「在意大利」。应用已支持 13 个城市。
-2. **我们保存什么**：旧文只写姓名、邮箱、头像、物品、消息、收藏、通知与区域偏好 → 新增：准确取货地点会公开、照片网址任何人可打开、举报、提醒关键词和城市、匹配记录、推送设备地址和密钥、浏览器名称、免打扰时段、翻译次数。
+2. **我们保存什么**：旧文只写姓名、邮箱、头像、物品、消息、收藏、通知与区域偏好 → 新增：公开的取货地点只精确到约 100 米、照片网址任何人可打开、举报、提醒关键词和城市、匹配记录、推送设备地址和密钥、浏览器名称、免打扰时段、翻译次数。
 3. **其他网站的物品**：旧文没有 → 新增：我们保存 Subito 等平台的物品，文字里可能有卖家的个人信息。
 4. **留在浏览器里的信息**：旧文没有 → 新增：登录 Cookie、偏好、未登录收藏、新手引导回答（一小时内有效）、页面副本。
-5. **位置**：旧文没有 → 新增：打开选点地图时，准确坐标会发给 OpenStreetMap。
-6. **收到数据的服务**：旧文只有 Supabase、Vercel、Gemini、Stripe → 新增：Resend、Google Fonts、OpenRouter、OpenStreetMap、OpenFreeMap、Subito 和 Vinted 的图片服务器、浏览器推送服务。Gemini 也会给其他网站的物品评分和翻译。
+5. **位置**：旧文没有 → 新增：打开选点地图时，只把模糊到约 100 米的点发给 OpenStreetMap。
+6. **收到数据的服务**：旧文只有 Supabase、Vercel、Gemini、Stripe → 新增：Resend、OpenRouter、OpenStreetMap、OpenFreeMap、Subito 等平台的图片服务器、浏览器推送服务。Gemini 也会给其他网站的物品评分和翻译。
 7. **付款（仅收费版）**：旧文没写发给 Stripe 的内容 → 新增：账户邮箱和 ID；另写明保存价格、是否到期终止、逾期时间。
 8. **保存多久**：旧文没有 → 新增：你发布的物品最多展示 7 天，其他网站的最多 180 天；其余账户数据没有自动删除期限。
-9. **删除账户**：旧「物品、消息、收藏及其他」→ 新增写明照片、提醒、推送地址。
+9. **删除账户**：旧「物品、消息、收藏及其他」→ 新增写明照片、提醒、推送地址，并清除所用浏览器中的个人数据。
 10. **权利**：旧文没有 → 新增：查看、副本、更正、删除、限制或停止使用，以及向 Garante 投诉。
 11. **联系方式**：旧「通过页脚的联系或常用支持渠道」→ 新「请写信至 support@laoxiang.app」。隐私政策和服务条款都改。
 12. **日期**：两页的免费版和收费版都改为 2026年12月25日。发布日不同的话，要改成发布当天。
@@ -29,7 +29,7 @@ ZeroDollar（「我们」）帮助用户在意大利发现与分享免费物品�
 
 账户：你的邮箱地址、语言；若使用 Google 登录，还有 Google 提供的姓名和头像。
 
-你发布的物品：标题、描述、分类、照片、日期，以及你在地图上标记的取货地点。其他人可以看到这些内容，包括准确的取货地点。我们会去除照片中的隐藏信息，例如拍摄地点。任何人只要有照片的网址就能打开照片，物品下架后也一样。
+你发布的物品：标题、描述、分类、照片、日期，以及你在地图上标记的取货地点（模糊到约 100 米）。其他人可以看到这些内容。我们会去除照片中的隐藏信息，例如拍摄地点。任何人只要有照片的网址就能打开照片，物品下架后也一样。
 
 消息、收藏，以及你对物品的举报。
 
@@ -53,7 +53,7 @@ ZeroDollar（「我们」）帮助用户在意大利发现与分享免费物品�
 
 ### 你的位置（新增）
 
-如果你允许，浏览器会把你的位置提供给应用，用于按距离排序和筛选物品。用于此目的时，位置只留在你的浏览器中。当你打开地图选择地点时，应用会把标记的点发送到我们的服务器；如果你已允许定位，这个点可能就是你的准确位置。我们的服务器向 OpenStreetMap (Nominatim) 查询地名，并向其发送准确坐标和语言，但不发送你的 IP 地址、姓名、邮箱或账户 ID。只有当你用这个点发布物品时，我们才会保存它。
+如果你允许，浏览器会把你的位置提供给应用，用于按距离排序和筛选物品。用于此目的时，位置只留在你的浏览器中。当你打开地图选择地点时，应用会先把标记的点模糊到约 100 米，再发送到我们的服务器；如果你已允许定位，这可能就是你所在的区域。我们的服务器向 OpenStreetMap (Nominatim) 查询地名，并向其发送模糊后的点和语言，但不发送你的 IP 地址、姓名、邮箱或账户 ID。只有当你用这个点发布物品时，我们才会保存模糊后的点。
 
 ### 信息用途（改）
 
@@ -75,13 +75,11 @@ Google (Gemini API)，联系助手：登录后，当你在中文联系助手中�
 
 Google (Gemini API)，物品：如果你发布物品，我们还会把标题、分类和第一张照片发送给 Google (Gemini API)，按同样的条款处理，用来评估物品的吸引力。我们用这个评分来排列首页物品的顺序。对来自其他网站的物品，我们也这样做；这些物品的标题、描述和分类还可能发送给 Google (Gemini API) 或 OpenRouter 进行翻译。
 
-Google Fonts：你的浏览器从 Google 加载应用图标，Google 会收到你的 IP 地址。
-
-OpenStreetMap (Nominatim)：收到地图上标记的点，详见「你的位置」。
+OpenStreetMap (Nominatim)：收到地图上模糊后的点，详见「你的位置」。
 
 OpenFreeMap：你的浏览器从该服务加载地图。它会收到你的 IP 地址和你查看的地图区域。
 
-其他平台：其物品照片直接来自这些平台的图片服务器，例如 Subito 和 Vinted。你的浏览器会连接这些服务器，因此它们会收到你的 IP 地址。
+其他平台：其物品照片直接来自这些平台的图片服务器，例如 Subito。你的浏览器会连接这些服务器，因此它们会收到你的 IP 地址。
 
 浏览器的推送服务（如果你开启通知）：收到你的设备地址和加密后的通知。
 
@@ -103,11 +101,11 @@ OpenFreeMap：你的浏览器从该服务加载地图。它会收到你的 IP �
 
 ### 你的选择（改，免费版）
 
-你可随时在设置中删除账户。删除后将移除我们存储的物品及其照片、消息、收藏、提醒、推送地址及其他账户数据。
+你可随时在设置中删除账户。删除后将移除我们存储的物品及其照片、消息、收藏、提醒、推送地址及其他账户数据，并清除你操作时所用浏览器中的个人数据。
 
 ### 你的选择（改，收费版）
 
-你可随时在设置中删除账户。删除时会先取消有效的订阅，然后移除我们存储的物品及其照片、消息、收藏、提醒、推送地址、订阅记录及其他账户数据。Stripe 会按其隐私政策保留过往付款的记录。
+你可随时在设置中删除账户。删除时会先取消有效的订阅，然后移除我们存储的物品及其照片、消息、收藏、提醒、推送地址、订阅记录及其他账户数据，并清除你操作时所用浏览器中的个人数据。Stripe 会按其隐私政策保留过往付款的记录。
 
 ### 你的权利（新增）
 
@@ -133,7 +131,7 @@ ZeroDollar («noi») aiuta le persone a trovare e condividere oggetti gratis in 
 
 Account: il tuo indirizzo email, la lingua e, se accedi con Google, il nome e la foto profilo che Google condivide.
 
-Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa. Le altre persone possono vedere tutto questo, compreso il punto di ritiro esatto. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio.
+Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa, arrotondato a circa 100 metri. Le altre persone possono vedere tutto questo. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio.
 
 Messaggi, preferiti e segnalazioni di annunci che invii.
 
@@ -157,7 +155,7 @@ Per i casi di connessione debole, il browser conserva anche copie di pagine pubb
 
 ### La tua posizione（新增）
 
-Se lo consenti, il browser comunica all’app la tua posizione per ordinare e filtrare gli annunci in base alla distanza. A questo scopo resta nel tuo browser. Quando apri la mappa per scegliere un luogo, l’app invia al nostro server il punto segnato. Quel punto può essere la tua posizione esatta, se l’hai consentito. Il nostro server chiede a OpenStreetMap (Nominatim) il nome del luogo e gli invia le coordinate esatte e la lingua, ma non il tuo indirizzo IP, nome, email o ID dell’account. Conserviamo il punto solo se pubblichi un annuncio in quel luogo.
+Se lo consenti, il browser comunica all’app la tua posizione per ordinare e filtrare gli annunci in base alla distanza. A questo scopo resta nel tuo browser. Quando apri la mappa per scegliere un luogo, l’app arrotonda il punto segnato a circa 100 metri e lo invia al nostro server. Può essere la zona in cui ti trovi, se l’hai consentito. Il nostro server chiede a OpenStreetMap (Nominatim) il nome del luogo e gli invia il punto arrotondato e la lingua, ma non il tuo indirizzo IP, nome, email o ID dell’account. Conserviamo il punto arrotondato solo se pubblichi un annuncio in quel luogo.
 
 ### Come usiamo le informazioni（改）
 
@@ -179,13 +177,11 @@ Google (Gemini API), assistente contatto: Quando hai effettuato l’accesso e pr
 
 Google (Gemini API), annunci: Se pubblichi un annuncio, inviamo a Google (Gemini API), alle stesse condizioni, anche il titolo, la categoria e la prima foto, per valutare quanto l’oggetto è attraente. Usiamo la valutazione per ordinare il feed. Facciamo lo stesso con gli annunci da altri siti. Titolo, descrizione e categoria di quegli annunci possono anche essere inviati a Google (Gemini API) o a OpenRouter per la traduzione.
 
-Google Fonts: il tuo browser carica le icone dell’app da Google, che riceve il tuo indirizzo IP.
-
-OpenStreetMap (Nominatim): riceve il punto segnato sulla mappa, come descritto in «La tua posizione».
+OpenStreetMap (Nominatim): riceve il punto arrotondato della mappa, come descritto in «La tua posizione».
 
 OpenFreeMap: il tuo browser ne carica le mappe. Riceve il tuo indirizzo IP e la parte di mappa che guardi.
 
-Altri marketplace: le foto dei loro annunci arrivano direttamente dai loro server di immagini, come quelli di Subito e Vinted. Il tuo browser si collega a questi server, che quindi ricevono il tuo indirizzo IP.
+Altri marketplace: le foto dei loro annunci arrivano direttamente dai loro server di immagini, come quelli di Subito. Il tuo browser si collega a questi server, che quindi ricevono il tuo indirizzo IP.
 
 Il servizio push del tuo browser, se attivi le notifiche: riceve l’indirizzo del tuo dispositivo e la notifica cifrata.
 
@@ -207,11 +203,11 @@ Per gli altri dati dell’account non c’è una scadenza automatica. Li conserv
 
 ### Le tue scelte（改，免费版）
 
-Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push e altri dati dell’account che conserviamo.
+Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push e altri dati dell’account che conserviamo. Cancella anche i tuoi dati nel browser che usi per farlo.
 
 ### Le tue scelte（改，收费版）
 
-Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione annulla prima un abbonamento attivo, poi rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push, dati dell’abbonamento e altri dati dell’account che conserviamo. Stripe conserva i propri registri dei pagamenti passati secondo la sua informativa sulla privacy.
+Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione annulla prima un abbonamento attivo, poi rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push, dati dell’abbonamento e altri dati dell’account che conserviamo. Cancella anche i tuoi dati nel browser che usi per farlo. Stripe conserva i propri registri dei pagamenti passati secondo la sua informativa sulla privacy.
 
 ### I tuoi diritti（新增）
 

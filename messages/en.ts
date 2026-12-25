@@ -342,7 +342,7 @@ export const messages: Messages = {
     collectTitle: 'Information we store',
     collectBody: [
       'Account: your email address, your language and, with Google sign-in, the name and profile picture that Google shares.',
-      'Listings you post: title, description, category, photos, date and the pickup point you mark on the map. Other people can see all of this, including the exact pickup point. We remove hidden data from the photos, such as the place where they were taken. Anyone who has the address of a photo can open it, even after the listing has ended.',
+      'Listings you post: title, description, category, photos, date and the pickup point you mark on the map, rounded to about 100 meters. Other people can see all of this. We remove hidden data from the photos, such as the place where they were taken. Anyone who has the address of a photo can open it, even after the listing has ended.',
       'Messages, favorites, and the reports you send about listings.',
       'Alerts: the keywords, areas and cities you choose, the listings that match them and whether you opened them.',
       'Notifications, if you turn them on: the address that your browser’s push service gives this device, two encryption keys, the name and version of your browser and system, and the language. We also store the quiet hours you set.',
@@ -359,7 +359,7 @@ export const messages: Messages = {
     ],
     locationTitle: 'Your location',
     locationBody:
-      'If you allow it, your browser gives the app your position to sort and filter listings by distance. For this, it stays in your browser. When you open the map to choose a place, the app sends the marked point to our server. That point can be your exact position, if you allowed it. Our server asks OpenStreetMap (Nominatim) for the name of the place and sends it the exact coordinates and the language, but not your IP address, name, email or account ID. We store the point only if you post a listing with it.',
+      'If you allow it, your browser gives the app your position to sort and filter listings by distance. For this, it stays in your browser. When you open the map to choose a place, the app rounds the marked point to about 100 meters and sends it to our server. That can be the area where you are, if you allowed it. Our server asks OpenStreetMap (Nominatim) for the name of the place and sends it the rounded point and the language, but not your IP address, name, email or account ID. We store the rounded point only if you post a listing with it.',
     useTitle: 'How we use information',
     useBody:
       'To authenticate you, operate the marketplace (listings, messaging, favorites), translate and order listings, send alerts you opt into, and keep the service secure.',
@@ -373,10 +373,9 @@ export const messages: Messages = {
       'Resend: sends the sign-in emails and receives your email address and the code.',
       'Google (Gemini API), contact helper: When you are signed in and press a translate button in the contact helper, we send the text in that field to Google (Gemini API), which translates it and may suggest replies. The text can contain personal details, including the seller’s name, address or phone number. We do not attach your name, email or account ID to it. We do not store the text or the translation, only how many translations your account requests each day. Google handles the text under the Gemini API Additional Terms of Service (https://ai.google.dev/gemini-api/terms).',
       'Google (Gemini API), listings: If you post a listing, we also send its title, category and first photo to Google (Gemini API), under the same terms, to rate how appealing the item looks. We use the rating to order the feed. We do the same with listings from other sites. The title, description and category of those listings can also go to Google (Gemini API) or OpenRouter to be translated.',
-      'Google Fonts: your browser loads the app’s icons from Google, which receives your IP address.',
-      'OpenStreetMap (Nominatim): receives the point marked on the map, as described under “Your location”.',
+      'OpenStreetMap (Nominatim): receives the rounded point from the map, as described under “Your location”.',
       'OpenFreeMap: your browser loads the maps from it. It receives your IP address and the part of the map you look at.',
-      'Other marketplaces: photos of their listings come straight from their image servers, such as those of Subito and Vinted. Your browser connects to them, so they receive your IP address.',
+      'Other marketplaces: photos of their listings come straight from their image servers, such as those of Subito. Your browser connects to them, so they receive your IP address.',
       'Your browser’s push service, if you turn on notifications: it receives the address of your device and the encrypted notification.',
     ],
     sharingStripe:
@@ -393,9 +392,9 @@ export const messages: Messages = {
     ],
     retentionTitle: 'Your choices',
     retentionBody:
-      'You may delete your account at any time in Settings. Deletion removes your listings and their photos, messages, favorites, alerts, push addresses and other account data we store.',
+      'You may delete your account at any time in Settings. Deletion removes your listings and their photos, messages, favorites, alerts, push addresses and other account data we store. It also clears your data in the browser you use for this.',
     retentionBodyPaid:
-      'You may delete your account at any time in Settings. Deletion first cancels an active subscription, then removes your listings and their photos, messages, favorites, alerts, push addresses, subscription record and other account data we store. Stripe keeps its own records of past payments under its privacy policy.',
+      'You may delete your account at any time in Settings. Deletion first cancels an active subscription, then removes your listings and their photos, messages, favorites, alerts, push addresses, subscription record and other account data we store. It also clears your data in the browser you use for this. Stripe keeps its own records of past payments under its privacy policy.',
     rightsTitle: 'Your rights',
     rightsBody: [
       'You can ask us for access to your data, a copy of it, its correction or deletion, and you can ask us to limit or stop using it. You can turn off notifications in Settings and location in your browser at any time.',

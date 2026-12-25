@@ -49,10 +49,11 @@ describe('PrivacyPageClient', () => {
     await render(<PrivacyPageClient />, language);
     const text = document.body.textContent ?? '';
     for (const service of [
-      'Supabase', 'Vercel', 'Resend', 'Google Fonts', 'OpenRouter', 'OpenStreetMap (Nominatim)', 'OpenFreeMap', 'Subito', 'Vinted',
+      'Supabase', 'Vercel', 'Resend', 'OpenRouter', 'OpenStreetMap (Nominatim)', 'OpenFreeMap', 'Subito',
     ]) {
       expect(text).toContain(service);
     }
+    expect(text).not.toMatch(/Google Fonts|Vinted/);
   });
 
   it.each(cases)('has clickable addresses for us, the Garante and the Gemini terms (%s, paywall %s)', async (language, paywall) => {

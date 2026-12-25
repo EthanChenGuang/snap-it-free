@@ -1,6 +1,7 @@
 # Privacy page: what the app does today
 
 Draft. Release only after the owner has approved the exact text (`OWNER-TEXT.md`). Base: `main` 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000.
+The page describes the app **with** branch `exec/privacy-fixes` (471fa23e7a002b61b554c4d77130e064a5d63c8d). Release that branch first. Rows marked "fixed" below describe `main` before it.
 Evidence is the code, except where marked. No hosted data or service settings were read.
 
 ## 1. Stored on the server (Supabase)
@@ -9,7 +10,7 @@ Evidence is the code, except where marked. No hosted data or service settings we
 |---|---|---|
 | Email; with Google also name and picture | `lib/auth/use-oauth-sign-in.ts:18`, `components/onboarding/EmailCodeSignIn.tsx:83` | yes |
 | Language | `supabase/migrations/017_user_locale.sql:4` | missing |
-| Own listings: text, photos, exact pickup point, dates | `lib/ugc/insert-listing.ts:38`, `app/api/ugc/listings/route.ts:55` | listings only; public exact point missing |
+| Own listings: text, photos, exact pickup point (fixed: rounded), dates | `lib/ugc/insert-listing.ts:38`, `app/api/ugc/listings/route.ts:55` | listings only; public exact point missing |
 | Photos: public bucket; embedded data removed | `supabase/migrations/007_ugc_messaging_reports.sql:93`, `lib/ugc/exif-strip.ts:3` | missing |
 | Messages | `supabase/migrations/007_ugc_messaging_reports.sql:19` | yes |
 | Reports with reason | `app/api/reports/route.ts:29` | missing |
@@ -35,7 +36,7 @@ Paywall off: the interface offers no checkout, and the page does not mention Str
 | Reported listings, read messages, closed notices | `lib/reports/storage.ts:23`, `lib/messages/inbox-read-state.ts:29`, `components/messages/SafetyBanner.tsx:25` |
 | Listing draft, until posted or the tab closes | `lib/post-draft/storage.ts:124` |
 | Public pages and place names 24 h; photos and maps 1 h | `app/sw.ts:44`, `:62`, `:72` |
-| Marketing checkbox: stored here only, sent nowhere | `components/onboarding/steps/AccountStep.tsx:81` |
+| Marketing checkbox (fixed: removed): stored here only, sent nowhere | `components/onboarding/steps/AccountStep.tsx:81` |
 
 ## 3. Services that receive something
 
@@ -48,10 +49,10 @@ Paywall off: the interface offers no checkout, and the page does not mention Str
 | Gemini, rating | title, category, first photo; own and other sites' listings | `lib/listings/appeal-score.ts:82` | own listings only |
 | Gemini or OpenRouter, translation | title, description, category of other sites' listings; never of users' posts | `scraper/src/translate/engine.ts:157`, `lib/admin/translate.ts:246`, `app/api/admin/translation/retry/route.ts:47` | missing |
 | Resend | email address and sign-in code | `HANDOFF.md:39` (a setting, not visible in code) | missing |
-| Nominatim | exact point and language, from our server | `lib/geo/nominatim.ts:62`, `components/map/SelectLocationClient.tsx:139`, `:200` | missing |
+| Nominatim | exact point (fixed: rounded to about 100 m) and language, from our server | `lib/geo/nominatim.ts:62`, `components/map/SelectLocationClient.tsx:139`, `:200` | missing |
 | OpenFreeMap | IP address, map area | `lib/map/openfreemap-style.ts:5` | missing |
-| Google Fonts | IP address, every visitor | `app/layout.tsx:42` | missing |
-| Subito, Vinted image servers | IP address, every visitor (preconnect); photos | `app/layout.tsx:45-48` | missing |
+| Google Fonts (fixed: no longer used) | IP address, every visitor | `app/layout.tsx:42` | missing |
+| Subito image servers; Vinted (fixed: only if one of its listings is shown) | IP address, every visitor (preconnect); photos | `app/layout.tsx:45-48` | missing |
 | Browser push service | device address, encrypted notification | `lib/notifications/web-push.ts:55` | missing |
 | Stripe (paywall on) | account email and ID | `app/api/stripe/checkout/route.ts:30` | what we send was missing |
 | GitHub Actions, scraper proxy | carry the scraper's traffic; no account data | `.github/workflows/subito-scheduler.yml` | not added, see section 6 |
@@ -74,7 +75,9 @@ Paywall off: the interface offers no checkout, and the page does not mention Str
 - Account deletion: `lib/account/delete-account.ts:4`, `supabase/migrations/022_user_notification_prefs.sql:28`; the rest by cascade.
 - No other automatic deletion exists. The page says so.
 
-## 6. Points a text cannot make right (reported, not changed)
+## 6. Points a text cannot make right
+
+Fixed on `exec/privacy-fixes`: 1, 2, 3, 4, 8, 9, 10. Open: 5, 6, 7 and 11; its SUMMARY.md has a plan for 6 and 7 and the reason for 11.
 
 1. **Exact position to Nominatim**, as soon as the map opens with location allowed. Fix: round to 3 decimals (about 100 m) in the browser before the request.
 2. **Exact pickup point is public.** It can be a home address. Fix: publish a rounded point; give the exact one in messages.
@@ -88,7 +91,7 @@ Paywall off: the interface offers no checkout, and the page does not mention Str
 10. **Footer "Contact" link** opens Settings. Fix: link to the support address.
 11. **Photo addresses contain the account ID** (`app/api/ugc/upload/route.ts:55`). Fix: a random folder name.
 
-If 1, 3, 4 or 6 is fixed, the matching sentence changes too.
+If 6 or 7 is fixed, the sentences on photos and retention change too.
 
 ## 7. For the owner
 
@@ -97,6 +100,7 @@ If 1, 3, 4 or 6 is fixed, the matching sentence changes too.
 - Does mail to support@laoxiang.app arrive and get answered?
 - Is OpenRouter configured in production? If not, its name can go.
 - The date on both pages must be the release date.
+- Posts made before the fixes keep their exact point until they end, at most 7 days after the release. The page is fully true from then on.
 
 ## 8. For a lawyer
 
@@ -104,7 +108,7 @@ If 1, 3, 4 or 6 is fixed, the matching sentence changes too.
 - Transfers outside the EU and contracts with the services: not stated.
 - Sellers on other sites: how they must be informed, and the use of their text and photos, including by AI services.
 - Whether the Gemini plan in use is allowed for this data and people in the EU, and what Google does with it.
-- Google Fonts and the image servers receiving the IP address without a choice.
+- The image servers and the map service receiving the IP address without a choice.
 - Whether GitHub and the scraper proxy must be named.
 - Whether "no automatic deletion date" is acceptable; minimum age; the wording of the rights.
 
@@ -121,6 +125,6 @@ If 1, 3, 4 or 6 is fixed, the matching sentence changes too.
 | build with placeholder values | ok, `public/sw.js` restored |
 | Page at 390 px, en/it/zh, paywall off | `privacy-*-390.png`; no overflow, 3 links each |
 
-In the screenshots the bottom bar shows icon names as text because the test blocked Google Fonts.
+After the fixes the texts were adapted and all gates were run again, with the same counts. The merge with `exec/privacy-fixes` has no conflicts; see the report for its test run.
 
 Not checked: the live database, Vercel, Supabase and Resend settings; what the services keep in their own logs; the paid page in a browser (tests only); translations by a native speaker.

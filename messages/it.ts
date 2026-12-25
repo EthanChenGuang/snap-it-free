@@ -355,7 +355,7 @@ export const messages = {
     collectTitle: 'Dati che conserviamo',
     collectBody: [
       'Account: il tuo indirizzo email, la lingua e, se accedi con Google, il nome e la foto profilo che Google condivide.',
-      'Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa. Le altre persone possono vedere tutto questo, compreso il punto di ritiro esatto. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio.',
+      'Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa, arrotondato a circa 100 metri. Le altre persone possono vedere tutto questo. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio.',
       'Messaggi, preferiti e segnalazioni di annunci che invii.',
       'Avvisi: le parole chiave, le zone e le città che scegli, gli annunci corrispondenti e se li hai aperti.',
       'Notifiche, se le attivi: l’indirizzo che il servizio push del tuo browser assegna a questo dispositivo, due chiavi di cifratura, nome e versione del browser e del sistema, e la lingua. Conserviamo anche le ore di silenzio che imposti.',
@@ -372,7 +372,7 @@ export const messages = {
     ],
     locationTitle: 'La tua posizione',
     locationBody:
-      'Se lo consenti, il browser comunica all’app la tua posizione per ordinare e filtrare gli annunci in base alla distanza. A questo scopo resta nel tuo browser. Quando apri la mappa per scegliere un luogo, l’app invia al nostro server il punto segnato. Quel punto può essere la tua posizione esatta, se l’hai consentito. Il nostro server chiede a OpenStreetMap (Nominatim) il nome del luogo e gli invia le coordinate esatte e la lingua, ma non il tuo indirizzo IP, nome, email o ID dell’account. Conserviamo il punto solo se pubblichi un annuncio in quel luogo.',
+      'Se lo consenti, il browser comunica all’app la tua posizione per ordinare e filtrare gli annunci in base alla distanza. A questo scopo resta nel tuo browser. Quando apri la mappa per scegliere un luogo, l’app arrotonda il punto segnato a circa 100 metri e lo invia al nostro server. Può essere la zona in cui ti trovi, se l’hai consentito. Il nostro server chiede a OpenStreetMap (Nominatim) il nome del luogo e gli invia il punto arrotondato e la lingua, ma non il tuo indirizzo IP, nome, email o ID dell’account. Conserviamo il punto arrotondato solo se pubblichi un annuncio in quel luogo.',
     useTitle: 'Come usiamo le informazioni',
     useBody:
       'Per autenticarti, gestire il marketplace (annunci, messaggi, preferiti), tradurre e ordinare gli annunci, inviare avvisi che attivi e mantenere il servizio sicuro.',
@@ -386,10 +386,9 @@ export const messages = {
       'Resend: invia le email di accesso e riceve il tuo indirizzo email e il codice.',
       'Google (Gemini API), assistente contatto: Quando hai effettuato l’accesso e premi un pulsante di traduzione nell’assistente contatto, inviamo il testo di quel campo a Google (Gemini API), che lo traduce e può suggerire risposte. Il testo può contenere dati personali, compresi nome, indirizzo o numero di telefono del venditore. Non vi aggiungiamo il tuo nome, la tua email o l’ID del tuo account. Non conserviamo il testo né la traduzione, ma solo quante traduzioni richiede il tuo account ogni giorno. Google tratta il testo secondo i termini di servizio aggiuntivi dell’API Gemini (https://ai.google.dev/gemini-api/terms).',
       'Google (Gemini API), annunci: Se pubblichi un annuncio, inviamo a Google (Gemini API), alle stesse condizioni, anche il titolo, la categoria e la prima foto, per valutare quanto l’oggetto è attraente. Usiamo la valutazione per ordinare il feed. Facciamo lo stesso con gli annunci da altri siti. Titolo, descrizione e categoria di quegli annunci possono anche essere inviati a Google (Gemini API) o a OpenRouter per la traduzione.',
-      'Google Fonts: il tuo browser carica le icone dell’app da Google, che riceve il tuo indirizzo IP.',
-      'OpenStreetMap (Nominatim): riceve il punto segnato sulla mappa, come descritto in «La tua posizione».',
+      'OpenStreetMap (Nominatim): riceve il punto arrotondato della mappa, come descritto in «La tua posizione».',
       'OpenFreeMap: il tuo browser ne carica le mappe. Riceve il tuo indirizzo IP e la parte di mappa che guardi.',
-      'Altri marketplace: le foto dei loro annunci arrivano direttamente dai loro server di immagini, come quelli di Subito e Vinted. Il tuo browser si collega a questi server, che quindi ricevono il tuo indirizzo IP.',
+      'Altri marketplace: le foto dei loro annunci arrivano direttamente dai loro server di immagini, come quelli di Subito. Il tuo browser si collega a questi server, che quindi ricevono il tuo indirizzo IP.',
       'Il servizio push del tuo browser, se attivi le notifiche: riceve l’indirizzo del tuo dispositivo e la notifica cifrata.',
     ],
     sharingStripe:
@@ -406,9 +405,9 @@ export const messages = {
     ],
     retentionTitle: 'Le tue scelte',
     retentionBody:
-      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push e altri dati dell’account che conserviamo.',
+      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push e altri dati dell’account che conserviamo. Cancella anche i tuoi dati nel browser che usi per farlo.',
     retentionBodyPaid:
-      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione annulla prima un abbonamento attivo, poi rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push, dati dell’abbonamento e altri dati dell’account che conserviamo. Stripe conserva i propri registri dei pagamenti passati secondo la sua informativa sulla privacy.',
+      'Puoi eliminare il tuo account in qualsiasi momento in Impostazioni. L’eliminazione annulla prima un abbonamento attivo, poi rimuove annunci e relative foto, messaggi, preferiti, avvisi, indirizzi push, dati dell’abbonamento e altri dati dell’account che conserviamo. Cancella anche i tuoi dati nel browser che usi per farlo. Stripe conserva i propri registri dei pagamenti passati secondo la sua informativa sulla privacy.',
     rightsTitle: 'I tuoi diritti',
     rightsBody: [
       'Puoi chiederci l’accesso ai tuoi dati, una copia, la rettifica o la cancellazione, e puoi chiederci di limitarne o interromperne l’uso. Puoi disattivare in qualsiasi momento le notifiche in Impostazioni e la posizione nel browser.',
