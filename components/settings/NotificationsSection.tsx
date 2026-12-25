@@ -9,7 +9,7 @@ import {
   SettingsSectionTitle,
   SettingsToggle,
 } from '@/components/settings/SettingsUi';
-import { useAuthSession } from '@/lib/auth/useAuthSession';
+import { perPerson, type Person } from '@/components/settings/per-person';
 import { usePushClientEnv } from '@/lib/pwa/usePushClientEnv';
 import {
   getPushSubscriptionActive,
@@ -30,15 +30,19 @@ const DEFAULT_DND_PREFS: DndPrefs = {
   quietEnd: '08:00',
 };
 
+const SAVE_LIMIT_MS = 10_000;
+
 type NotificationsSectionProps = {
-  /** Called once it is known whether this browser gets pushes, and on every change. */
-  onPushActiveChange: (active: boolean) => void;
+  /** Whether this browser gets pushes for the current person; null while that is not known. */
+  onPushActiveChange: (active: boolean | null) => void;
 };
 
-export function NotificationsSection({ onPushActiveChange }: NotificationsSectionProps) {
+export const NotificationsSection = perPerson(function NotificationsSection({
+  onPushActiveChange,
+  person: { user, loading: authLoading },
+}: NotificationsSectionProps & { person: Person }) {
   const { messages } = useMessages();
 
-  const { user, loading: authLoading } = useAuthSession();
   const isLoggedIn = Boolean(user);
   const { openInstallGuide } = usePwaOnboarding();
 
@@ -53,6 +57,13 @@ export function NotificationsSection({ onPushActiveChange }: NotificationsSectio
   const dndSaved = useRef(DEFAULT_DND_PREFS);
   const dndLatest = useRef(DEFAULT_DND_PREFS);
   const dndQueue = useRef(Promise.resolve());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   const { hydrated, pushSupported, iosNonStandalone } = usePushClientEnv();
@@ -92,7 +103,7 @@ export function NotificationsSection({ onPushActiveChange }: NotificationsSectio
   }, [isLoggedIn, refreshSubscription]);
 
   useEffect(() => {
-    if (hydrated && !loading) onPushActiveChange(pushEnabled);
+    onPushActiveChange(hydrated && !loading ? pushEnabled : null);
   }, [hydrated, loading, pushEnabled, onPushActiveChange]);
 
   useEffect(() => {
@@ -134,14 +145,20 @@ export function NotificationsSection({ onPushActiveChange }: NotificationsSectio
     setDndError(null);
 
     dndQueue.current = dndQueue.current.then(async () => {
+      // Waiting changes of somebody who signed out must not be stored for the next person.
+      if (!mounted.current) return;
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), SAVE_LIMIT_MS);
       const ok = await fetch('/api/user/notification-prefs', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(next),
+        signal: abort.signal,
       }).then(
         (response) => response.ok,
         () => false,
       );
+      clearTimeout(timer);
       if (ok) {
         dndSaved.current = next;
       } else if (dndLatest.current === next) {
@@ -284,4 +301,4 @@ export function NotificationsSection({ onPushActiveChange }: NotificationsSectio
       </SettingsGroupCard>
     </section>
   );
-}
+});

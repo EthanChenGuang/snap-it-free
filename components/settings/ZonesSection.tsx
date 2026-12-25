@@ -5,7 +5,7 @@ import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { AlertCreateSheet } from '@/components/settings/AlertCreateSheet';
 import { SettingsGroupCard } from '@/components/settings/SettingsUi';
 import { Button } from '@/components/ui/button';
-import { useAuthSession } from '@/lib/auth/useAuthSession';
+import { perPerson, type Person } from '@/components/settings/per-person';
 import type { AlertRow } from '@/lib/alerts/schemas';
 import { consumerCityFilterLabelsFromMessages } from '@/lib/i18n/city-labels';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -59,8 +59,10 @@ function ZoneCardMenu({
   alert,
   onToggle,
   onDelete,
+  busy,
 }: {
   alert: AlertRow;
+  busy: boolean;
   onToggle: () => void;
   onDelete: () => void;
 }) {
@@ -83,8 +85,9 @@ function ZoneCardMenu({
     <div ref={ref} className="relative">
       <button
         type="button"
-        className="text-outline transition-colors hover:text-primary"
+        className="text-outline transition-colors hover:text-primary disabled:opacity-50"
         aria-label={messages.settings.zones.menuLabel}
+        disabled={busy}
         onClick={() => setOpen((value) => !value)}
       >
         <span className="material-symbols-outlined">more_vert</span>
@@ -117,18 +120,22 @@ function ZoneCardMenu({
   );
 }
 
-export function ZonesSection({ autoOpenCreate = false, pushActive = null }: ZonesSectionProps) {
+export const ZonesSection = perPerson(function ZonesSection({
+  autoOpenCreate = false,
+  pushActive = null,
+  person: { user, loading: authLoading },
+}: ZonesSectionProps & { person: Person }) {
   const { messages, language, zoneLabel } = useMessages();
   const colon = language === 'zh' ? '：' : ': ';
   const cityLabels = consumerCityFilterLabelsFromMessages(messages);
 
-  const { user, loading: authLoading } = useAuthSession();
   const isLoggedIn = Boolean(user);
   const [loading, setLoading] = useState(true);
   const [alerts, setAlerts] = useState<AlertRow[]>([]);
   const [authOpen, setAuthOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<readonly string[]>([]);
 
   const loadAlerts = useCallback(async () => {
     setError(null);
@@ -182,19 +189,29 @@ export function ZonesSection({ autoOpenCreate = false, pushActive = null }: Zone
       return;
     }
 
-    await loadAlerts();
+    const { alert: changed } = (await response.json()) as { alert: AlertRow };
+    setError(null);
+    setAlerts((current) => current.map((item) => (item.id === changed.id ? changed : item)));
   };
 
   const handleDelete = async (alert: AlertRow) => {
     if (!window.confirm(messages.settings.alerts.deleteConfirm)) return;
 
     const response = await fetch(`/api/alerts/${alert.id}`, { method: 'DELETE' }).catch(() => null);
-    if (!response?.ok) {
+    // 404: already deleted, for example in another tab.
+    if (!response?.ok && response?.status !== 404) {
       setError(messages.settings.alerts.deleteError);
       return;
     }
 
-    await loadAlerts();
+    setError(null);
+    setAlerts((current) => current.filter((item) => item.id !== alert.id));
+  };
+
+  const whileBusy = async (alert: AlertRow, change: (alert: AlertRow) => Promise<void>) => {
+    setBusyIds((current) => [...current, alert.id]);
+    await change(alert).catch(() => setError(messages.settings.alerts.updateError));
+    setBusyIds((current) => current.filter((id) => id !== alert.id));
   };
 
   return (
@@ -214,7 +231,11 @@ export function ZonesSection({ autoOpenCreate = false, pushActive = null }: Zone
           </button>
         </div>
 
-        {!isLoggedIn ? (
+        {authLoading || (isLoggedIn && loading) ? (
+          <SettingsGroupCard className="p-4">
+            <p className="text-body-md text-on-surface-variant">{messages.settings.profileLoading}</p>
+          </SettingsGroupCard>
+        ) : !isLoggedIn ? (
           <SettingsGroupCard className="p-4">
             <p className="text-body-md text-on-surface-variant">{messages.settings.alerts.signInPrompt}</p>
             <Button
@@ -226,10 +247,6 @@ export function ZonesSection({ autoOpenCreate = false, pushActive = null }: Zone
             >
               {messages.settings.signIn}
             </Button>
-          </SettingsGroupCard>
-        ) : loading ? (
-          <SettingsGroupCard className="p-4">
-            <p className="text-body-md text-on-surface-variant">{messages.settings.profileLoading}</p>
           </SettingsGroupCard>
         ) : alerts.length === 0 && error ? null : alerts.length === 0 ? (
           <SettingsGroupCard className="p-4">
@@ -255,8 +272,9 @@ export function ZonesSection({ autoOpenCreate = false, pushActive = null }: Zone
                   </div>
                   <ZoneCardMenu
                     alert={alert}
-                    onToggle={() => handleToggle(alert)}
-                    onDelete={() => handleDelete(alert)}
+                    busy={busyIds.includes(alert.id)}
+                    onToggle={() => void whileBusy(alert, handleToggle)}
+                    onDelete={() => void whileBusy(alert, handleDelete)}
                   />
                 </div>
                 <div className="space-y-1">
@@ -313,4 +331,4 @@ export function ZonesSection({ autoOpenCreate = false, pushActive = null }: Zone
       )}
     </>
   );
-}
+});

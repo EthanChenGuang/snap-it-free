@@ -19,19 +19,28 @@ const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [USER, OTHER] = [id(1), id(2)];
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const expires = Math.floor(Date.now() / 1000) + 36_000;
-const unsigned = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USER, role: 'authenticated', aud: 'authenticated', exp: expires })}`;
-const token = `${unsigned}.${createHmac('sha256', process.env.LOCAL_JWT_SECRET).update(unsigned).digest('base64url')}`;
-const user = { id: USER, aud: 'authenticated', role: 'authenticated', email: 'nobody@example.invalid', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+const sessions = new Map();
+function sessionOf(sub, email) {
+  const unsigned = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, role: 'authenticated', aud: 'authenticated', exp: expires })}`;
+  const access_token = `${unsigned}.${createHmac('sha256', process.env.LOCAL_JWT_SECRET).update(unsigned).digest('base64url')}`;
+  const user = { id: sub, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+  const session = { access_token, token_type: 'bearer', expires_in: 36_000, expires_at: expires, refresh_token: 'none', user };
+  sessions.set(`Bearer ${access_token}`, session);
+  return session;
+}
+const session = sessionOf(USER, 'nobody@example.invalid');
+const otherSession = sessionOf(OTHER, 'other@example.invalid');
 
 const proxy = http.createServer((req, res) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
   if (req.url.startsWith('/auth/v1/')) {
-    const known = req.headers.authorization === `Bearer ${token}`;
-    return res.writeHead(known ? 200 : 401, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(known ? user : { code: 401 }));
+    // The code of an email always signs in the other person.
+    const answer = req.url.includes('/otp') ? {} : req.url.includes('/verify') ? otherSession : sessions.get(req.headers.authorization)?.user;
+    return res.writeHead(answer ? 200 : 401, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(answer ?? { code: 401 }));
   }
   const headers = { ...req.headers, host: `127.0.0.1:${restPort}` };
-  if (headers.authorization !== `Bearer ${token}`) delete headers.authorization;
+  if (!sessions.has(headers.authorization)) delete headers.authorization;
   const upstream = http.request({ host: '127.0.0.1', port: restPort, method: req.method, path: req.url.replace('/rest/v1', ''), headers }, (answer) => {
     res.writeHead(answer.statusCode, { ...answer.headers, ...cors });
     answer.pipe(res);
@@ -99,7 +108,6 @@ async function open(at, { language = 'en', signedIn = true, push = 'off', permis
     window.Notification = { permission: allowed, requestPermission: async () => allowed };
     Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => {}, addEventListener() {}, ready: working ? Promise.resolve(registration) : new Promise(() => {}), getRegistration: async () => (working ? registration : undefined) } });
   }, [language, push, permission, dismissed]);
-  const session = { access_token: token, token_type: 'bearer', expires_in: 36_000, expires_at: expires, refresh_token: 'none', user };
   if (signedIn) await context.addCookies([{ name: 'sb-127-auth-token', value: `base64-${b64(session)}`, url: BASE }]);
   const page = await context.newPage();
   page.on('dialog', (dialog) => dialog.accept());
@@ -115,13 +123,13 @@ const dndSwitch = (page) => page.getByRole('checkbox', { name: /^Do Not Disturb/
 const flip = (toggle) => toggle.locator('..').click();
 const sheet = (page) => page.getByRole('dialog');
 async function create(page, keyword, city) {
-  await page.getByRole('button', { name: 'Add push' }).first().click();
+  await page.getByRole('button', { name: 'Add alert' }).first().click();
   if (keyword) await sheet(page).getByRole('textbox').fill(keyword);
   if (city) await sheet(page).getByRole('button', { name: city, exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Save alert' }).click();
 }
 async function menu(page, index, action) {
-  await page.getByRole('button', { name: 'Push actions' }).nth(index).click();
+  await page.getByRole('button', { name: 'Alert actions' }).nth(index).click();
   await page.getByRole('button', { name: action, exact: true }).click();
 }
 const devicesOf = (who) => Number(sql(`select count(*) from push_subscriptions where user_id = '${who}'`));
@@ -135,8 +143,8 @@ try {
   reset();
   page = await open('/settings?tab=alerts', { signedIn: false });
   await check('visitor: push is off and says to sign in', async () => (await pushSwitch(page).isDisabled()) && (await text(page)).split('Sign in to create and manage alerts').length === 3);
-  await check('visitor: "Add push" asks to sign in', async () => {
-    await page.getByRole('button', { name: 'Add push' }).click();
+  await check('visitor: "Add alert" asks to sign in', async () => {
+    await page.getByRole('button', { name: 'Add alert' }).click();
     return until(() => page.getByText('Sign in to create alerts').isVisible());
   });
 
@@ -183,7 +191,7 @@ try {
   seedAlert('pausato', null, false);
   page = await open('/settings');
   await check('resuming a sixth is refused, in the language of the person', async () => {
-    const cards = page.getByRole('button', { name: 'Push actions' });
+    const cards = page.getByRole('button', { name: 'Alert actions' });
     for (let index = 0; index < (await cards.count()); index += 1) {
       await cards.nth(index).click();
       const resume = page.getByRole('button', { name: 'Resume', exact: true });
@@ -206,7 +214,7 @@ try {
     page = await open('/privacy');
     await page.route('**/api/alerts', answer);
     await page.goto(`${BASE}/settings`);
-    await check(`alerts that cannot be read (${name}) are not shown as none`, async () => (await says(page, 'Could not load alerts')) && !(await text(page)).includes('No pushes configured'));
+    await check(`alerts that cannot be read (${name}) are not shown as none`, async () => (await says(page, 'Could not load alerts')) && !(await text(page)).includes('No alerts yet'));
   }
 
   // --- Push
@@ -296,6 +304,50 @@ try {
     if ((await text(page)).includes('not supported in this browser')) return 'says "not supported"';
     await page.getByRole('button', { name: 'Install app' }).click();
     return guide();
+  });
+
+  // --- Another person on the same page, by email code
+  const signOutHere = async () => {
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    return until(async () => !(await page.evaluate(() => document.cookie.includes('auth-token'))));
+  };
+  async function signInAsOther(open) {
+    await open.click();
+    await page.getByRole('dialog').locator('input[type="email"]').fill('other@example.invalid');
+    await page.getByRole('dialog').locator('button[type="submit"]').click();
+    await page.getByRole('dialog').locator('input[autocomplete="one-time-code"]').fill('123456');
+    await page.getByRole('dialog').locator('button[type="submit"]').click();
+    return until(async () => (await text(page)).includes('other@example.invalid'));
+  }
+  for (const [name, answer] of [
+    ['slow', async (route) => (await new Promise((r) => setTimeout(r, 1500)), route.continue().catch(() => {}))],
+    ['refused', (route) => route.fulfill({ status: 500, body: '{}' })],
+  ]) {
+    reset();
+    seedAlert('segreto');
+    page = await open('/settings');
+    await check(`next person, list ${name}: nothing of the previous one at any moment`, async () => {
+      if (!(await says(page, 'segreto')) || !(await signOutHere())) return 'not signed out';
+      if ((await text(page)).includes('segreto')) return 'shown to a visitor';
+      await page.route('**/api/alerts', answer);
+      await page.evaluate(() => {
+        window.leaks = 0;
+        new MutationObserver(() => { if (document.body.innerText.includes('segreto')) window.leaks += 1; }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
+      if (!(await signInAsOther(page.locator('main').getByRole('button', { name: 'Sign in' }).first()))) return 'not signed in';
+      const none = (await text(page)).includes('No alerts yet');
+      const settled = await says(page, name === 'slow' ? 'No alerts yet' : 'Could not load alerts');
+      return !none && settled && (await page.evaluate(() => window.leaks)) === 0 && !(await text(page)).includes('segreto');
+    });
+  }
+  reset();
+  page = await open('/settings', { signedIn: false });
+  await check('signing in from "Add alert" goes on to the new alert, and saves it for this person', async () => {
+    if (!(await signInAsOther(page.getByRole('button', { name: 'Add alert' })))) return 'not signed in';
+    if (!(await until(() => sheet(page).getByText('New alert').isVisible()))) return 'form not open';
+    await sheet(page).getByRole('textbox').fill('letto');
+    await sheet(page).getByRole('button', { name: 'Save alert' }).click();
+    return until(() => sql(`select keyword from alerts where user_id = '${OTHER}'`) === 'letto');
   });
 
   // --- Layout

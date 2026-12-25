@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
 import {
   countUnreadConversations,
@@ -12,15 +12,16 @@ const POLL_INTERVAL_MS = 60_000;
 
 export function useUnreadMessageCount() {
   const { user } = useAuthSession();
-  const [count, setCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const userId = user?.id ?? null;
+  // Kept with the person it belongs to: the account can change without a new page.
+  const [loaded, setLoaded] = useState<{ userId: string; count: number } | null>(null);
+  const currentUserId = useRef(userId);
 
   const refresh = useCallback(async () => {
-    if (!user) {
-      setCount(0);
-      setLoading(false);
-      return;
-    }
+    if (!userId) return;
+    const setCount = (count: number) => {
+      if (currentUserId.current === userId) setLoaded({ userId, count });
+    };
 
     try {
       const response = await fetch('/api/messages/conversations');
@@ -34,15 +35,14 @@ export function useUnreadMessageCount() {
 
       const payload = (await response.json()) as { conversations?: InboxConversationPreview[] };
       const conversations = payload.conversations ?? [];
-      setCount(countUnreadConversations(conversations, user.id));
+      setCount(countUnreadConversations(conversations, userId));
     } catch {
       // Keep last good count on transient errors
-    } finally {
-      setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
+    currentUserId.current = userId;
     void refresh();
 
     const onFocus = () => {
@@ -60,7 +60,7 @@ export function useUnreadMessageCount() {
       window.removeEventListener(INBOX_READ_CHANGE_EVENT, onFocus);
       window.clearInterval(timer);
     };
-  }, [refresh]);
+  }, [refresh, userId]);
 
-  return { count, loading, refresh };
+  return { count: loaded && loaded.userId === userId ? loaded.count : 0 };
 }

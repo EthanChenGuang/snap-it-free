@@ -23,8 +23,13 @@ export function AccountHeaderSection() {
   const { email, loading } = useAuthSession();
   const [authOpen, setAuthOpen] = useState(false);
 
+  const [busy, setBusy] = useState(false);
+
   const handleSignOut = async () => {
-    if (!(await signOut())) toast(messages.settings.signOutError);
+    setBusy(true);
+    const signedOut = await signOut().catch(() => false);
+    setBusy(false);
+    if (!signedOut) toast(messages.settings.signOutError);
   };
 
   if (loading) {
@@ -76,8 +81,8 @@ export function AccountHeaderSection() {
         <p className="truncate text-body-md font-medium text-on-surface">{email}</p>
         <p className="text-label-sm text-secondary">{messages.settings.profileSignedIn}</p>
       </div>
-      <Button type="button" size="sm" className="shrink-0" onClick={() => void handleSignOut()}>
-        {messages.settings.signOut}
+      <Button type="button" size="sm" className="shrink-0" disabled={busy} onClick={() => void handleSignOut()}>
+        {busy ? messages.settings.profileLoading : messages.settings.signOut}
       </Button>
     </SettingsAccountCard>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MATCHES_CHANGED_EVENT } from '@/lib/alerts/open-match';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
 
@@ -8,15 +8,16 @@ const POLL_INTERVAL_MS = 60_000;
 
 export function useUnreadMatchCount() {
   const { user } = useAuthSession();
-  const [count, setCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const userId = user?.id ?? null;
+  // Kept with the person it belongs to: the account can change without a new page.
+  const [loaded, setLoaded] = useState<{ userId: string; count: number } | null>(null);
+  const currentUserId = useRef(userId);
 
   const refresh = useCallback(async () => {
-    if (!user) {
-      setCount(0);
-      setLoading(false);
-      return;
-    }
+    if (!userId) return;
+    const setCount = (count: number) => {
+      if (currentUserId.current === userId) setLoaded({ userId, count });
+    };
 
     try {
       const response = await fetch('/api/alerts/matches/unread-count');
@@ -31,12 +32,11 @@ export function useUnreadMatchCount() {
       setCount(typeof payload.count === 'number' ? payload.count : 0);
     } catch {
       // Keep last good count on transient errors
-    } finally {
-      setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
+    currentUserId.current = userId;
     void refresh();
 
     const onFocus = () => {
@@ -45,8 +45,11 @@ export function useUnreadMatchCount() {
     window.addEventListener('focus', onFocus);
 
     const onMatchesChanged = (event: Event) => {
-      if ((event as CustomEvent).detail === 'opened') setCount((current) => Math.max(0, current - 1));
-      else void refresh();
+      if ((event as CustomEvent).detail === 'opened') {
+        setLoaded((current) => current && { ...current, count: Math.max(0, current.count - 1) });
+      } else {
+        void refresh();
+      }
     };
     window.addEventListener(MATCHES_CHANGED_EVENT, onMatchesChanged);
 
@@ -59,7 +62,7 @@ export function useUnreadMatchCount() {
       window.removeEventListener(MATCHES_CHANGED_EVENT, onMatchesChanged);
       window.clearInterval(timer);
     };
-  }, [refresh]);
+  }, [refresh, userId]);
 
-  return { count, loading, refresh };
+  return { count: loaded && loaded.userId === userId ? loaded.count : 0 };
 }

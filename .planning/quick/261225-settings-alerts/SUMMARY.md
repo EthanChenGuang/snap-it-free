@@ -5,7 +5,7 @@ Branch `exec/settings-alerts`, base `419ff9c43e152a30a6280c116ec71bb0314c9c46`. 
 
 ## Broken and fixed
 
-Found by using every control in a browser (`controls-check.mjs`): 20 of 37 checks passed with the sections just switched on, 37 of 37 now.
+Found by using every control in a browser (`controls-check.mjs`): 20 of 37 checks passed with the sections just switched on, 37 of 37 after the fixes. With the cases added after the review: 40 of 40.
 
 | Control | Before | Now |
 |---|---|---|
@@ -39,6 +39,7 @@ From `REVIEW.md`, "Recheck":
 - New: `settings.push.unsubscribeError`, `settings.signOutError`.
 - Changed: `settings.push.description`. "Real-time alerts" was not true: the job runs twice a day.
 - Removed: `settings.sound`.
+- After the review, alerts are called alerts: `settings.zones.sectionTitle`, `addZone`, `unnamed`, `emptyTitle`, `emptyDescription`, `menuLabel`.
 
 ## Checked and right
 
@@ -53,10 +54,27 @@ From `REVIEW.md`, "Recheck":
 - Not bounded: paused alerts (create, pause, repeat), and the keyword length for requests past the app (the app allows 100 characters). Tried locally as a signed-in person: 200 paused alerts with 5000 characters each were accepted.
 - The job reads only active alerts, but five per account with very long keywords would still be read in every run. A small migration could limit both.
 
+## After the review (`REVIEW.md` on `review/settings-alerts`)
+
+| # | Result |
+|---|---|
+| F1 | Sections that keep something of a person start anew for the next one (`components/settings/per-person.tsx`): alerts, notifications with quiet hours, account, subscription. The two badge counts are kept with the person's id |
+| F2 | Tests for all seven files; each put back to `main` alone makes one fail |
+| F3 | The button is disabled and says "Loading…"; the wait for a session that cannot be renewed ends after 5 s |
+| F4 | The answer to a change is applied to the list, which is not read again |
+| F5 | 404 counts as deleted; the menu is locked while a change is on its way |
+| F6 | Saving quiet hours ends after 10 s, with the usual message |
+| F7 | The form opens without an old error |
+| F8 | Left: push is shown as on when the owner of the device cannot be checked. It needs a third state and a new string |
+
+The same fault as F1, found elsewhere in Settings:
+- Quiet-hours changes still waiting when a person signed out would have been stored for the next person.
+- The first of the two taps that delete the account stayed for the next person, who would have needed only one.
+- A late answer could show the previous person's number of matches or messages in the badge.
+
 ## Not changed, to decide
 
 - There is no control to edit an alert: delete it and create a new one. The server can do it.
-- The section calls alerts "push" ("Push management", "Add push", "No pushes configured"), also for people without push.
 - "Updated 3 d ago" is the time of creation; pausing does not change it.
 - The gap between alert cards is larger than between other cards in Settings (`alerts-*.jpg`).
 - Quiet hours are Rome time and the page does not say so. The same start and end means all day. They show only in a browser where push is on.

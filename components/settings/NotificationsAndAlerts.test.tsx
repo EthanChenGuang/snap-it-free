@@ -1,15 +1,35 @@
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, click, flush, jsonResponse, render } from '@/components/test/render';
+import { byText, cleanup, click, flush, jsonResponse, render } from '@/components/test/render';
+import { useUnreadMatchCount } from '@/lib/alerts/useUnreadMatchCount';
+import { useUnreadMessageCount } from '@/lib/messages/useUnreadMessageCount';
 import { getMessages, type AppLanguage } from '@/messages';
 import { AlertCreateSheet } from './AlertCreateSheet';
+import { AccountSection } from './AccountSection';
 import { NotificationsSection } from './NotificationsSection';
+import { SettingsPageClient } from './SettingsPageClient';
 import { ZonesSection } from './ZonesSection';
 
-let user: { id: string } | null;
 let env: { pushSupported: boolean; iosNonStandalone: boolean };
 const openInstallGuide = vi.fn();
-vi.mock('@/lib/auth/useAuthSession', () => ({ useAuthSession: () => ({ user, email: null, loading: false }) }));
+const session = vi.hoisted(() => ({ user: null as { id: string } | null, listeners: new Set<() => void>() }));
+vi.mock('@/lib/auth/useAuthSession', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useAuthSession: () => ({
+      user: useSyncExternalStore((changed) => (session.listeners.add(changed), () => session.listeners.delete(changed)), () => session.user),
+      email: null,
+      loading: false,
+    }),
+  };
+});
+const signedInAs = (id: string | null) =>
+  act(async () => {
+    session.user = id ? { id } : null;
+    session.listeners.forEach((changed) => changed());
+  });
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({}), usePathname: () => '/settings' }));
+vi.mock('@/lib/messages/inbox-read-state', async (original) => ({ ...(await original<object>()), countUnreadConversations: (list: unknown[]) => list.length }));
 vi.mock('@/lib/pwa/usePushClientEnv', () => ({ usePushClientEnv: () => ({ hydrated: true, iosDismissed: true, ...env }) }));
 vi.mock('@/components/providers/PwaOnboardingProvider', () => ({ usePwaOnboarding: () => ({ openInstallGuide }) }));
 vi.mock('@/lib/pwa/usePushSubscribe', () => ({
@@ -28,7 +48,7 @@ const type = (input: Element, value: string) =>
   });
 
 beforeEach(() => {
-  user = { id: 'user-1' };
+  session.user = { id: 'user-1' };
   env = { pushSupported: true, iosNonStandalone: false };
   onPush.mockClear();
   vi.stubEnv('NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'key');
@@ -41,7 +61,7 @@ afterEach(async () => {
 
 describe('NotificationsSection', () => {
   it('tells a visitor to sign in, and offers the iPhone guide also after it was dismissed', async () => {
-    user = null;
+    session.user = null;
     const { settings } = getMessages('en');
     expect((await render(<NotificationsSection onPushActiveChange={onPush} />)).textContent).toContain(settings.alerts.signInPrompt);
     env = { pushSupported: false, iosNonStandalone: true };
@@ -92,7 +112,7 @@ describe('NotificationsSection', () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, QUIET)));
     const container = await render(<NotificationsSection onPushActiveChange={onPush} />);
     await flush();
-    expect(onPush.mock.calls).toEqual([[true]]);
+    expect(onPush.mock.calls).toEqual([[null], [true]]);
     await click(container.querySelector('input[type="checkbox"]'));
     await flush();
     expect(container.textContent).toContain(getMessages('en').settings.push.unsubscribeError);
@@ -123,7 +143,167 @@ describe('ZonesSection', () => {
   });
 });
 
+describe('a change of account on the page', () => {
+  const pending = () => new Promise<Response>(() => {});
+
+  it.each([
+    ['slow', pending],
+    ['refused', async () => jsonResponse(500, {})],
+  ])('shows no alert of the previous person while the next answer is %s', async (name, answer) => {
+    const { settings } = getMessages('en');
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { alerts: [alert] })));
+    const container = await render(<ZonesSection />);
+    await flush();
+    expect(container.textContent).toContain('letto');
+
+    vi.stubGlobal('fetch', vi.fn(answer));
+    for (const direct of [false, true]) {
+      if (!direct) await signedInAs(null);
+      if (!direct) expect(container.textContent).not.toContain('letto');
+      await signedInAs('user-2');
+      await flush();
+      expect(container.textContent).not.toContain('letto');
+      expect(container.textContent).not.toContain(settings.zones.emptyTitle);
+      expect(container.textContent).toContain(name === 'slow' ? settings.profileLoading : settings.alerts.loadError);
+    }
+  });
+
+  it('ignores a late answer to the previous person', async () => {
+    let answer = (_: Response) => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    const container = await render(<ZonesSection />);
+    const late = answer;
+    await signedInAs('user-2');
+    late(jsonResponse(200, { alerts: [alert] }));
+    await flush();
+    expect(container.textContent).not.toContain('letto');
+    answer(jsonResponse(200, { alerts: [] }));
+    await flush();
+    expect(container.textContent).toContain(getMessages('en').settings.zones.emptyTitle);
+  });
+
+  it('does not store waiting quiet hours of the previous person for the next one', async () => {
+    const sent: string[] = [];
+    let release = () => {};
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'PATCH') return jsonResponse(200, QUIET);
+      sent.push(JSON.parse(String(init.body)).quietStart);
+      await new Promise<void>((resolve) => (release = resolve));
+      return jsonResponse(200, {});
+    }));
+    const container = await render(<NotificationsSection onPushActiveChange={onPush} />);
+    await flush();
+    const start = container.querySelector('input[type="time"]')!;
+    await type(start, '20:00');
+    await type(start, '19:00');
+    await signedInAs('user-2');
+    release();
+    await flush();
+    expect(sent).toEqual(['20:00']);
+    expect(container.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('22:00');
+  });
+
+  it('takes back the first of the two taps that delete the account', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { activeClaims: 0 })));
+    const { account } = getMessages('en').settings;
+    const container = await render(<AccountSection />);
+    await click(container.querySelector('button'));
+    expect(container.textContent).toContain(account.confirmDelete);
+    await signedInAs('user-2');
+    expect(container.textContent).not.toContain(account.confirmDelete);
+  });
+
+  it.each([
+    ['matches', useUnreadMatchCount, () => ({ count: 3 })],
+    ['messages', useUnreadMessageCount, () => ({ conversations: [{ id: 'c' }] })],
+  ])('the badge counts no %s of the previous person', async (_name, useCount, body) => {
+    const Badge = () => <p>{useCount().count}</p>;
+    let answer = (_: Response) => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    const container = await render(<Badge />);
+    const late = answer;
+    await signedInAs('user-2');
+    late(jsonResponse(200, body()));
+    await flush();
+    expect(container.textContent).toBe('0');
+    answer(jsonResponse(200, body()));
+    await flush();
+    expect(container.textContent).not.toBe('0');
+    await signedInAs('user-3');
+    expect(container.textContent).toBe('0');
+  });
+});
+
+describe('changing an alert', () => {
+  const act1 = async (container: HTMLElement, name: string) => {
+    await click(container.querySelector(`button[aria-label="${getMessages('en').settings.zones.menuLabel}"]`));
+    await click(byText(container, 'button', name));
+  };
+  const { zones, alerts: copy } = getMessages('en').settings;
+
+  it('shows a pause at once, without reading the list again, and locks the menu meanwhile', async () => {
+    let answer = (_: Response) => {};
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === 'PATCH' ? new Promise<Response>((resolve) => (answer = resolve)) : Promise.resolve(jsonResponse(200, { alerts: [alert] })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const container = await render(<ZonesSection />);
+    await flush();
+    await act1(container, zones.pause);
+    expect(container.querySelector<HTMLButtonElement>(`button[aria-label="${zones.menuLabel}"]`)!.disabled).toBe(true);
+    answer(jsonResponse(200, { alert: { ...alert, enabled: false } }));
+    await flush();
+    expect(container.textContent).toContain(zones.paused);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats an alert that is already gone as deleted', async () => {
+    vi.stubGlobal('confirm', () => true);
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'DELETE' ? jsonResponse(404, {}) : jsonResponse(200, { alerts: [alert] }),
+    ));
+    const container = await render(<ZonesSection />);
+    await flush();
+    await act1(container, zones.delete);
+    await flush();
+    expect(container.textContent).toContain(zones.emptyTitle);
+    expect(container.textContent).not.toContain(copy.deleteError);
+  });
+});
+
+describe('the Settings page', () => {
+  it('shows notifications and alerts', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { alerts: [alert], matches: [], ...QUIET })));
+    const container = await render(<SettingsPageClient />);
+    await flush();
+    const { settings } = getMessages('en');
+    expect(container.textContent).toContain(settings.push.title);
+    expect(container.textContent).toContain(settings.zones.sectionTitle);
+    expect(container.textContent).toContain('letto');
+  });
+});
+
 describe('AlertCreateSheet', () => {
+  it('opens without the error of an earlier try', async () => {
+    let fail = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((_, reject) => (fail = () => reject(new Error('offline'))))));
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    let setOpen = (_: boolean) => {};
+    function Form() {
+      const [open, set] = useState(true);
+      setOpen = set;
+      return <AlertCreateSheet open={open} onOpenChange={() => {}} onCreated={() => {}} />;
+    }
+    await render(<Form />);
+    await type(document.querySelector('input[type="text"]')!, 'letto');
+    await click(document.querySelector('button[type="submit"]'));
+    await act(async () => setOpen(false));
+    fail();
+    await flush();
+    await act(async () => setOpen(true));
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('shows the limit in the language of the person, whatever the server says', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(422, { error: getMessages('zh').settings.alerts.limitReached })));
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
