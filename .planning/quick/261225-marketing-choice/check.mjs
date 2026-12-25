@@ -164,6 +164,12 @@ const place = (page, id) =>
   }, id);
 const wellPlaced = ({ covered, belowHeader, near }) => covered.length === 0 && belowHeader && near;
 const close = (page) => page.context().close();
+/** Chromium smooths edges by one level of 255 more or less from run to run; anything that moves differs by far more. */
+const sharp = createRequire(import.meta.url)('sharp');
+async function alike(a, b) {
+  const [one, two] = await Promise.all([a, b].map((picture) => sharp(Buffer.from(picture, 'base64')).raw().toBuffer()));
+  return one.length === two.length && one.every((value, index) => Math.abs(value - two[index]) <= 2);
+}
 const shots = args.shots && path.resolve(args.shots);
 if (shots) mkdirSync(shots, { recursive: true });
 const LANGUAGES = ['zh', 'en', 'it'];
@@ -465,7 +471,8 @@ try {
               await close(page);
             }
           }
-          const differs = args.base ? ['account', 'settings'].filter((where) => pictures[`off ${where}`] !== pictures[`base ${where}`]) : [];
+          const differs = [];
+          for (const where of args.base ? ['account', 'settings'] : []) if (!(await alike(pictures[`off ${where}`], pictures[`base ${where}`]))) differs.push(where);
           if (differs.length && shots) for (const key of Object.keys(pictures)) writeFileSync(`${shots}/diff-${name}-${key.replace(' ', '-')}.png`, Buffer.from(pictures[key], 'base64'));
           return differs.length === 0 || { differs };
         });

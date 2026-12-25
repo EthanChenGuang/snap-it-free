@@ -1,6 +1,6 @@
 # The optional marketing choice (part E)
 
-Plan: `PLAN.md` at f74898ecd06e8e5f5bae672b47d414593b44517f, sections 6 and 7. Design: `stitch/DESIGN.md` at d78cc507c6aae9036acca5af59dd7cfe883c3d78, sections 3 to 5. Base: `exec/privacy-fixes` 471fa23e7a002b61b554c4d77130e064a5d63c8d. No migration, no email, no hosted data.
+Plan: `PLAN.md` at f74898ecd06e8e5f5bae672b47d414593b44517f, sections 6 and 7. Design: `stitch/DESIGN.md` at d78cc507c6aae9036acca5af59dd7cfe883c3d78, sections 3 to 5. Base: `exec/privacy-fixes` ce78a144ca47bfbe15a2e709b60834e2c55de978 and `main` bcf093d12943ef01e66961594a2bbf7311171dc8, both merged in. No icon was added. No migration, no email, no hosted data.
 
 ## The flag
 
@@ -58,14 +58,13 @@ All other texts are the approved ones, word for word.
 | Check | Result |
 |---|---|
 | `npm run lint`, build with placeholder values | Pass |
-| `npm test` | 1779 passed in 200 files |
-| `check.sh`: Chromium, five production builds, local Postgres | 61 of 61. The run before had 60: two rows of edge smoothing on the account card, which this change does not touch, differed in one of the 12 pixel comparisons |
+| `npm test` | 1825 passed in 202 files |
+| `check.sh`: Chromium, five production builds, local Postgres | 61 of 61. The pixel comparison with the base allows 2 of 255 levels: byte for byte, one or two of the 12 combinations differed in some runs (measured in two: at most 81 pixels, by 1 level) |
 | `../261224-funnel-logic/db-gate.sh` (adapted: sets the flag, names the person and the version) | 4 of 4 |
 | Guards broken on purpose, before the review | 11 of 12 noticed. The other one is a second safeguard: the box is also reset when the person changes |
 
-`check.sh` covers: 360 and 390 px, zh, en and it, light and dark, flag on and off, with and without 049, recording in each language, failures, no answer, the limit, a changed account, a preview. With the flag off, the account step and Settings are the same pixels as the base commit in all 12 combinations. The introduction is light only, by design.
+`check.sh` covers: 360 and 390 px, zh, en and it, light and dark, flag on and off, with and without 049, recording in each language, failures, no answer, the limit, a changed account, a preview. With the flag off, the account step and Settings look the same as in the base commit in all 12 combinations. The introduction is light only, by design.
 
-The `withdraw` build is one commit older; the commit after it moved the message by 4 px on wide screens.
 The builds with the flag on had the draft switch set to `false` in a separate copy; otherwise no yes could be recorded.
 
 Images: `account.jpg`, `settings.jpg` (compared by eye with `1-*` and `2-*`), `messages.jpg`.
