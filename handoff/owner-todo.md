@@ -25,3 +25,6 @@ OPEN, evening of 2026-12-24
 - Try favourites once with a real sign-in
 - Stitch key as a network secret (host stitch.googleapis.com, header X-Goog-Api-Key), needed for the four funnel designs
 - Name and mailbox for the privacy page; the lawyer's answers to the five questions
+- Try a real phone notification once (Settings, push on, alert with a common keyword)
+
+OPEN, 2026-12-25: the four items above. Everything older in this file is done or superseded.
