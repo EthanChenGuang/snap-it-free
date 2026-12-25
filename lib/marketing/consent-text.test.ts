@@ -7,6 +7,7 @@ import {
   MARKETING_CONSENT_TEXT,
   MARKETING_CONSENT_TEXT_HASHES,
   MARKETING_CONSENT_TEXT_VERSION,
+  marketingConsentParts,
 } from './consent-text';
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -29,4 +30,11 @@ describe('marketing consent wording', () => {
       expect(JSON.stringify(getMessages(language))).not.toContain(MARKETING_CONSENT_TEXT[language]);
     }
   });
+});
+
+it.each(APP_LANGUAGES)('is shown in two parts that together are the recorded text (%s)', (language) => {
+  const [ask, rest] = marketingConsentParts(language);
+  expect(rest.length).toBeGreaterThan(0);
+  expect(ask).toMatch(/[.。]$/);
+  expect(ask + (language === 'zh' ? '' : ' ') + rest).toBe(MARKETING_CONSENT_TEXT[language]);
 });

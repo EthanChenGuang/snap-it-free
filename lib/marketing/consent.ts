@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { isMarketingChoiceEnabled } from '@/lib/marketing/choice';
 import { MARKETING_CONSENT_IS_DRAFT, MARKETING_CONSENT_TEXT_VERSION } from '@/lib/marketing/consent-text';
 import { isMissingRelationError } from '@/lib/supabase/rest-error';
 import { withRestRetry } from '@/lib/supabase/rest-retry';
@@ -17,6 +18,8 @@ export const MarketingConsentChoiceSchema = z.strictObject({
   /** The language the wording was shown in. */
   language: z.enum(APP_LANGUAGES),
   source: z.enum(['onboarding', 'settings']),
+  /** Who the page thinks is signed in. The route refuses the choice when that is somebody else by now. */
+  userId: z.string().optional(),
 });
 export type MarketingConsentChoice = z.infer<typeof MarketingConsentChoiceSchema>;
 
@@ -26,6 +29,7 @@ export type MarketingConsentResult =
   | 'unchanged'
   | 'limited'
   | 'not_production'
+  | 'switched_off'
   | 'draft_wording'
   | 'not_ready'
   | 'failed';
@@ -56,6 +60,8 @@ export async function recordMarketingConsent(
   { granted, language, source }: MarketingConsentChoice,
 ): Promise<MarketingConsentResult> {
   if (process.env.VERCEL_ENV !== 'production') return 'not_production';
+  // Withdrawing works without the flag, for pages opened before it was switched off.
+  if (granted && !isMarketingChoiceEnabled()) return 'switched_off';
   // A yes to words nobody approved proves nothing. Withdrawing always works.
   if (granted && MARKETING_CONSENT_IS_DRAFT) return 'draft_wording';
   try {

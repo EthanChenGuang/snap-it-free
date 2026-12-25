@@ -13,7 +13,8 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      'fixed bottom-20 left-1/2 z-[100] flex w-full max-w-[420px] -translate-x-1/2 flex-col gap-space-sm p-gutter',
+      // Above the introduction (z-[150] in OverlayShell), whose errors it shows. Taps beside a toast reach the page.
+      'pointer-events-none fixed bottom-20 left-1/2 z-[160] flex w-full max-w-[420px] -translate-x-1/2 flex-col gap-space-sm p-gutter',
       className,
     )}
     {...props}

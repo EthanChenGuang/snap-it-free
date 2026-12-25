@@ -14,7 +14,7 @@ export function SettingsToggle({ checked, disabled, onChange, ariaLabel }: Setti
   return (
     <label
       className={cn(
-        'relative inline-flex shrink-0 cursor-pointer items-center',
+        'relative inline-flex min-h-11 shrink-0 cursor-pointer items-center',
         disabled && 'pointer-events-none opacity-50',
       )}
     >

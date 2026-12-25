@@ -27,6 +27,7 @@ let logged: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.stubEnv('VERCEL_ENV', 'production');
+  vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', 'true');
   mocks.text.MARKETING_CONSENT_IS_DRAFT = false;
   mocks.requireAuth.mockReset().mockResolvedValue({ id: USER, email: 'someone@example.test' });
   mocks.rpc.mockReset().mockResolvedValue({ data: 'recorded', error: null });
@@ -66,6 +67,12 @@ describe('GET /api/user/marketing-consent', () => {
     const res = await GET();
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(await answer(res)).toEqual([200, { available: true, granted: true }]);
+  });
+
+  it('answers without opening the database while the flag is off', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', '');
+    expect(await answer(await GET())).toEqual([200, { available: false, granted: false }]);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
   });
 
   it.each(MISSING)('says it is not available while the table does not exist ($code)', async (error) => {
@@ -125,6 +132,19 @@ describe('PUT /api/user/marketing-consent', () => {
       expect(await answer(await put(body))).toEqual([200, { stored: false, reason: 'not_production' }]);
     }
     expect(mocks.createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('refuses a choice made by somebody who is no longer the one signed in', async () => {
+    expect((await put({ ...YES, userId: 'someone-else' })).status).toBe(409);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+    expect(await answer(await put({ ...YES, userId: USER }))).toEqual([200, { stored: true, granted: true }]);
+  });
+
+  it('records no yes while the flag is off, but still lets an open page withdraw', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', '');
+    expect(await answer(await put(YES))).toEqual([503, { stored: false, reason: 'switched_off' }]);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+    expect(await answer(await put(NO))).toEqual([200, { stored: true, granted: false }]);
   });
 
   it('records no yes to wording that is still a draft, but always lets people withdraw', async () => {

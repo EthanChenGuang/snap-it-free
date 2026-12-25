@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { EmailCodeSignIn } from '@/components/onboarding/EmailCodeSignIn';
 import { GoogleMark } from '@/components/onboarding/GoogleMark';
+import { MarketingChoiceBox, useMarketingChoice } from '@/components/onboarding/MarketingChoice';
 import { SwitchAccountButton } from '@/components/onboarding/SwitchAccountButton';
 import { Button } from '@/components/ui/button';
 import { PASTELS, pop } from '@/components/onboarding/pop-theme';
@@ -51,6 +52,7 @@ export function AccountStep({ copy, summary = [], onBeforeRedirect, onContinue, 
   const { messages } = useMessages();
   const { user, email, loading } = useAuthSession();
   const { signIn, isBusy } = useOAuthSignIn('/?onboarding=resume');
+  const marketing = useMarketingChoice(user?.id);
   const [stub, setStub] = useState(false);
   const [origin, setOrigin] = useState('');
   const [inApp, setInApp] = useState(false);
@@ -77,6 +79,11 @@ export function AccountStep({ copy, summary = [], onBeforeRedirect, onContinue, 
   const withGoogle = () => {
     onBeforeRedirect();
     void signIn('google');
+  };
+
+  const goOn = () => {
+    marketing.submit();
+    onContinue();
   };
 
   const emphasis = copy.emphasis;
@@ -139,13 +146,13 @@ export function AccountStep({ copy, summary = [], onBeforeRedirect, onContinue, 
             {displayEmail ? copy.signedInAs(displayEmail) : copy.signedIn}
           </p>
         )}
-        {signedIn && <SwitchAccountButton onSignedOut={clearStub} className="mt-space-sm" testId="account-switch" />}
-
+        {signedIn && <SwitchAccountButton onSignedOut={clearStub} className="mt-space-xs min-h-11" testId="account-switch" />}
+        {marketing.offered && <MarketingChoiceBox ticked={marketing.ticked} onChange={marketing.setTicked} />}
       </div>
 
       <footer className="flex shrink-0 flex-col gap-space-sm px-gutter pb-space-md pt-space-sm">
         {signedIn ? (
-          <Button type="button" className={pop.primaryButton} onClick={onContinue} data-testid="account-continue">
+          <Button type="button" className={pop.primaryButton} onClick={goOn} data-testid="account-continue">
             {messages.onboarding.continue}
             <ArrowRight />
           </Button>

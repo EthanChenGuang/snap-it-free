@@ -236,6 +236,14 @@ export const messages: Messages = {
       disabledLabel: 'Do Not Disturb off',
       saveError: 'Could not save quiet hours — try again',
     },
+    /** The consent wording itself is in lib/marketing/consent-text.ts, with its version and hash. */
+    marketing: {
+      sectionTitle: 'Email',
+      saveError: 'Could not save your choice — try again',
+      loadError: 'Could not load your choice',
+      /** Agreed ten times within 24 hours; also shown in the introduction. */
+      limited: 'You switched these emails on too many times. Please try again in 24 hours.',
+    },
     zones: {
       sectionTitle: 'Manage alerts',
       addZone: 'Add alert',
@@ -547,6 +555,7 @@ export const messages: Messages = {
       signedInAs: (email: string) => `Signed in as ${email}.`,
       switchAccount: 'Not you? Use another account',
       switchingAccount: 'Signing out…',
+      choiceNotSaved: 'Your email choice was not saved. You can switch emails on in Settings.',
       payingAs: (email: string) => `Paying as ${email}`,
       /** Free onboarding only: the account step can be skipped. */
       notNow: 'Not now',
