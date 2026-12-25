@@ -68,3 +68,58 @@ On `main` and A alike, one page error comes from the service worker library when
 ## Not tested
 
 Real devices, Safari, an installed app and what a phone does with the email link; real map tiles; a real post or deletion against a database; migrations; the refresh hint in the feed (size measured, not seen on a page); admin dialogs and error states on a page (their icons were compared as a set); the scraper tests, because neither branch changes `scraper/`.
+
+# Recheck (2026-12-25)
+
+| | Reviewed | Verdict |
+|---|---|---|
+| A | `exec/privacy-fixes` ce78a144ca47bfbe15a2e709b60834e2c55de978, merged locally with `main` bcf093d12943ef01e66961594a2bbf7311171dc8 | **Pass.** Nothing blocks the release. |
+| B | `exec/privacy-facts` 7f8ec3297e35a1974d856614a0a557ded696fe91, for the state after A and C | **Pass with small edits** (B10, B11) |
+| C | `round-own-posts.sql` on A | **Pass with one small edit** (C1) before it runs |
+
+All "must" findings of the first review are settled: A1, A2, B1, B3, B4 in code or text, B9 as one line (`lib/legal/last-updated.ts`), B2 by running C.
+
+## New findings
+
+| # | Severity | Blocks | Where | Concrete failure | Suggested fix |
+|---|---|---|---|---|---|
+| C1 | medium | running C | `round-own-posts.sql`, the update in step 2 | The exact point does not go away completely. `content_hash` stays the SHA-256 of title, photo address and the **exact** point. Without migration 048, as on production, any signed-in user can read that column for an active post; checked on a local database. With title, photo and rounded point known, only the last digits must be tried: a test point with 6 decimals was found in 0.3 s. 7 decimals, common for phone positions, are 100 times as many, so about a minute. A point tapped on the map has more digits and is out of reach. For the ended post only its owner and the server can read the hash. The claim "the exact points are gone afterwards" is therefore not true. | In the same update: `content_hash = encode(sha256(convert_to(l.id::text, 'UTF8')), 'hex')`; leave `content_hash` out of the "rest" comparison in the script and its test. I ran this version: 16 of 16 checks pass. The app never reads the hash of a user's post and the column has no unique index. |
+| B10 | medium | B, if the live check says yes | `collectBody`, account paragraph, all languages | Taken as given that sign-in sessions hold IP address and browser name: "Information we store" does not say so. | Add to the end of the **account** paragraph. EN "For each sign-in we also store your IP address and the name and version of your browser and system." IT "Per ogni accesso conserviamo anche il tuo indirizzo IP e il nome e la versione del browser e del sistema." ZH "每次登录时，我们还会保存你的 IP 地址，以及浏览器和系统的名称与版本。" It belongs there and not under "Service providers", which says who receives the address, not that it is kept. How long it is kept must be checked in the live project before a period is promised; until then the sentence "Your other account data has no automatic deletion date" covers it. |
+| B11 | low | B | `lib/legal/last-updated.ts:4` | The date must be the day of release. | One line, when releasing. |
+| B12 | low | no | `messages/it.ts`, privacy and terms | The Italian app calls itself "ZeroEuro", its privacy page "ZeroDollar". Already so on `main`. | Owner's choice of name. |
+
+If C is not run, the alternative sentence in SUMMARY section 7 of B is needed, and it is correct.
+
+## A: what was checked
+
+- **Icon component.** All 146 hand-written icons were compared with their replacement by script: name, classes, style and `aria-hidden` are the same for every one; only the order of `material-symbols-outlined` in the class list changed. In the browser, 24 pages including 13 in the admin area, light and dark, 2600 px high so that content below the first screen counts: every icon has the same size, colour, animation, fill setting, label and size of its button or link as on `main`, except the six sizes accepted in A3 and the new rows. Screenshots are identical apart from those, and the moving map radar. Looked at with my own eyes: Settings, feed, listing, posting and seven admin screens.
+- **A missing icon really fails.** An unknown name in `<Icon>`: lint fails, the build fails too. A name on the list without a new font: test fails. A hand-written span: test fails. CI runs all three. The font holds all 96 listed icons, read from the font file itself.
+- **Update of an old browser.** From `main` with its worker and a stored exact point: icons right on the first load, after the reload and offline; the old cache with the exact point is gone once the new worker runs.
+- **New rows in Settings.** Signed out in three languages, signed in in Italian and English, light and dark: nothing cut off or covered by the navigation; privacy and terms open; the email row leaves the page as it is, without an error.
+- **Other tabs.** Deleting the account removed the drafts in two other open tabs; after a reload the text was gone from the form. As SUMMARY says, text still visible in an open form stays until then, and typing on would store it again.
+- **Place names.** With the connection cut, a copy 25 hours old was not used, one of 1 hour was.
+- **Position.** Posting, old exact draft, browsing, London: again no request with the exact point.
+
+## B: what was checked
+
+Every changed sentence in English, Italian and Chinese agrees with the code and with the other two languages: account ID in the photo address, translations and listings not shown, introduction seen, the 180 days, the chosen plan for 30 minutes, the name of the helper. The text for the owner is the same as the Chinese page. With C done, "rounded to about 100 meters" is true for the stored points; C1 closes the rest.
+
+## C: what was checked
+
+- Its own test: 16 of 16 on a throwaway database with all 54 migrations.
+- My own copy of the live case, two exact posts (one active, one expired) and one already rounded: step 1 says 2; the number 3 stops and changes nothing; the number 2 changes `lat`, `lng` and `geom` of exactly those two and no other column; no event was created; step 3 says 0 and 0; repeating with 2 stops, with 0 changes nothing.
+- Listings of other sites are untouched. A post cannot change its city.
+- On production, step 1 must show `to_change` = 2. Any other number: stop and look. Backups made earlier keep the exact points as long as they exist.
+
+## What was run
+
+| Check | A with `main` | A, `main` and B, no conflicts |
+|---|---|---|
+| `npm run lint` | clean | clean |
+| `npm test` | 1761 passed, 200 files | 1790 passed, 202 files |
+| Build with placeholder values | ok | ok |
+| Browser at 390 px | update from the old worker | all other browser checks above; privacy and terms in three languages |
+
+No failed or skipped test. The first build of A with `main` failed because it overlapped my own trial with an unknown icon; the repeat on the unchanged code passed.
+
+Not tested: real devices, Safari, an installed app, what a phone does with the email row; real map tiles; a real post or deletion; C against the live database; icons in admin dialogs and error states on the page (compared in the code only); the paid privacy page in a browser; the scraper tests, because `scraper/` is unchanged. Still not provable here: Resend, OpenRouter and Gemini settings, and that mail to support@laoxiang.app arrives.
