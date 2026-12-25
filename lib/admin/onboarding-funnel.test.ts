@@ -195,15 +195,15 @@ describe('the 400-run target', () => {
 
   it('is met at 400 runs', () => {
     expect(target(at(399))).toEqual({
-      step: 'account', version: FUNNEL_VERSION, needed: 400, reached: exact(399), met: false, startedOn: '2026-12-01', timeUp: false,
+      step: 'account', version: FUNNEL_VERSION, needed: 400, reached: exact(399), marginPoints: 5, met: false, startedOn: '2026-12-01', timeUp: false,
     });
     expect(target(at(400)).met).toBe(true);
-    expect(target(at(5))).toMatchObject({ reached: few, met: false });
+    expect(target(at(5))).toMatchObject({ reached: few, marginPoints: null, met: false });
   });
 
   it.each([7, 28] as const)('counts 56 days back whatever the report shows (%i days)', (days) => {
     const rows = [...at(100, '2026-10-28'), ...at(150, '2026-10-29'), ...at(250)];
-    expect(target(rows, { days })).toMatchObject({ reached: exact(400), met: true });
+    expect(target(rows, { days })).toMatchObject({ reached: exact(400), marginPoints: 5, met: true });
   });
 
   it('counts the current version and the mode of the report only', () => {
