@@ -1,5 +1,5 @@
 type Row = Record<string, unknown>;
-export type FakeCall = { table: string; op: 'select' | 'insert' | 'update' | 'upsert' | 'delete'; payload?: Row };
+export type FakeCall = { table: string; op: 'select' | 'insert' | 'update' | 'upsert' | 'delete'; payload?: Row; result?: Row[] };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const plain = (value: unknown) => (value instanceof Date ? value.toISOString() : value);
@@ -8,7 +8,7 @@ const plain = (value: unknown) => (value instanceof Date ? value.toISOString() :
  * In-memory stand-in for the PostgREST features that automatic translation uses. Every call settles in a later
  * microtask, so parallel callers interleave as they do against a database. `hook` runs before a call and may fail it.
  */
-export function fakeTranslationDb(seed: Record<string, Row[]> = {}, hook: (call: FakeCall) => string | void = () => {}) {
+export function fakeTranslationDb(seed: Record<string, Row[]> = {}, hook: (call: FakeCall) => string | { code: string; message: string } | void = () => {}) {
   const tables: Record<string, Row[]> = {
     listings: [],
     listing_events: [],
@@ -47,10 +47,10 @@ export function fakeTranslationDb(seed: Record<string, Row[]> = {}, hook: (call:
     let single = false;
 
     const run = () => {
-      const call = { table, op, payload };
+      const call: FakeCall = { table, op, payload };
       calls.push(call);
-      const message = hook(call);
-      if (message) return { data: null, error: { message } };
+      const failure = hook(call);
+      if (failure) return { data: null, error: typeof failure === 'string' ? { message: failure } : failure };
       if (op === 'insert') tables[table].push({ ...payload });
       if (op === 'upsert') {
         const known = tables[table].find((row) => row.listing_id === payload!.listing_id);
@@ -67,6 +67,7 @@ export function fakeTranslationDb(seed: Record<string, Row[]> = {}, hook: (call:
         hits.sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1));
       }
       const data = hits.slice(0, limit).map((row) => embed(table, row));
+      call.result = data;
       return { data: single ? (data[0] ?? null) : returning ? data : null, error: null };
     };
 

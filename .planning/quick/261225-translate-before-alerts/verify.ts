@@ -39,6 +39,13 @@ const count = async (table: string, filter: (query: any) => any = (query) => que
 };
 const counter = async () => (await db.from('scraper_global_config').select('*').single()).data!.translations_today as number;
 
+const anyListing = (await db.from('listings').select('id').eq('source', 'subito').limit(1).single()).data!.id;
+for (const bad of ['a\u0000b', 'a\ud83db']) {
+  const { error } = await db.from('listings').update({ title_zh: bad }).eq('id', anyListing);
+  console.log('refused text:', error?.code);
+  assert.match(error!.code, /^22|^PGRST102$/, 'recognised as refused data');
+}
+
 console.log('--- provider without credit');
 const broken = await cron();
 assert.equal(broken.translation.events.stopped, 'no_provider');

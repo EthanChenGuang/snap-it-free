@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   isGivenUp,
+  lastFailedAt,
   loadTranslationSettings,
   openTranslationProviders,
   translateListings,
@@ -19,7 +20,7 @@ const EVENING_SLOTS = 150;
 /** The hosted API returns at most 1000 rows per request; the daily cap is lower. */
 const MAX_ROWS = 1000;
 
-const LISTING_FIELDS = 'id, source, title, description, category, translation_queue(attempts, last_error)';
+const LISTING_FIELDS = 'id, source, title, description, category, translation_queue(attempts, last_error, updated_at)';
 const UNTRANSLATED = 'title_zh.is.null,title_en.is.null';
 
 type UntranslatedListing = {
@@ -42,9 +43,19 @@ export type AutoTranslateReport = {
   catchUp: PhaseReport | null;
 };
 
-function toItems(listings: UntranslatedListing[]): TranslationItem[] {
+/**
+ * Keeps the order, but takes listings that failed before last, the longest untouched first. Those that failed in this
+ * run wait for the next one.
+ */
+function toItems(listings: UntranslatedListing[], startedAt: number): TranslationItem[] {
   return listings
-    .filter(({ translation_queue: queue }) => !isGivenUp(Array.isArray(queue) ? queue[0] : queue))
+    .map((listing) => {
+      const { translation_queue: queue } = listing;
+      const entry = Array.isArray(queue) ? queue[0] : queue;
+      return { ...listing, failedAt: lastFailedAt(entry) ?? 0, givenUp: isGivenUp(entry) };
+    })
+    .filter(({ failedAt, givenUp }) => !givenUp && failedAt < startedAt)
+    .sort((a, b) => a.failedAt - b.failedAt)
     .map(({ id, source, title, description, category }) => ({ listingId: id, source, title, description, category }));
 }
 
@@ -68,7 +79,7 @@ export async function openAutoTranslation(supabase: SupabaseClient, startedAt: n
   ): Promise<PhaseReport | null> {
     if (!settings?.autoTranslate) return null;
     try {
-      return await translateListings(supabase, toItems(await read()), {
+      return await translateListings(supabase, toItems(await read(), startedAt), {
         preferred: settings.provider,
         providers,
         ...options,

@@ -19,21 +19,23 @@ The route may run 300 s. No request to a provider outlives the limit of its step
 | Who translates | The website, as proposed. The worker still can, with the same code, if it ever gets a key | No key in GitHub, and only the site knows when matching starts |
 | Shared code | `lib/admin/translation-batch.ts` for both. The worker's own copy `scraper/src/translate/engine.ts` is gone | One set of rules for cap, fallback, queue and log |
 | Provider order | The chosen one, then the other only if it fails | The admin page asks both at once and pays both; that is not needed here. The admin page itself is unchanged |
-| When to stop | Wrong key, no credit, quota (429) or unknown model: that provider is not asked again in this run. Anything else: after 8 failures in a row. Failed saving of a translation: at once | At most 8 requests are lost, not hundreds |
+| When to stop | Wrong key, no credit or unknown model: that provider is not asked again in this run. 8 failures in a row, or 20 unusable answers in a row: the same. The database cannot be written: at once | At most a handful of requests is lost, not hundreds |
+| Too many requests (429) | Wait as long as the provider asks (without a hint 5 s, then 10 s), then go on with half as many requests at a time. Give up on the third limit in a row, or when asked to wait more than 20 s. Never past the limit of the step | One short limit must not cost twelve hours |
 | Daily counter | Written only if nobody changed it since it was read; taken in blocks of 20, unused slots are returned | Scraper, site and admin rescue no longer overwrite each other. A killed process loses at most 20 slots of that day |
 | What counts | A listing for which a provider may have charged (answer, timeout, broken connection). A refused request does not count | The 39 of today would now be 0 |
 | Cap in the morning | The catch-up leaves 150 slots free before 12:00 UTC | New listings of the evening come first |
 | Untranslated listing | If someone matches the original title, they get their push now and the event is done. If nobody does, the event stays pending for up to 24 h after it was created, then it is closed | Waiting costs nobody anything, and no event is pushed twice. 24 h leaves the match young enough for a push (48 h rule) |
 | Translation switched off | No translation, no waiting | It will not come |
-| Queue rows | Only when the answer for this one listing was unusable. After 3 such answers the automatic runs skip it | An outage or a missing key no longer writes thousands of rows |
-| Empty translated title | Counts as an unusable answer (also on the admin page) | Such a listing looked translated and was never found |
+| Queue rows | A listing that failed itself gets a row (`Not translated: ...`), not one per outage: no row for a missing key, no credit or a limit. Later runs take these listings last and never twice in one run. After 3 failed runs they are left alone. A failure while the provider worked for nobody else does not count, unless the answer was unusable | Bad listings cannot block the others, and an outage gives nothing up |
+| Unusable answers (also on the admin page) | Empty title; a text longer than 3 times the original plus 100 characters; a Chinese title without a Chinese character, unless the title is a name (next row). NUL and half emoji are removed; if the database still refuses the values, that counts for this listing only | Such a listing looked translated and was never found, or stopped the run |
+| When a title may stay without Chinese | The model left it unchanged in Chinese and in English, and translated the description into Chinese. Without a description: the title has a digit and no word in lower case only (`iPhone 8`) | A name refused by mistake costs little: 3 tries, and the app shows the original title anyway |
 
 Known limit: while translation is failing, a listing that one person matches in Italian is closed for the others who search in Chinese.
 Avoiding it without double pushes needs a "pushed at" column.
 
 ## Privacy
 
-People's own posts (`source = 'ugc'`) are left out in both queries and once more right before sending; tests cover each.
+People's own posts (`source = 'ugc'`) are left out in both queries and once more right before sending; tests cover all three.
 The text sent is what the privacy page names (title, description, category) and the receivers are the two it names. No change needed.
 
 ## Existing queue rows (13777, "All translation providers failed")
@@ -116,5 +118,21 @@ The admin billing page already shows translations and cost per day from the same
 ## Open
 
 - A listing whose text the seller changes keeps its old translation, because the worker has no key and the row is not empty. This was so before.
+- The cap counts listings, not requests. If the chosen provider gives an unusable answer or times out and the other one is asked, both may charge: at most twice the cap.
+  Paid but unusable answers are missing in the usage log, because every row there counts as a translated listing on the billing page.
+- Two overlapping runs translate, and pay for, the same listings twice. Cap, matches and pushes stay right.
 - The admin retry does not count under the cap (unchanged).
 - `scripts/backfill-translation-usage-log.ts --force` deletes all rows with source `backfill`, which now includes the real costs of step 3. Do not run it with `--force`.
+
+## After the review (`REVIEW.md` on `review/translate-before-alerts`)
+
+| Finding | Result |
+|---|---|
+| F1 | Fixed, both ways. On the local PostgREST NUL gives `22P05` and half an emoji `PGRST102`; both are recognised |
+| F2 | Fixed, see "Too many requests" |
+| F3 | Fixed, see "Unusable answers" |
+| F4 | Noted under Open |
+| F5 | Fixed for failing listings, see "Queue rows". Overlapping runs: noted under Open |
+| F6 | Tests added for both queries |
+
+I broke ten of the new rules one at a time; a test failed each time.

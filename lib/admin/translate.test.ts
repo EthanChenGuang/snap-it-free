@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { translateListing, translateListingWithProviders } from './translate';
+import { translateListing, translateListingWithProviders, translateWithProvider } from './translate';
 
 const SAMPLE_OUTPUT = {
   title_en: 'Free sofa',
@@ -134,5 +134,54 @@ describe('translateListingWithProviders timeout wiring', () => {
     if (!result.ok) {
       expect(result.error).toContain('OpenRouter (test/model)');
     }
+  });
+});
+
+describe('translateWithProvider', () => {
+  const answer = (over: object) =>
+    vi.fn(async (..._args: unknown[]) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ...SAMPLE_OUTPUT, ...over }) } }] })));
+  const ask = async (input: { title: string; description?: string }, fetchFn: ReturnType<typeof answer>) =>
+    translateWithProvider('openrouter', input, { openRouterApiKey: 'key', fetchFn: fetchFn as unknown as typeof fetch });
+
+  it('removes characters the database refuses and keeps whole emoji', async () => {
+    const { result } = await ask({ title: 'Divano' }, answer({ title_zh: '沙\u0000发\ud83d 😀', description_en: '\ude00ok' }));
+    expect(result?.translations).toMatchObject({ title_zh: '沙发 😀', description_en: 'ok' });
+  });
+
+  it('does not cut the text inside an emoji', async () => {
+    const fetchFn = answer({});
+    await ask({ title: 'Divano', description: `${'a'.repeat(1999)}😀 fine` }, fetchFn);
+    const body = String((fetchFn.mock.calls[0][1] as RequestInit).body);
+    expect(body).toContain('aaa…');
+    expect(body).not.toMatch(/\\ud83d/i);
+  });
+
+  it.each([
+    ['a very long title', { title: 'Divano' }, { title_zh: '沙'.repeat(200) }],
+    ['a very long description', { title: 'Divano', description: 'Bello' }, { description_en: 'a'.repeat(200) }],
+    ['the Italian title as Chinese', { title: 'Divano Letto', description: 'Bello' }, { title_zh: 'Divano Letto' }],
+    ['the Italian title in both languages, description too', { title: 'Divano Letto', description: 'Bello' }, { title_en: 'Divano Letto', title_zh: 'Divano Letto', description_zh: 'Bello' }],
+    ['the Italian title in both languages, no description', { title: 'Divano Letto' }, { title_en: 'Divano Letto', title_zh: 'Divano Letto' }],
+    ['an Italian title with a number', { title: 'Divano 3 posti' }, { title_en: 'Divano 3 posti', title_zh: 'Divano 3 posti' }],
+    ['an advert', { title: 'Divano' }, { title_zh: 'Buy at evil.example' }],
+  ])('refuses %s', async (_name, input, over) => {
+    expect(await ask(input, answer(over))).toMatchObject({ result: null, failure: 'unusable_answer' });
+  });
+
+  it.each([
+    [{ title: 'iPhone 8' }],
+    [{ title: 'Samsung S8 - 64GB' }],
+    [{ title: 'nintendo switch', description: 'Funziona' }],
+    [{ title: '1984' }],
+  ])('accepts a name left as it is: %o', async (input) => {
+    expect((await ask(input, answer({ title_en: input.title, title_zh: input.title }))).result).not.toBeNull();
+  });
+
+  it.each([
+    ['Retry-After', new Response('{}', { status: 429, headers: { 'retry-after': '7' } }), 7000],
+    ['the delay of Gemini', new Response('{"error":{"message":"quota","details":[{"retryDelay":"34.5s"}]}}', { status: 429 }), 34_500],
+    ['neither', new Response('{}', { status: 429 }), undefined],
+  ])('reads how long to wait from %s', async (_name, response, ms) => {
+    expect(await ask({ title: 'x' }, vi.fn(async () => response))).toMatchObject({ failure: 'rate_limited', retryAfterMs: ms });
   });
 });

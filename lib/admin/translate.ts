@@ -80,6 +80,8 @@ type ProviderAttempt = {
   raw: string | null;
   error?: string;
   failure?: TranslationFailure;
+  /** With `rate_limited`: how long the provider asks to wait. */
+  retryAfterMs?: number;
   model?: string;
   inputTokens?: number;
   outputTokens?: number;
@@ -137,6 +139,11 @@ function buildUsage(
   };
 }
 
+/** Postgres stores neither NUL nor half a surrogate pair (half an emoji). */
+function withoutBrokenCharacters(text: string): string {
+  return text.replace(/\0|\p{Surrogate}/gu, '');
+}
+
 export function truncateTranslationInput(value: string | null | undefined): string {
   if (!value) {
     return '';
@@ -144,7 +151,7 @@ export function truncateTranslationInput(value: string | null | undefined): stri
   if (value.length <= MAX_INPUT_CHARS) {
     return value;
   }
-  return `${value.slice(0, MAX_INPUT_CHARS)}…`;
+  return `${withoutBrokenCharacters(value.slice(0, MAX_INPUT_CHARS))}…`;
 }
 
 function buildPromptPayload(input: TranslationInput): string {
@@ -156,7 +163,38 @@ function buildPromptPayload(input: TranslationInput): string {
   });
 }
 
-function parseTranslationJson(raw: string): TranslationOutput | null {
+/** More than any honest translation needs; Chinese is shorter than Italian, English about as long. */
+function isTooLong(translation: string, original: string | null | undefined): boolean {
+  return translation.length > 3 * truncateTranslationInput(original).length + 100;
+}
+
+const hasChinese = (text: string) => /\p{Script=Han}/u.test(text);
+const folded = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * A `title_zh` without a Chinese character is right only for a title that is a name, a number or a model ("iPhone 8").
+ * The model must have left it alone in English as well, and must have translated the description into Chinese. Without
+ * a description the title itself has to look like a model: a digit, and no word that is all lower case.
+ */
+function isTitleLeftAloneRightly(output: TranslationOutput, input: TranslationInput): boolean {
+  const title = folded(input.title);
+  if (folded(output.title_zh) !== title || folded(output.title_en) !== title) return false;
+  if (input.description?.trim()) return hasChinese(output.description_zh);
+  return /\d/.test(input.title) && input.title.trim().split(/\s+/).every((word) => /[\d\p{Lu}]|^\P{L}+$/u.test(word));
+}
+
+function isPlausible(output: TranslationOutput, input: TranslationInput): boolean {
+  // Every listing has a title, so an empty translation of it is a failed one.
+  if (!output.title_en.trim() || !output.title_zh.trim()) return false;
+  for (const language of ['en', 'zh'] as const) {
+    if (isTooLong(output[`title_${language}`], input.title)) return false;
+    if (isTooLong(output[`description_${language}`], input.description)) return false;
+    if (isTooLong(output[`category_${language}`], input.category)) return false;
+  }
+  return hasChinese(output.title_zh) || isTitleLeftAloneRightly(output, input);
+}
+
+function parseTranslationJson(raw: string, input: TranslationInput): TranslationOutput | null {
   const trimmed = raw.trim();
   const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
   const candidate = jsonMatch?.[0] ?? trimmed;
@@ -166,15 +204,20 @@ function parseTranslationJson(raw: string): TranslationOutput | null {
     if (
       typeof parsed.title_en === 'string' &&
       typeof parsed.title_zh === 'string' &&
-      // Every listing has a title, so an empty translation of it is a failed one.
-      parsed.title_en.trim() !== '' &&
-      parsed.title_zh.trim() !== '' &&
       typeof parsed.description_en === 'string' &&
       typeof parsed.description_zh === 'string' &&
       typeof parsed.category_en === 'string' &&
       typeof parsed.category_zh === 'string'
     ) {
-      return parsed as TranslationOutput;
+      const output: TranslationOutput = {
+        title_en: withoutBrokenCharacters(parsed.title_en),
+        title_zh: withoutBrokenCharacters(parsed.title_zh),
+        description_en: withoutBrokenCharacters(parsed.description_en),
+        description_zh: withoutBrokenCharacters(parsed.description_zh),
+        category_en: withoutBrokenCharacters(parsed.category_en),
+        category_zh: withoutBrokenCharacters(parsed.category_zh),
+      };
+      return isPlausible(output, input) ? output : null;
     }
     return null;
   } catch {
@@ -192,6 +235,17 @@ function extractApiErrorMessage(bodyText: string, fallback: string): string {
     // ignore parse errors
   }
   return fallback;
+}
+
+/** From the Retry-After header (seconds or a date) or the `retryDelay` in the body of a Gemini error. */
+function retryAfterMs(response: Response, bodyText: string): number | undefined {
+  const header = response.headers?.get('retry-after')?.trim();
+  if (header) {
+    const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+    return Number.isNaN(ms) ? undefined : Math.max(0, ms);
+  }
+  const delay = bodyText.match(/"retryDelay"\s*:\s*"([\d.]+)s"/);
+  return delay ? Number(delay[1]) * 1000 : undefined;
 }
 
 /** AbortSignal.timeout rejects with TimeoutError. */
@@ -243,6 +297,7 @@ async function callGeminiProvider(
         raw: null,
         error: `Gemini (${model}): ${message}`,
         failure: failureFromStatus(response.status, message),
+        retryAfterMs: retryAfterMs(response, bodyText),
       };
     }
 
@@ -311,6 +366,7 @@ async function callOpenRouterProvider(
         raw: null,
         error: `OpenRouter (${model}): ${message}`,
         failure: failureFromStatus(response.status, message),
+        retryAfterMs: retryAfterMs(response, bodyText),
       };
     }
 
@@ -358,10 +414,12 @@ type ProviderOutcome = {
   result: Extract<TranslateResult, { ok: true }> | null;
   error?: string;
   failure?: TranslationFailure;
+  retryAfterMs?: number;
 };
 
 async function runProvider(
   provider: TranslationProviderId,
+  input: TranslationInput,
   label: string,
   generate: () => Promise<ProviderAttempt>,
 ): Promise<ProviderOutcome> {
@@ -374,14 +432,14 @@ async function runProvider(
   }
 
   if (attempt.error) {
-    return { result: null, error: attempt.error, failure: attempt.failure };
+    return { result: null, error: attempt.error, failure: attempt.failure, retryAfterMs: attempt.retryAfterMs };
   }
 
   if (attempt.raw == null || !attempt.model) {
     return { result: null, error: `${label}: no response`, failure: 'unusable_answer' };
   }
 
-  const parsed = parseTranslationJson(attempt.raw);
+  const parsed = parseTranslationJson(attempt.raw, input);
   if (!parsed) {
     return { result: null, error: `${label}: invalid translation JSON`, failure: 'unusable_answer' };
   }
@@ -408,7 +466,7 @@ async function runProvider(
 
 /** Legacy sequential helper — kept for unit tests. */
 export async function translateListing(
-  _input: TranslationInput,
+  input: TranslationInput,
   deps: TranslateDeps,
 ): Promise<TranslateResult> {
   let openRouterRaw: string | null = null;
@@ -418,7 +476,7 @@ export async function translateListing(
     openRouterRaw = null;
   }
   if (openRouterRaw != null) {
-    const parsed = parseTranslationJson(openRouterRaw);
+    const parsed = parseTranslationJson(openRouterRaw, input);
     if (parsed) {
       return {
         ok: true,
@@ -437,7 +495,7 @@ export async function translateListing(
     geminiRaw = null;
   }
   if (geminiRaw != null) {
-    const parsed = parseTranslationJson(geminiRaw);
+    const parsed = parseTranslationJson(geminiRaw, input);
     if (parsed) {
       return {
         ok: true,
@@ -460,8 +518,8 @@ export async function translateWithProvider(
 ): Promise<ProviderOutcome> {
   const prompt = buildPromptPayload(input);
   return provider === 'gemini'
-    ? runProvider('gemini', 'Gemini', () => callGeminiProvider(prompt, options))
-    : runProvider('openrouter', 'OpenRouter', () => callOpenRouterProvider(prompt, options));
+    ? runProvider('gemini', input, 'Gemini', () => callGeminiProvider(prompt, options))
+    : runProvider('openrouter', input, 'OpenRouter', () => callOpenRouterProvider(prompt, options));
 }
 
 async function translateListingParallel(
@@ -477,14 +535,14 @@ async function translateListingParallel(
   if (options.geminiApiKey) {
     tasks.push({
       provider: 'gemini',
-      run: () => runProvider('gemini', 'Gemini', () => callGeminiProvider(prompt, options)),
+      run: () => runProvider('gemini', input, 'Gemini', () => callGeminiProvider(prompt, options)),
     });
   }
   if (options.openRouterApiKey) {
     tasks.push({
       provider: 'openrouter',
       run: () =>
-        runProvider('openrouter', 'OpenRouter', () => callOpenRouterProvider(prompt, options)),
+        runProvider('openrouter', input, 'OpenRouter', () => callOpenRouterProvider(prompt, options)),
     });
   }
 
