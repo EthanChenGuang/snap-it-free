@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -113,7 +114,7 @@ export function ManageListingsClient({ listings, userId }: ManageListingsClientP
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-on-surface-variant">
-                        <span className="material-symbols-outlined">image</span>
+                        <Icon name="image" />
                       </div>
                     )}
                   </div>

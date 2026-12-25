@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatedCount } from '@/components/admin/AnimatedCount';
@@ -111,12 +112,7 @@ function AdminShellInner({
                 )}
               >
                 <span className="flex min-w-0 items-center gap-3">
-                  <span
-                    className="material-symbols-outlined text-[20px]"
-                    aria-hidden
-                  >
-                    {item.icon}
-                  </span>
+                  <Icon name={item.icon} className="text-[20px]" aria-hidden />
                   <span className="truncate">{adminNav[item.key]}</span>
                 </span>
                 {count !== undefined && (
@@ -163,18 +159,14 @@ function AdminShellInner({
               className="rounded-full p-2 text-secondary transition-colors hover:bg-surface-container"
               aria-label="查看最近告警"
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden>
-                notifications
-              </span>
+              <Icon name="notifications" className="text-[20px]" aria-hidden />
             </Link>
             <Link
               href={adminRoutes.settings}
               className="rounded-full p-2 text-secondary transition-colors hover:bg-surface-container"
               aria-label="系统设置"
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden>
-                help_outline
-              </span>
+              <Icon name="help_outline" className="text-[20px]" aria-hidden />
             </Link>
           </div>
         </header>

@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -146,9 +148,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
         onClick={handleClick}
         aria-label={label}
       >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden>
-          {copied ? 'check' : 'content_copy'}
-        </span>
+        <Icon name={copied ? 'check' : 'content_copy'} className="text-[18px]" aria-hidden />
         {copied ? messages.contactAssistant.copied : messages.contactAssistant.copy}
       </Button>
       {/* The button's accessible name is fixed, so the result is announced here. */}
@@ -388,9 +388,7 @@ function SendFooter({
         className="flex min-h-12 w-full items-center justify-center gap-space-sm text-label-md font-semibold"
         onClick={handlePrimary}
       >
-        <span className="material-symbols-outlined text-[20px]" aria-hidden>
-          content_copy
-        </span>
+        <Icon name="content_copy" className="text-[20px]" aria-hidden />
         {copy.primary}
       </Button>
       <p className="mt-space-sm text-center text-label-sm text-on-surface-variant">{copy.firstTimeNote}</p>
@@ -512,7 +510,7 @@ function TranslateTab() {
   );
 }
 
-const TABS: { id: Tab; icon: string }[] = [
+const TABS: { id: Tab; icon: IconName }[] = [
   { id: 'send', icon: 'send' },
   { id: 'translate', icon: 'translate' },
 ];
@@ -591,9 +589,7 @@ export function ContactAssistantSheet({ open, onOpenChange, listing }: ContactAs
               aria-label={copy.close}
               className="flex size-11 items-center justify-center rounded-full text-on-surface"
             >
-              <span className="material-symbols-outlined" aria-hidden>
-                close
-              </span>
+              <Icon name="close" aria-hidden />
             </button>
           </DrawerClose>
         </DrawerHeader>
@@ -647,9 +643,7 @@ export function ContactAssistantSheet({ open, onOpenChange, listing }: ContactAs
                       : 'text-on-surface-variant',
                   )}
                 >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                    {item.icon}
-                  </span>
+                  <Icon name={item.icon} className="text-[18px]" aria-hidden />
                   {tabLabels[item.id]}
                 </button>
               ))}

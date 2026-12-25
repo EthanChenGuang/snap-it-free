@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import {
   runDetailMessages,
@@ -113,9 +114,7 @@ export function RunDetailClient({ run }: RunDetailClientProps) {
           href="/admin/runs"
           className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-surface-container-low"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden>
-            chevron_left
-          </span>
+          <Icon name="chevron_left" className="text-[18px]" aria-hidden />
           {runDetailMessages.breadcrumbRuns}
         </Link>
         <span>/</span>
@@ -174,9 +173,7 @@ export function RunDetailClient({ run }: RunDetailClientProps) {
             href={`/admin/sources/${run.source}`}
             className="inline-flex items-center gap-1.5 rounded border border-outline-variant bg-surface px-3 py-1.5 text-[14px] hover:bg-surface-container-low"
           >
-            <span className="material-symbols-outlined text-[18px] text-secondary" aria-hidden>
-              settings
-            </span>
+            <Icon name="settings" className="text-[18px] text-secondary" aria-hidden />
             {runDetailMessages.sourceConfig}
           </Link>
         </div>
@@ -311,9 +308,7 @@ export function RunDetailClient({ run }: RunDetailClientProps) {
         <section className="overflow-hidden rounded border border-outline-variant bg-surface">
           <div className="flex items-center justify-between border-b border-outline-variant bg-surface-container-low px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-secondary" aria-hidden>
-                terminal
-              </span>
+              <Icon name="terminal" className="text-[18px] text-secondary" aria-hidden />
               <h2 className="text-[14px] font-semibold uppercase tracking-wide">
                 {runDetailMessages.logSection}
               </h2>
@@ -331,9 +326,7 @@ export function RunDetailClient({ run }: RunDetailClientProps) {
           className="inline-flex items-center gap-1 text-[14px] font-medium text-primary underline hover:opacity-80"
         >
           {runDetailMessages.rejectsLink}
-          <span className="material-symbols-outlined text-[16px]" aria-hidden>
-            open_in_new
-          </span>
+          <Icon name="open_in_new" className="text-[16px]" aria-hidden />
         </Link>
       ) : null}
     </div>

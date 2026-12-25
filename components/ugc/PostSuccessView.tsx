@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/toaster';
@@ -50,7 +51,7 @@ export function PostSuccessView({ listing }: PostSuccessViewProps) {
           className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-lg text-on-surface transition-opacity active:opacity-70"
           aria-label={messages.post.success.close}
         >
-          <span className="material-symbols-outlined text-[24px]">close</span>
+          <Icon name="close" className="text-[24px]" />
         </button>
         <button
           type="button"
@@ -58,7 +59,7 @@ export function PostSuccessView({ listing }: PostSuccessViewProps) {
           className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-lg text-on-surface transition-opacity active:opacity-70"
           aria-label={messages.detail.share}
         >
-          <span className="material-symbols-outlined text-[24px]">share</span>
+          <Icon name="share" className="text-[24px]" />
         </button>
       </header>
 
@@ -68,9 +69,7 @@ export function PostSuccessView({ listing }: PostSuccessViewProps) {
             className="mx-auto mb-space-md flex h-14 w-14 items-center justify-center rounded-full bg-[#ECFDF3]"
             aria-hidden
           >
-            <span className="material-symbols-outlined text-[32px] text-[#16A34A]">
-              check_circle
-            </span>
+            <Icon name="check_circle" className="text-[32px] text-[#16A34A]" />
           </div>
           <h1 className="text-h3 font-semibold tracking-tight text-on-surface">
             {messages.post.success.title}
@@ -93,7 +92,7 @@ export function PostSuccessView({ listing }: PostSuccessViewProps) {
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-on-surface-variant">
-                <span className="material-symbols-outlined text-[28px]">image</span>
+                <Icon name="image" className="text-[28px]" />
               </div>
             )}
           </div>

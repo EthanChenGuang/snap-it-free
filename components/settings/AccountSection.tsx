@@ -6,6 +6,7 @@ import { perPerson, type Person } from '@/components/settings/per-person';
 import { SettingsGroupCard, SettingsSectionTitle } from '@/components/settings/SettingsUi';
 import { FAVORITES_CHANGE_EVENT } from '@/lib/favorites/storage';
 import { useMessages } from '@/lib/i18n/useMessages';
+import { clearPersonalDataOnDevice } from '@/lib/account/clear-device-data';
 import { resetLocalAppData } from '@/lib/settings/preferences';
 import { REPORTS_CHANGE_EVENT } from '@/lib/reports/storage';
 import { signOut } from '@/lib/auth/sign-out';
@@ -56,6 +57,7 @@ export const AccountSection = perPerson(function AccountSection({ person: { user
       }
 
       resetLocalAppData();
+      await clearPersonalDataOnDevice();
       window.dispatchEvent(new CustomEvent(FAVORITES_CHANGE_EVENT, { detail: [] }));
       window.dispatchEvent(new CustomEvent(REPORTS_CHANGE_EVENT, { detail: [] }));
       await signOut();

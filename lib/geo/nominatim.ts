@@ -1,3 +1,4 @@
+import { roundPoint } from '@/lib/geo/round-point';
 import type { AppLanguage } from '@/lib/settings/preferences';
 
 const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse';
@@ -65,8 +66,9 @@ export async function fetchReverseGeocodeLabel(
   language: AppLanguage,
 ): Promise<string | null> {
   const url = new URL(NOMINATIM_REVERSE_URL);
-  url.searchParams.set('lat', String(lat));
-  url.searchParams.set('lon', String(lng));
+  const point = roundPoint({ lat, lng });
+  url.searchParams.set('lat', String(point.lat));
+  url.searchParams.set('lon', String(point.lng));
   url.searchParams.set('format', 'json');
   url.searchParams.set('addressdetails', '1');
   url.searchParams.set('zoom', '14');

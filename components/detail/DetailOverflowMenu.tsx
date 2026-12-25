@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -45,7 +46,7 @@ export function DetailOverflowMenu({ onReport, triggerClassName }: DetailOverflo
         aria-haspopup="menu"
         className={triggerClassName}
       >
-        <span className="material-symbols-outlined text-primary">more_horiz</span>
+        <Icon name="more_horiz" className="text-primary" />
       </Button>
 
       {open && (

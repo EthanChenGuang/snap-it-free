@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -35,7 +36,7 @@ export function DetailPhotoGallery({ photos, alt, controls }: DetailPhotoGallery
     return (
       <div className="relative aspect-square w-full bg-surface-container-low md:aspect-[4/3]">
         <div className="flex h-full items-center justify-center text-on-surface-variant">
-          <span className="material-symbols-outlined text-h2">image</span>
+          <Icon name="image" className="text-h2" />
         </div>
         {controls}
       </div>

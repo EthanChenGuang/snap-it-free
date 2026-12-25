@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -92,9 +93,7 @@ function TranslationQueueCard({
               tabIndex={0}
               aria-describedby={`error-tip-${item.listingId}`}
             >
-              <span className="material-symbols-outlined translation-queue-error-badge-icon" aria-hidden>
-                warning
-              </span>
+              <Icon name="warning" className="translation-queue-error-badge-icon" aria-hidden />
               <span>{translationMessages.errorBadgeLabel(item.lastError)}</span>
               <span
                 id={`error-tip-${item.listingId}`}
@@ -115,15 +114,14 @@ function TranslationQueueCard({
           disabled={isLoading}
           className="translation-queue-retry-btn"
         >
-          <span
+          <Icon
+            name="replay"
             className={cn(
-              'material-symbols-outlined text-[16px]',
+              'text-[16px]',
               isLoading && 'animate-spin',
             )}
             aria-hidden
-          >
-            replay
-          </span>
+          />
           {isLoading ? translationMessages.retrying : translationMessages.retry}
         </button>
       </div>
@@ -168,16 +166,12 @@ function TranslationQueuePagination({
       <div className="translation-queue-pagination-controls">
         {prevHref ? (
           <Link href={prevHref} className="translation-queue-pagination-btn">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden>
-              chevron_left
-            </span>
+            <Icon name="chevron_left" className="text-[16px]" aria-hidden />
             {translationMessages.pagePrev}
           </Link>
         ) : (
           <span className="translation-queue-pagination-btn translation-queue-pagination-btn-disabled">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden>
-              chevron_left
-            </span>
+            <Icon name="chevron_left" className="text-[16px]" aria-hidden />
             {translationMessages.pagePrev}
           </span>
         )}
@@ -187,16 +181,12 @@ function TranslationQueuePagination({
         {nextHref ? (
           <Link href={nextHref} className="translation-queue-pagination-btn">
             {translationMessages.pageNext}
-            <span className="material-symbols-outlined text-[16px]" aria-hidden>
-              chevron_right
-            </span>
+            <Icon name="chevron_right" className="text-[16px]" aria-hidden />
           </Link>
         ) : (
           <span className="translation-queue-pagination-btn translation-queue-pagination-btn-disabled">
             {translationMessages.pageNext}
-            <span className="material-symbols-outlined text-[16px]" aria-hidden>
-              chevron_right
-            </span>
+            <Icon name="chevron_right" className="text-[16px]" aria-hidden />
           </span>
         )}
       </div>
@@ -446,15 +436,14 @@ export function TranslationQueueClient({
           disabled={isEmpty || isBulkTranslating}
           className="translation-queue-primary-btn"
         >
-          <span
+          <Icon
+            name={isBulkTranslating ? 'progress_activity' : 'refresh'}
             className={cn(
-              'material-symbols-outlined text-[18px]',
+              'text-[18px]',
               isBulkTranslating && 'animate-spin',
             )}
             aria-hidden
-          >
-            {isBulkTranslating ? 'progress_activity' : 'refresh'}
-          </span>
+          />
           {isBulkTranslating
             ? translationMessages.retryAllPendingProcessing
             : translationMessages.retryAllPending}
@@ -473,9 +462,7 @@ export function TranslationQueueClient({
 
       {isEmpty ? (
         <div className="translation-queue-empty">
-          <span className="material-symbols-outlined translation-queue-empty-icon" aria-hidden>
-            check_circle
-          </span>
+          <Icon name="check_circle" className="translation-queue-empty-icon" aria-hidden />
           <h2 className="translation-queue-empty-title">{translationMessages.emptyHeading}</h2>
           <p className="translation-queue-empty-body">{translationMessages.emptyBody}</p>
         </div>
@@ -540,9 +527,7 @@ export function TranslationQueueClient({
 
       {notification ? (
         <div role="status" className="translation-queue-toast">
-          <span className="material-symbols-outlined text-[18px]" aria-hidden>
-            check_circle
-          </span>
+          <Icon name="check_circle" className="text-[18px]" aria-hidden />
           {notification}
         </div>
       ) : null}

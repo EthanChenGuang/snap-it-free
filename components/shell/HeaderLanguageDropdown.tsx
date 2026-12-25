@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { LANGUAGES } from '@/lib/i18n/languages';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -20,7 +21,7 @@ export function HeaderLanguageDropdown() {
           aria-haspopup="listbox"
         >
           <span>{current.label}</span>
-          <span className="material-symbols-outlined text-[20px] text-secondary">expand_more</span>
+          <Icon name="expand_more" className="text-[20px] text-secondary" />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

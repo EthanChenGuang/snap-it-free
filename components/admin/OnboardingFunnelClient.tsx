@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -64,9 +65,7 @@ function Segmented<T extends string | number>({
 function StatusCard({ title, body }: { title: string; body: string }) {
   return (
     <section className={cn(PANEL, 'flex flex-col items-center !py-10 text-center')}>
-      <span className={cn('material-symbols-outlined text-[24px]', MUTED)} aria-hidden>
-        conversion_path
-      </span>
+      <Icon name="conversion_path" className={cn('text-[24px]', MUTED)} aria-hidden />
       <h2 className="mt-2 text-[16px] font-semibold">{title}</h2>
       <p className={cn('mt-1 max-w-sm text-pretty text-[14px] leading-normal', MUTED)}>{body}</p>
     </section>

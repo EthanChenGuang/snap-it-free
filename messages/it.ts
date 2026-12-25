@@ -557,7 +557,6 @@ export const messages = {
       emailSent: 'Controlla la tua email per il link di accesso, poi torna qui.',
       emailPlaceholder: 'tu@email.com',
       emailError: 'Impossibile inviare il link. Controlla l’indirizzo e riprova.',
-      optIn: 'Inviami email occasionali sul servizio (facoltativo)',
       signedIn: 'Hai effettuato l’accesso. Continua per completare la configurazione.',
       signedInAs: (email: string) => `Accesso come ${email}.`,
       switchAccount: 'Non sei tu? Usa un altro account',
@@ -766,10 +765,6 @@ export const messages = {
       'Annuncio pubblicato dalla community locale. Scrivi al proprietario per confermare disponibilità e organizzare il ritiro.',
     locationTitle: 'Location',
     similarNearYou: 'Similar Near You',
-    footerTagline: 'Sustainable living through community sharing.',
-    footerPrivacy: 'Privacy',
-    footerSafety: 'Safety Guide',
-    footerContact: 'Contact',
     embedBlocked:
       "L'annuncio Subito non può essere incorporato qui. Usa Apri su Subito o Reclama su Subito per visualizzarlo e contattare il venditore.",
     statusLabel: 'Stato',

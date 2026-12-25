@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { Button } from '@/components/ui/button';
 import { useMessages } from '@/lib/i18n/useMessages';
 
@@ -63,7 +64,7 @@ export function DetailActionCard({
               disabled={claimDisabled}
               onClick={onClaim}
             >
-              <span className="material-symbols-outlined text-sm">bolt</span>
+              <Icon name="bolt" className="text-sm" />
               {messages.detail.claimThisItem}
             </Button>
           ) : (
@@ -82,7 +83,7 @@ export function DetailActionCard({
             disabled={messageDisabled || !isAvailable}
             onClick={onMessage}
           >
-            <span className="material-symbols-outlined text-sm">chat_bubble</span>
+            <Icon name="chat_bubble" className="text-sm" />
             {messages.detail.messageOwner}
           </Button>
         </>
@@ -92,7 +93,7 @@ export function DetailActionCard({
         {ownerSection ?? (
           <div className="flex items-center gap-space-md">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary-fixed">
-              <span className="material-symbols-outlined text-on-surface-variant">person</span>
+              <Icon name="person" className="text-on-surface-variant" />
             </div>
             <div>
               <p className="text-label-md font-bold text-primary">

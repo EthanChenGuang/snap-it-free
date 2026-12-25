@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { MessagesSettingsRow } from '@/components/settings/MessagesSettingsRow';
 import {
   SettingsChevron,
@@ -43,7 +44,7 @@ export function GeneralSection() {
 
       <SettingsRowCard onClick={handleAppearanceClick}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <span className="material-symbols-outlined text-label-md text-on-surface-variant">dark_mode</span>
+          <Icon name="dark_mode" className="text-label-md text-on-surface-variant" />
           <span className="text-body-md text-on-surface">{messages.settings.appearance}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -56,7 +57,7 @@ export function GeneralSection() {
 
       <SettingsRowCard href="/post/manage">
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <span className="material-symbols-outlined text-label-md text-on-surface-variant">inventory_2</span>
+          <Icon name="inventory_2" className="text-label-md text-on-surface-variant" />
           <span className="text-body-md text-on-surface">{messages.post.manageLink}</span>
         </div>
         <SettingsChevron />

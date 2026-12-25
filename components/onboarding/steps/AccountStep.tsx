@@ -18,7 +18,6 @@ import type { Messages } from '@/messages';
 
 /** QA-only: lets the `?onboarding=1` preview walk past the required account step without real auth. */
 const STUB_AUTH_KEY = 'shoumanwu_onboarding_stub_auth';
-const MARKETING_OPTIN_KEY = 'shoumanwu_marketing_optin';
 
 function readStubSignedIn(): boolean {
   if (typeof window === 'undefined') return false;
@@ -53,7 +52,6 @@ export function AccountStep({ copy, summary = [], onBeforeRedirect, onContinue, 
   const { user, email, loading } = useAuthSession();
   const { signIn, isBusy } = useOAuthSignIn('/?onboarding=resume');
   const [stub, setStub] = useState(false);
-  const [optIn, setOptIn] = useState(false);
   const [origin, setOrigin] = useState('');
   const [inApp, setInApp] = useState(false);
 
@@ -76,16 +74,7 @@ export function AccountStep({ copy, summary = [], onBeforeRedirect, onContinue, 
     setStub(false);
   };
 
-  const persistOptIn = () => {
-    try {
-      window.localStorage.setItem(MARKETING_OPTIN_KEY, optIn ? '1' : '0');
-    } catch {
-      // ignore
-    }
-  };
-
   const withGoogle = () => {
-    persistOptIn();
     onBeforeRedirect();
     void signIn('google');
   };
@@ -180,22 +169,10 @@ export function AccountStep({ copy, summary = [], onBeforeRedirect, onContinue, 
             </Button>
             <EmailCodeSignIn
               emailRedirectTo={`${origin}/?onboarding=resume`}
-              onBeforeSend={() => {
-                persistOptIn();
-                onBeforeRedirect();
-              }}
+              onBeforeSend={onBeforeRedirect}
               onSignedIn={() => {}}
               testIdPrefix="account-email"
             />
-            <label className="mt-space-xs flex items-start gap-space-sm text-label-sm text-[#4A4A5E]">
-              <input
-                type="checkbox"
-                checked={optIn}
-                onChange={(event) => setOptIn(event.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#00A6A6]"
-              />
-              <span>{copy.optIn}</span>
-            </label>
             {onSkip && (
               <Button
                 type="button"

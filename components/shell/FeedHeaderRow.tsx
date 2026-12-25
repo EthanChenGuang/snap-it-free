@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { FilterSheet } from '@/components/listings/FilterSheet';
 import { CompactLocaleChip } from '@/components/shell/CompactLocaleChip';
 import { useFeedFilter } from '@/components/shell/FeedFilterContext';
@@ -32,9 +33,7 @@ function FilterPill({
   return (
     <button type="button" onClick={onDismiss} className={PILL_CLASS} aria-label={dismissLabel}>
       <span>{label}</span>
-      <span className="material-symbols-outlined text-label-sm text-on-surface-variant" aria-hidden>
-        close
-      </span>
+      <Icon name="close" className="text-label-sm text-on-surface-variant" aria-hidden />
     </button>
   );
 }
@@ -106,13 +105,12 @@ export function FeedHeaderRow() {
       <div className="mx-auto flex max-w-container-max items-center justify-between gap-space-sm px-5 py-space-md sm:px-6">
         <CompactLocaleChip />
         <div className="relative min-w-0 flex-1">
-          <span
-            className="material-symbols-outlined feed-header-icon pointer-events-none absolute left-space-md top-1/2 -translate-y-1/2 text-on-surface-variant"
+          <Icon
+            name="search"
+            className="feed-header-icon pointer-events-none absolute left-space-md top-1/2 -translate-y-1/2 text-on-surface-variant"
             aria-hidden
             style={{ fontVariationSettings: "'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24" }}
-          >
-            search
-          </span>
+          />
           <input
             type="search"
             value={searchQuery}
@@ -137,12 +135,11 @@ export function FeedHeaderRow() {
               aria-hidden
             />
           )}
-          <span
-            className="material-symbols-outlined feed-header-icon"
+          <Icon
+            name="discover_tune"
+            className="feed-header-icon"
             style={{ fontVariationSettings: "'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24" }}
-          >
-            discover_tune
-          </span>
+          />
         </button>
         <Link
           href="/select-location"
@@ -155,12 +152,11 @@ export function FeedHeaderRow() {
               aria-hidden
             />
           )}
-          <span
-            className="material-symbols-outlined feed-header-icon"
+          <Icon
+            name="pin_drop"
+            className="feed-header-icon"
             style={{ fontVariationSettings: "'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24" }}
-          >
-            pin_drop
-          </span>
+          />
         </Link>
       </div>
       <FeedActiveFilterPills />

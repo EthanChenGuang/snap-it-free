@@ -1,3 +1,4 @@
+import type { IconName } from '@/lib/icons/names';
 export const adminNav = {
   dashboard: '概览',
   sources: '数据源',
@@ -135,7 +136,7 @@ export const sourceDisplayNames: Record<string, string> = {
   ebay: 'eBay.it',
 };
 
-export const sourceIcons: Record<string, string> = {
+export const sourceIcons: Record<string, IconName> = {
   subito: 'storefront',
   facebook: 'groups',
   vinted: 'checkroom',
@@ -563,7 +564,7 @@ export type AdminNavKey = keyof typeof adminNav;
 export const adminNavItems: Array<{
   key: AdminNavKey;
   href: string;
-  icon: string;
+  icon: IconName;
   badge?: 'pendingTranslations' | 'rejects';
 }> = [
   { key: 'dashboard', href: '/admin', icon: 'dashboard' },

@@ -103,13 +103,11 @@ describe('other sites', () => {
     expect(elsewhere(`${project}/storage/v1/object/public/ugc-photos/a/b.jpg`)).toBe('public-file');
   });
 
-  it('stores photos, map and fonts, and nothing else', () => {
+  it('stores photos and map, and nothing else', () => {
     for (const href of ['https://images.sbito.it/api/v1/x?rule=card-mobile-new-large-1x-auto', 'https://images1.vinted.net/t/a.webp', 'https://scontent.xx.fbcdn.net/a.jpg', 'https://tiles.openfreemap.org/styles/liberty']) {
       expect(elsewhere(href), href).toBe('public-file');
     }
-    expect(elsewhere('https://fonts.googleapis.com/css2?family=Inter')).toBe('static');
-    expect(elsewhere('https://fonts.gstatic.com/s/a.woff2')).toBe('static');
-    for (const href of ['https://example.com/a.jpg', 'https://evil-sbito.it/a.jpg', 'https://images.sbito.it.example.com/a.jpg', 'https://lh3.googleusercontent.com/a']) {
+    for (const href of ['https://fonts.googleapis.com/css2?family=Inter', 'https://fonts.gstatic.com/s/a.woff2', 'https://example.com/a.jpg', 'https://evil-sbito.it/a.jpg', 'https://images.sbito.it.example.com/a.jpg', 'https://lh3.googleusercontent.com/a']) {
       expect(elsewhere(href), href).toBe('never');
     }
   });
