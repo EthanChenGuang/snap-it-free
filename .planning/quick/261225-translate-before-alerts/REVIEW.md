@@ -93,3 +93,58 @@ Otherwise Gemini does the work, at about USD 1 a day at the cap by the author's 
 
 Real providers and their speed, the hosted database, Vercel's 300 s limit, real pushes, a full crawl, the real migrations with this code (own cases use the author's small schema).
 No paid call, no hosted data, no request to api.supabase.com.
+
+# Recheck (2026-12-25)
+
+Head: `874cf8ca23e67e5d8a92f520de599e0b00680276`. Range: from `f2f006419258b11572cc3e0246faf7501f684e2a`.
+
+**Verdict: approved. Nothing blocks the release.** F1, F2, F3 and F6 are fixed, F5 for listings that keep failing. F4 and the double payment of overlapping runs are noted as known limits.
+The sections above describe the older head.
+
+## What was asked
+
+| Point | Result |
+|---|---|
+| F1 cases | NUL and half an emoji are removed: 40 of 40 translated in the first run, asked once. A value refused by a database constraint: 39 of 40 translated, the bad one asked once a run and left alone after 3 |
+| Waiting after a 429 | Cannot delay matching. With 12 s left in step 1: always 429 ended after 6.1 s, every second request 429 after 6.1 s, a `Retry-After` in the past after 2.1 s. No wait starts that would end less than 5 s before the limit. One 429 in 60: all 60 translated |
+| Old live rows | Not counted. 50 listings with "All translation providers failed", `pending`, attempts 1 to 148: all 50 translated, rows gone. An old row with attempts 90 starts again at 1 with its first real failure |
+| `title_zh` rule | Ordinary translations pass. See R2 for names |
+| Admin retry and rescue | Both use the same cleaned and checked answer and handle a refusal as before (retry: error and queue row; rescue: listing stays, untranslated). Checked by code, existing tests and the shared function; the routes were not called with a login |
+| Worker without a key | Starts with only `scraper/node_modules`, does not touch the database for translation |
+
+## New findings, none blocks
+
+### R1. Low: the second provider can be blamed without being asked
+`lib/admin/translation-batch.ts:119` and `:342`
+
+`begin` does not look at the deadline when no pause is running. If the first provider hangs until the limit of the step, the second one is then "asked" with no time left.
+No request leaves, but it counts as `network`. Seen with 12 listings and two keys: 8 times `gemini network`, 0 requests to Gemini, and Gemini dropped for the rest of the run,
+so the catch-up has no second provider. The version before had a check here. Needs two keys and a hanging first provider. Matching is not delayed and the next run starts afresh.
+Fix: at the start of `begin`, return false when less than `MIN_REQUEST_MS` is left. Add a test with two providers.
+
+### R2. Low: some names are refused
+`lib/admin/translate.ts:179`
+
+Refused: `Nintendo Switch` and `LEGO` without a description; `CD Vasco Rossi` as `Vasco Rossi CD`; `PS4` when the English title is `PS4 console`.
+Each costs up to 3 paid tries, then the listing keeps its Italian title, also for English readers. Alerts lose little, since they also search the original title.
+A milder rule: accept a `title_zh` without Chinese when all its words are in the original title and the description was translated.
+
+### R3. Note
+- A title with HTML or a link next to Chinese text still passes. It is shown as plain text.
+- If the worker ever gets a key, its waits after a 429 have no overall limit, because it sets no deadline.
+
+## Gates on 874cf8c
+
+| Gate | Result |
+|---|---|
+| lint, build | ok |
+| `npm test` | 1927 passed in 206 files, 0 failed, 0 skipped |
+| scraper | 282 passed in 42 files, 0 failed, 0 skipped |
+| `verify.sh` | ok, 500 translated, counter 500 |
+| own cases | the 20 from before and 9 new ones; no event lost or matched twice, cap kept, no post sent, no key or text in logs |
+| new rules broken one at a time | 8 of 8 caught by a test, among them the old-rows rule and the `ugc` filter of the events query |
+| CI | 6 of 6 green, `db-checks` included |
+
+Not tested: real providers (so also how often the title rule refuses real answers), the hosted database, Vercel's 300 s limit, real pushes, a full crawl, admin routes with a login. No paid call, no hosted data.
+
+Still to check before the release: `translation_provider` and Vercel's `OPENROUTER_FALLBACK_MODEL`, see "Second commit".
