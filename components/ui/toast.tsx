@@ -13,7 +13,11 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      'fixed bottom-20 left-1/2 z-[100] flex w-full max-w-[420px] -translate-x-1/2 flex-col gap-space-sm p-gutter',
+      // Above the introduction (z-[150] in OverlayShell), whose errors it shows. Taps beside a toast reach the page.
+      'pointer-events-none fixed bottom-20 left-1/2 z-[160] flex w-full max-w-[420px] -translate-x-1/2 flex-col gap-space-sm p-gutter',
+      // While that is open: below its header (4rem; 4px more for the border of the card on wide screens). Its buttons are at the bottom.
+      '[body:has([data-overlay-shell])_&]:bottom-auto [body:has([data-overlay-shell])_&]:pt-0',
+      '[body:has([data-overlay-shell])_&]:top-[calc(env(safe-area-inset-top,0px)+4rem)] sm:[body:has([data-overlay-shell])_&]:top-[calc(max(var(--spacing-space-lg),(100dvh-820px)/2)+4.25rem)]',
       className,
     )}
     {...props}

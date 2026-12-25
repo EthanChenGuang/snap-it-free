@@ -9,7 +9,7 @@ const { settings } = getMessages('en');
 const signOut = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/auth/sign-out', () => ({ signOut }));
-vi.mock('@/components/ui/toaster', () => ({ toast }));
+vi.mock('@/components/ui/toaster', () => ({ toast, LONG_TOAST_MS: 6000 }));
 vi.mock('@/lib/auth/useAuthSession', () => ({ useAuthSession: () => ({ user: { id: 'a' }, email: 'a@example.test', loading: false }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}), usePathname: () => '/' }));
 vi.mock('next/dynamic', () => ({ default: () => ({ open }: { open?: boolean }) => (open ? <p>guide</p> : null) }));
@@ -43,7 +43,7 @@ it('switching the account goes on only when the person is signed out', async () 
   await click(container.querySelector('button'));
   await flush();
   expect(onSignedOut).not.toHaveBeenCalled();
-  expect(toast).toHaveBeenCalledWith(settings.signOutError);
+  expect(toast).toHaveBeenCalledWith(settings.signOutError, undefined, 6000);
   signOut.mockResolvedValueOnce(true);
   await click(container.querySelector('button'));
   await flush();

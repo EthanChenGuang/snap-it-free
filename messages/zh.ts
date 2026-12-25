@@ -235,6 +235,14 @@ export const messages: Messages = {
       disabledLabel: '免打扰已关闭',
       saveError: '无法保存免打扰时段 — 请重试',
     },
+    /** The consent wording itself is in lib/marketing/consent-text.ts, with its version and hash. */
+    marketing: {
+      sectionTitle: '邮件',
+      saveError: '无法保存你的选择 — 请重试',
+      loadError: '无法加载你的选择',
+      /** Agreed ten times within 24 hours; also shown in the introduction. */
+      limited: '这些邮件开启的次数过多，请 24 小时后再试。',
+    },
     zones: {
       sectionTitle: '提醒管理',
       addZone: '添加提醒',
@@ -529,6 +537,7 @@ export const messages: Messages = {
       signedInAs: (email: string) => `已登录：${email}。`,
       switchAccount: '不是你？换一个账号',
       switchingAccount: '正在退出…',
+      choiceNotSaved: '邮件选项没有保存，可以在设置里打开。',
       payingAs: (email: string) => `付款账号：${email}`,
       /** Free onboarding only: the account step can be skipped. */
       notNow: '稍后再说',

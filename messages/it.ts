@@ -246,6 +246,14 @@ export const messages = {
       disabledLabel: 'Non disturbare disattivato',
       saveError: "Impossibile salvare l'orario silenzioso — riprova",
     },
+    /** The consent wording itself is in lib/marketing/consent-text.ts, with its version and hash. */
+    marketing: {
+      sectionTitle: 'Email',
+      saveError: 'Impossibile salvare la scelta — riprova',
+      loadError: 'Impossibile caricare la scelta',
+      /** Agreed ten times within 24 hours; also shown in the introduction. */
+      limited: 'Hai attivato queste email troppe volte. Riprova tra 24 ore.',
+    },
     zones: {
       sectionTitle: 'Gestisci avvisi',
       addZone: 'Aggiungi avviso',
@@ -561,6 +569,7 @@ export const messages = {
       signedInAs: (email: string) => `Accesso come ${email}.`,
       switchAccount: 'Non sei tu? Usa un altro account',
       switchingAccount: 'Disconnessione…',
+      choiceNotSaved: 'La scelta sulle email non è stata salvata. Puoi attivarle dalle Impostazioni.',
       payingAs: (email: string) => `Paghi come ${email}`,
       /** Free onboarding only: the account step can be skipped. */
       notNow: 'Non ora',

@@ -11,6 +11,7 @@ import { AdvancedSection } from '@/components/settings/AdvancedSection';
 import { GeneralSection } from '@/components/settings/GeneralSection';
 import { LanguageSection } from '@/components/settings/LanguageSection';
 import { MatchesSection } from '@/components/settings/MatchesSection';
+import { MarketingEmailsSection } from '@/components/settings/MarketingEmailsSection';
 import { NotificationsSection } from '@/components/settings/NotificationsSection';
 import { ZonesSection } from '@/components/settings/ZonesSection';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -33,6 +34,7 @@ export function SettingsPageClient() {
       <AccountHeaderSection />
       <GeneralSection />
       <NotificationsSection onPushActiveChange={setPushActive} />
+      <MarketingEmailsSection />
       <MatchesSection />
       <ZonesSection autoOpenCreate={autoOpenCreate} pushActive={pushActive} />
       <LanguageSection />

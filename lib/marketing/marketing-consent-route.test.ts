@@ -14,12 +14,14 @@ vi.mock('@/lib/marketing/consent-text', () => mocks.text);
 import { GET, PUT } from '@/app/api/user/marketing-consent/route';
 
 const USER = '00000000-0000-0000-0000-0000000000a1';
-const YES = { granted: true, language: 'it', source: 'onboarding' };
+const YES = { granted: true, language: 'it', source: 'onboarding', userId: USER, textVersion: 'v-test' };
 const NO = { ...YES, granted: false, source: 'settings' };
 const MISSING = [{ code: 'PGRST205' }, { code: 'PGRST202' }, { code: '42P01' }, { code: '42883' }];
 
 const put = (body: unknown) =>
   PUT(new Request('https://x.test/api/user/marketing-consent', { method: 'PUT', body: typeof body === 'string' ? body : JSON.stringify(body) }));
+const get = (person: string | null = USER) =>
+  GET(new Request('https://x.test/api/user/marketing-consent', { headers: person ? { 'x-user-id': person } : {} }));
 const answer = async (response: Response) => [response.status, await response.json()];
 
 let filters: unknown[];
@@ -27,6 +29,7 @@ let logged: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.stubEnv('VERCEL_ENV', 'production');
+  vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', 'true');
   mocks.text.MARKETING_CONSENT_IS_DRAFT = false;
   mocks.requireAuth.mockReset().mockResolvedValue({ id: USER, email: 'someone@example.test' });
   mocks.rpc.mockReset().mockResolvedValue({ data: 'recorded', error: null });
@@ -53,31 +56,48 @@ afterEach(() => {
 describe('GET /api/user/marketing-consent', () => {
   it('refuses a signed-out request without opening the database', async () => {
     mocks.requireAuth.mockResolvedValue(null);
-    expect((await GET()).status).toBe(401);
+    expect((await get()).status).toBe(401);
     expect(mocks.createServiceClient).not.toHaveBeenCalled();
   });
 
   it('reads the latest choice of the signed-in user only; no row means no', async () => {
-    expect(await answer(await GET())).toEqual([200, { available: true, granted: false }]);
+    expect(await answer(await get())).toEqual([200, { available: true, granted: false }]);
     expect(filters).toEqual([
       ['from', 'marketing_consent_events'], ['select', 'granted'], ['eq', 'user_id', USER], ['order', 'id', { ascending: false }], ['limit', 1],
     ]);
     mocks.read.mockResolvedValue({ data: { granted: true }, error: null });
-    const res = await GET();
+    const res = await get();
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(await answer(res)).toEqual([200, { available: true, granted: true }]);
   });
 
+  it.each([['somebody else', 'someone-else'], ['nobody', null]])('does not answer a page opened for %s', async (_name, person) => {
+    expect((await get(person)).status).toBe(409);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('still answers people who may want to withdraw after the switch-off', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', 'withdraw');
+    mocks.read.mockResolvedValue({ data: { granted: true }, error: null });
+    expect(await answer(await get())).toEqual([200, { available: true, granted: true }]);
+  });
+
+  it('answers without opening the database while the flag is off', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', '');
+    expect(await answer(await get())).toEqual([200, { available: false, granted: false }]);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+  });
+
   it.each(MISSING)('says it is not available while the table does not exist ($code)', async (error) => {
     mocks.read.mockResolvedValue({ data: null, error: { ...error, message: 'missing' } });
-    expect(await answer(await GET())).toEqual([200, { available: false, granted: false }]);
+    expect(await answer(await get())).toEqual([200, { available: false, granted: false }]);
   });
 
   it('never reports a failed read as a no', async () => {
     mocks.read.mockResolvedValue({ data: null, error: { message: 'boom' } });
-    expect(await answer(await GET())).toEqual([503, { error: 'Marketing consent unavailable' }]);
+    expect(await answer(await get())).toEqual([503, { error: 'Marketing consent unavailable' }]);
     mocks.createServiceClient.mockImplementation(() => { throw new Error('Missing key'); });
-    expect((await GET()).status).toBe(503);
+    expect((await get()).status).toBe(503);
   });
 });
 
@@ -112,8 +132,8 @@ describe('PUT /api/user/marketing-consent', () => {
     ['a choice that is not true or false', { ...YES, granted: 'false' }],
     ['another language', { ...YES, language: 'fr' }],
     ['a source this route does not serve', { ...YES, source: 'unsubscribe' }],
-    ['a user id', { ...YES, user_id: 'x' }],
-    ['a wording version', { ...YES, text_version: 'x' }],
+    ['a choice of nobody', { ...YES, userId: undefined }],
+    ['an unknown field', { ...YES, user_id: 'x' }],
   ])('refuses %s', async (_name, body) => {
     expect((await put(body)).status).toBe(400);
     expect(mocks.createServiceClient).not.toHaveBeenCalled();
@@ -125,6 +145,24 @@ describe('PUT /api/user/marketing-consent', () => {
       expect(await answer(await put(body))).toEqual([200, { stored: false, reason: 'not_production' }]);
     }
     expect(mocks.createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('refuses a choice made by somebody who is no longer the one signed in', async () => {
+    expect((await put({ ...YES, userId: 'someone-else' })).status).toBe(409);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+  });
+
+  it.each([['an earlier', 'v-old'], ['no', undefined]])('refuses a yes given to %s version of the wording, never a withdrawal', async (_name, textVersion) => {
+    expect(await answer(await put({ ...YES, textVersion }))).toEqual([409, { stored: false, reason: 'old_wording' }]);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+    expect(await answer(await put({ ...NO, textVersion }))).toEqual([200, { stored: true, granted: false }]);
+  });
+
+  it.each(['', 'withdraw'])('records no yes with the flag at "%s", but still lets people withdraw', async (flag) => {
+    vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', flag);
+    expect(await answer(await put(YES))).toEqual([503, { stored: false, reason: 'switched_off' }]);
+    expect(mocks.createServiceClient).not.toHaveBeenCalled();
+    expect(await answer(await put(NO))).toEqual([200, { stored: true, granted: false }]);
   });
 
   it('records no yes to wording that is still a draft, but always lets people withdraw', async () => {
