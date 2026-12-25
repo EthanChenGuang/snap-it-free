@@ -114,7 +114,7 @@ function Target({ report }: { report: FunnelReport }) {
       <p>
         {copy.target(target.version, count(target.reached), target.needed)}
         <strong className="font-semibold text-[var(--funnel-text)]">
-          {target.met ? copy.targetMet : target.timeUp ? copy.targetTimeUp : copy.targetNotMet}
+          {target.met ? copy.targetMet : target.timeUp ? copy.targetTimeUp(target.marginPoints) : copy.targetNotMet}
         </strong>
       </p>
       {report.empty ? null : <p>{copy.periodMargin(account?.marginPoints ?? null)}</p>}

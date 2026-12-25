@@ -509,7 +509,10 @@ export const onboardingFunnelMessages = {
     `最近 56 天（流程版本 ${version}）到达「账号」${reached}，目标 ${needed} 次。`,
   targetMet: '已达到，这 56 天合计的误差约 ±5 个百分点或更小。',
   targetNotMet: '还不够，先不要下结论。',
-  targetTimeUp: '已满 56 天仍不够，不能下结论。',
+  targetTimeUp: (margin: number | null) =>
+    margin === null
+      ? '已满 56 天，但不足 100 次，不能下结论。'
+      : `已满 56 天，可以按现有次数判断，这 56 天合计的误差约 ±${margin} 个百分点。`,
   periodMargin: (margin: number | null) =>
     margin === null
       ? '下面所选时间范围内，到达「账号」不足 100 次，没有百分比。'
