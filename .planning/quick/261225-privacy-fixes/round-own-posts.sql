@@ -1,7 +1,10 @@
 -- Rounds the pickup point of people's own posts to three decimals (about 100 m). NOT RUN: needs the owner's approval,
--- and only after branch exec/privacy-fixes is live, because the older app still stores exact points.
--- Changes lat, lng and geom of rows with source 'ugc'. Listings of other sites are never touched.
--- It cannot be undone: the exact points are gone afterwards. That is the purpose.
+-- and only after branch exec/privacy-fixes is live (in main since PR 30), because the older app still stores exact points.
+-- Changes lat, lng, geom and content_hash of rows with source 'ugc'. Listings of other sites are never touched.
+-- content_hash was made from the title, the photo and the exact point, so the point could be worked out from it. For
+-- people's own posts nothing reads it; the new value is made from the id.
+-- It cannot be undone: the exact points are gone from the table afterwards. That is the purpose. Backups made earlier
+-- keep them as long as they exist.
 -- Run the three steps one after the other. Running all of it again changes nothing.
 
 -- STEP 1. Count. Read only. Put `to_change` into step 2.
@@ -24,7 +27,7 @@ begin
   end if;
 
   create temp table own_posts_before on commit drop as
-    select l.id, l.city, l.lat, l.lng, to_jsonb(l) - 'lat' - 'lng' - 'geom' as rest,
+    select l.id, l.city, l.lat, l.lng, to_jsonb(l) - 'lat' - 'lng' - 'geom' - 'content_hash' as rest,
       (select count(*) from public.listing_events e where e.listing_id = l.id) as events
     from public.listings l where l.source = 'ugc' and l.lat is not null and l.lng is not null
     for update of l;
@@ -60,7 +63,8 @@ begin
   )
   update public.listings l
   set lat = r.lat, lng = r.lng,
-    geom = extensions.st_setsrid(extensions.st_makepoint(r.lng, r.lat), 4326)::extensions.geography
+    geom = extensions.st_setsrid(extensions.st_makepoint(r.lng, r.lat), 4326)::extensions.geography,
+    content_hash = encode(sha256(convert_to(l.id::text, 'UTF8')), 'hex')
   from rounded r
   where l.id = r.id and l.source = 'ugc' and (l.lat, l.lng) is distinct from (r.lat, r.lng);
   get diagnostics changed = row_count;
@@ -73,7 +77,7 @@ begin
   left join public.listings l on l.id = o.id
   left join city_box b on b.city = o.city
   where l.id is null
-    or to_jsonb(l) - 'lat' - 'lng' - 'geom' <> o.rest
+    or to_jsonb(l) - 'lat' - 'lng' - 'geom' - 'content_hash' <> o.rest
     or abs(l.lat - o.lat) >= 0.001 or abs(l.lng - o.lng) >= 0.001
     or (select count(*) from public.listing_events e where e.listing_id = o.id) <> o.events
     or (o.lat between b.lat_min and b.lat_max and o.lng between b.lng_min and b.lng_max)

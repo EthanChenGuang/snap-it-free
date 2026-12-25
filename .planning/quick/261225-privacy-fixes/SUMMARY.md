@@ -38,7 +38,7 @@ The first real case came with `main` 243779463f02166e6e452979df5650cef173102c, w
 
 ## Script for posts made before this change (not run)
 
-`round-own-posts.sql`: count, change, check. It rounds `lat`, `lng` and `geom` of people's own posts, once, after this branch is live. Needs the owner's approval, and cannot be undone. A post just outside the box of its city is rounded away from it, so it does not move to another city. `round-own-posts.test.sh` runs it on a local database with all 54 migrations: 16 checks passed. `content_hash` keeps the value made from the exact point; the app never shows it.
+`round-own-posts.sql`: count, change, check. It rounds `lat`, `lng` and `geom` of people's own posts and replaces their `content_hash`, once, after this branch is live. Needs the owner's approval, and cannot be undone. A post just outside the box of its city is rounded away from it, so it does not move to another city. `round-own-posts.test.sh` runs it on a local database with all 54 migrations: 19 checks passed. `content_hash` was made from title, photo and exact point, and on production signed-in people can read it for active posts, so the point could be worked out by trying. Nothing reads it for people's own posts: the scraper compares it only for its own sources, new posts only write it, and no index uses it. New posts make it from the rounded point.
 
 ## Point 11: why not
 

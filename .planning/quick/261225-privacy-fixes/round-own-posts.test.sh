@@ -15,7 +15,7 @@ delete from public.listings;
 insert into auth.users (id) select ('aaaaaaaa-aaaa-4aaa-8aaa-00000000000' || n)::uuid from generate_series(1, 9) n on conflict do nothing;
 insert into public.listings (source, external_id, title, photo_url, external_url, lat, lng, geom, zone, city, region, status, posted_at, expires_at, content_hash, owner_user_id, reserved_at)
 select v.source::public.listing_source, v.name, v.name, 'p', '/x', v.lat, v.lng, extensions.st_setsrid(extensions.st_makepoint(v.lng, v.lat), 4326)::extensions.geography,
-  v.zone::public.venice_zone, v.city, 'veneto', v.status::public.listing_status, now() - interval '3 days', now() + interval '4 days', 'h' || v.name,
+  v.zone::public.venice_zone, v.city, 'veneto', v.status::public.listing_status, now() - interval '3 days', now() + interval '4 days', encode(sha256(convert_to(v.name || '|p|' || v.lat || '|' || v.lng, 'UTF8')), 'hex'),
   case when v.source = 'ugc' then ('aaaaaaaa-aaaa-4aaa-8aaa-00000000000' || v.n)::uuid end, case when v.status = 'claimed' then now() end
 from (values
   (1, 'ugc', 'active',  45.4387654, 12.3354321, null, 'venezia', 'active'),
@@ -32,7 +32,8 @@ create table public.before_test as select * from public.listings;
 SQL
 events() { "${DB[@]}" -c "select count(*), max(created_at) from public.listing_events"; }
 point() { "${DB[@]}" -c "select lat || ',' || lng from public.listings where title = '$1'"; }
-rest() { "${DB[@]}" -c "select count(*) from public.listings l join public.before_test b using (id) where to_jsonb(l) - 'lat' - 'lng' - 'geom' is distinct from to_jsonb(b) - 'lat' - 'lng' - 'geom'"; }
+rest() { "${DB[@]}" -c "select count(*) from public.listings l join public.before_test b using (id) where to_jsonb(l) - 'lat' - 'lng' - 'geom' - 'content_hash' is distinct from to_jsonb(b) - 'lat' - 'lng' - 'geom' - 'content_hash'"; }
+hashes() { "${DB[@]}" -c "select string_agg(l.title, ',' order by l.title) from public.listings l join public.before_test b using (id) where l.content_hash $1 b.content_hash"; }
 E=$(events)
 is "step 1 counts own posts" "$(step 1 | "${DB[@]}")" "8|7"
 is "step 2 refuses to run without the number" "$(step 2 | "${DB[@]}" 2>&1 | grep -c 'Put the number')" 1
@@ -44,6 +45,9 @@ is "ended is rounded" "$(point ended)" "45.441,12.33"
 is "hidden is rounded" "$(point hidden)" "45.441,12.33"
 is "a post just outside its city stays outside" "$(point below) $(point east)" "44.999,12.335 45.439,12.601"
 is "the listing of another site is untouched" "$(point other)" "45.4387654,12.3354321"
-is "no other column changed: city, zone, status, times, hash" "$(rest)" 0
+is "the value made from the exact point is replaced in the changed posts" "$(hashes '<>')" "active,below,claimed,east,ended,hidden,nocity"
+is "and kept in all others" "$(hashes '=')" "other,rounded"
+is "the new value is made from the id alone" "$("${DB[@]}" -c "select count(*) from public.listings l join public.before_test b using (id) where l.content_hash <> b.content_hash and l.content_hash <> encode(sha256(convert_to(l.id::text, 'UTF8')), 'hex')")" 0
+is "no other column changed: city, zone, status, times" "$(rest)" 0
 is "no event was created" "$(events)" "$E"
 is "a second run changes nothing" "$(step 2 | sed 's/:= -1;/:= 0;/' | "${DB[@]}" 2>&1 | grep -c 'Rounded 0 posts')" 1

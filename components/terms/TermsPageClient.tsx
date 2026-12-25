@@ -2,10 +2,11 @@
 
 import { LegalDocumentPage } from '@/components/legal/LegalDocumentPage';
 import { useMessages } from '@/lib/i18n/useMessages';
+import { formatLegalDate, LEGAL_LAST_UPDATED } from '@/lib/legal/last-updated';
 import { isPaywallFlagEnabled } from '@/lib/paywall/gate';
 
 export function TermsPageClient() {
-  const { messages } = useMessages();
+  const { language, messages } = useMessages();
   const t = messages.terms;
   // Subscription terms apply only once the paywall is on; until then the free-service terms stand unchanged.
   const paid = isPaywallFlagEnabled();
@@ -13,7 +14,7 @@ export function TermsPageClient() {
   return (
     <LegalDocumentPage
       title={t.title}
-      lastUpdated={paid ? t.lastUpdatedPaid : t.lastUpdated}
+      lastUpdated={t.lastUpdated(formatLegalDate(LEGAL_LAST_UPDATED, language))}
       intro={t.intro}
       backHome={t.backHome}
       sections={[

@@ -4,7 +4,8 @@ import Link from 'next/link';
 
 type LegalSection = {
   title: string;
-  body: string;
+  /** One paragraph, or several. */
+  body: string | readonly string[];
 };
 
 type LegalDocumentPageProps = {
@@ -14,6 +15,26 @@ type LegalDocumentPageProps = {
   sections: readonly LegalSection[];
   backHome: string;
 };
+
+/** Web and email addresses, without the punctuation that follows them. */
+const ADDRESS = /(https:\/\/[\w./-]*[\w/]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/;
+
+function withLinks(text: string) {
+  // Splitting on a capturing group puts every address at an odd index.
+  return text.split(ADDRESS).map((part, index) =>
+    index % 2 === 0 ? (
+      part
+    ) : (
+      <a
+        key={index}
+        href={part.startsWith('https://') ? part : `mailto:${part}`}
+        className="break-words text-primary underline underline-offset-2"
+      >
+        {part}
+      </a>
+    ),
+  );
+}
 
 export function LegalDocumentPage({
   title,
@@ -34,7 +55,11 @@ export function LegalDocumentPage({
         {sections.map((section) => (
           <section key={section.title} className="space-y-space-xs">
             <h2 className="text-body-md font-semibold text-primary">{section.title}</h2>
-            <p className="text-secondary">{section.body}</p>
+            {[section.body].flat().map((paragraph) => (
+              <p key={paragraph} className="text-secondary">
+                {withLinks(paragraph)}
+              </p>
+            ))}
           </section>
         ))}
       </div>
