@@ -1,7 +1,7 @@
 # Privacy page: what the app does today
 
 Draft. Release only after the owner has approved the exact text (`OWNER-TEXT.md`). Base: `main` 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000.
-The page describes the app **with** branch `exec/privacy-fixes` (471fa23e7a002b61b554c4d77130e064a5d63c8d). Release that branch first. Rows marked "fixed" below describe `main` before it.
+The page describes the app **with** branch `exec/privacy-fixes` (aa5c97e2063829f0713116c2ef08f32335470961) **and** after the points of earlier posts have been rounded once in the database (`round-own-posts.sql` there; needs the owner's approval). Release that branch first. Rows marked "fixed" below describe `main` before it.
 Evidence is the code, except where marked. No hosted data or service settings were read.
 
 ## 1. Stored on the server (Supabase)
@@ -70,7 +70,7 @@ Paywall off: the interface offers no checkout, and the page does not mention Str
 ## 5. Retention that the code proves
 
 - Own listing: 7 days shown (`app/api/ugc/listings/route.ts:53`), then status `expired`; deleted by a manual cleanup (`lib/admin/cleanup.ts:92`) or with the account. The cleanup leaves the photos.
-- Other sites: 180 days shown (`lib/listings/scraped-listing-ttl.ts:2`).
+- Other sites: 180 days from publication; an older listing gets 180 days from the last time it was seen (`lib/listings/scraped-listing-ttl.ts:6`, `scraper/src/shared/persist.ts:68`).
 - Push address: removed when turned off, at sign-out, or on 404/410 (`lib/pwa/usePushSubscribe.ts:119`, `lib/auth/sign-out.ts:23`, `lib/notifications/web-push.ts:70`).
 - Account deletion: `lib/account/delete-account.ts:4`, `supabase/migrations/022_user_notification_prefs.sql:28`; the rest by cascade.
 - No other automatic deletion exists. The page says so.
@@ -99,8 +99,9 @@ If 6 or 7 is fixed, the sentences on photos and retention change too.
 - Legal name. Once known, add directly after the introduction: EN "The controller of your personal data is [legal name], reachable at support@laoxiang.app." IT "Il titolare del trattamento dei tuoi dati personali è [nome legale], contattabile all'indirizzo support@laoxiang.app." ZH "你的个人数据的控制者为[法定姓名]，联系邮箱：support@laoxiang.app。"
 - Does mail to support@laoxiang.app arrive and get answered?
 - Is OpenRouter configured in production? If not, its name can go.
-- The date on both pages must be the release date.
-- Posts made before the fixes keep their exact point until they end, at most 7 days after the release. The page is fully true from then on.
+- The date on both pages must be the release date. It is one line: `LEGAL_LAST_UPDATED` in `lib/legal/last-updated.ts`.
+- Rounding the points of earlier posts. If the answer is no, add this sentence after "rounded to about 100 meters." in the listings paragraph, with the release date of the fixes:
+  EN "Posts from before [date] keep the point as marked." IT "Gli annunci pubblicati prima del [data] conservano il punto come segnato." ZH "[日期]之前发布的物品保留当时标记的准确地点。"
 
 ## 8. For a lawyer
 
@@ -112,6 +113,11 @@ If 6 or 7 is fixed, the sentences on photos and retention change too.
 - Whether GitHub and the scraper proxy must be named.
 - Whether "no automatic deletion date" is acceptable; minimum age; the wording of the rights.
 
+## After the review (REVIEW.md, 36463c390462ff168a9a29cc5b87e4f6ae215c8c on `review/privacy-fixes`)
+
+B1: corrected with the reviewer's text. B2: written for the state after the rounding; alternative sentence in section 7. B3 and B4: fixed in the code of `exec/privacy-fixes`. B5, B6, B8: added. B7: added, also the chosen plan (30 minutes) in the paid text; the counting choice is left out because the counting is off. B9: one line.
+To check in the project settings: whether Supabase keeps the IP address and browser name of sign-in sessions. If so, a sentence is missing.
+
 ## 9. Implementation
 
 `LegalDocumentPage` accepts several paragraphs and makes web and email addresses clickable. Texts are in `messages/en.ts`, `it.ts`, `zh.ts`; the paid page adds the Stripe line, the payments section and the paid deletion text. No text on onboarding statistics, marketing emails or an EU withdrawal clause.
@@ -121,7 +127,7 @@ If 6 or 7 is fixed, the sentences on photos and retention change too.
 | Gate | Result |
 |---|---|
 | lint (`tsc --noEmit`) | clean |
-| `npm test` | 1719 passed in 191 files, none failed |
+| `npm test` | 1723 passed in 192 files, none failed |
 | build with placeholder values | ok, `public/sw.js` restored |
 | Page at 390 px, en/it/zh, paywall off | `privacy-*-390.png`; no overflow, 3 links each |
 

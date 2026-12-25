@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@/components/test/render';
+import { formatLegalDate, LEGAL_LAST_UPDATED } from '@/lib/legal/last-updated';
 import { getMessages } from '@/messages';
 import { PrivacyPageClient } from './PrivacyPageClient';
 
@@ -10,13 +11,8 @@ afterEach(async () => {
 
 describe('PrivacyPageClient', () => {
   it.each([
-    ['en', 'false', 'December 25, 2026'],
-    ['en', 'true', 'December 25, 2026'],
-    ['it', 'false', '25 dicembre 2026'],
-    ['it', 'true', '25 dicembre 2026'],
-    ['zh', 'false', '2026年12月25日'],
-    ['zh', 'true', '2026年12月25日'],
-  ] as const)('names Google (Gemini API) as the translation provider (%s, paywall %s)', async (language, paywall, date) => {
+    ['en', 'false'], ['en', 'true'], ['it', 'false'], ['it', 'true'], ['zh', 'false'], ['zh', 'true'],
+  ] as const)('names Google (Gemini API) as the translation provider (%s, paywall %s)', async (language, paywall) => {
     vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', paywall);
     await render(<PrivacyPageClient />, language);
     const text = document.body.textContent ?? '';
@@ -24,7 +20,7 @@ describe('PrivacyPageClient', () => {
     expect(text).toContain('https://ai.google.dev/gemini-api/terms');
     expect(text).toContain('Supabase');
     expect(text.includes('Stripe')).toBe(paywall === 'true');
-    expect(text).toContain(date);
+    expect(text).toContain(formatLegalDate(LEGAL_LAST_UPDATED, language));
   });
 
   it.each([
@@ -83,5 +79,15 @@ describe('PrivacyPageClient', () => {
     );
     expect(counts[1]).toEqual(counts[0]);
     expect(counts[2]).toEqual(counts[0]);
+  });
+
+  it.each([
+    ['en', ['after we last saw them there', 'contains your account ID', 'decided not to show', 'seen the introduction']],
+    ['it', ['ultima volta che li abbiamo visti', 'contiene l’ID del tuo account', 'deciso di non mostrare', 'visto l’introduzione']],
+    ['zh', ['最后一次在原网站看到', '包含你的账户 ID', '决定不展示', '看过新手引导']],
+  ] as const)('states the facts found in review (%s)', async (language, facts) => {
+    await render(<PrivacyPageClient />, language);
+    for (const fact of facts) expect(document.body.textContent).toContain(fact);
+    expect(document.body.textContent).not.toContain('中文联系助手');
   });
 });

@@ -348,14 +348,13 @@ export const messages = {
   },
   privacy: {
     title: 'Informativa sulla privacy',
-    lastUpdated: 'Ultimo aggiornamento: 25 dicembre 2026',
-    lastUpdatedPaid: 'Ultimo aggiornamento: 25 dicembre 2026',
+    lastUpdated: (date: string) => `Ultimo aggiornamento: ${date}`,
     intro:
       'ZeroDollar («noi») aiuta le persone a trovare e condividere oggetti gratis in Italia. Questa informativa descrive quali dati personali usiamo, quali servizi li ricevono e che cosa puoi chiederci.',
     collectTitle: 'Dati che conserviamo',
     collectBody: [
       'Account: il tuo indirizzo email, la lingua e, se accedi con Google, il nome e la foto profilo che Google condivide.',
-      'Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa, arrotondato a circa 100 metri. Le altre persone possono vedere tutto questo. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio.',
+      'Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa, arrotondato a circa 100 metri. Le altre persone possono vedere tutto questo. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio. L’indirizzo contiene l’ID del tuo account.',
       'Messaggi, preferiti e segnalazioni di annunci che invii.',
       'Avvisi: le parole chiave, le zone e le città che scegli, gli annunci corrispondenti e se li hai aperti.',
       'Notifiche, se le attivi: l’indirizzo che il servizio push del tuo browser assegna a questo dispositivo, due chiavi di cifratura, nome e versione del browser e del sistema, e la lingua. Conserviamo anche le ore di silenzio che imposti.',
@@ -363,10 +362,10 @@ export const messages = {
     ],
     sourcesTitle: 'Annunci da altri siti',
     sourcesBody:
-      'Mostriamo anche annunci gratuiti pubblicati su altri marketplace, come Subito. Ne conserviamo titolo, descrizione, categoria, luogo, data, link e indirizzo della foto. Il venditore può aver scritto dati personali nel testo. Se uno di questi annunci è tuo, puoi scriverci all’indirizzo indicato sotto.',
+      'Mostriamo anche annunci gratuiti pubblicati su altri marketplace, come Subito. Ne conserviamo titolo, descrizione, categoria, luogo, data, link e indirizzo della foto. Il venditore può aver scritto dati personali nel testo. Conserviamo anche le nostre traduzioni e gli annunci che abbiamo deciso di non mostrare. Se uno di questi annunci è tuo, puoi scriverci all’indirizzo indicato sotto.',
     deviceTitle: 'Che cosa resta nel tuo browser',
     deviceBody: [
-      'Il tuo browser conserva i cookie di accesso, la lingua, l’aspetto e i filtri, il luogo scelto sulla mappa, gli annunci che hai segnalato, quali messaggi hai letto, quali avvertenze hai chiuso e la bozza di un annuncio finché non lo pubblichi o chiudi la scheda. Usiamo cookie solo per l’accesso.',
+      'Il tuo browser conserva i cookie di accesso, la lingua, l’aspetto e i filtri, il luogo scelto sulla mappa, gli annunci che hai segnalato, quali messaggi hai letto, quali avvertenze hai chiuso, che hai visto l’introduzione e la bozza di un annuncio finché non lo pubblichi o chiudi la scheda. Usiamo cookie solo per l’accesso.',
       'I preferiti salvati senza account restano nel browser e passano al tuo account quando accedi. Le risposte date nell’introduzione sono conservate mentre accedi e si possono usare per un’ora.',
       'Per i casi di connessione debole, il browser conserva anche copie di pagine pubbliche e nomi di luoghi, usate per 24 ore al massimo, e di foto e mappe, usate per un’ora al massimo. Puoi cancellare tutto questo nelle impostazioni del browser.',
     ],
@@ -395,11 +394,11 @@ export const messages = {
       'Stripe: pagamenti degli abbonamenti, come descritto in «Pagamenti e abbonamenti».',
     paymentsTitle: 'Pagamenti e abbonamenti',
     paymentsBody:
-      'Se ti abboni, il pagamento è elaborato da Stripe (Stripe Payments Europe, Limited). Inserisci i dati della carta e di pagamento sulle pagine di Stripe, che li tratta secondo la propria informativa sulla privacy. Noi non li vediamo né li conserviamo. Inviamo a Stripe l’indirizzo email e l’ID del tuo account. Conserviamo gli identificativi cliente e abbonamento di Stripe, il piano e il prezzo, lo stato dell’abbonamento, la fine del periodo in corso, se l’abbonamento termina in quella data e da quando un pagamento è in ritardo, per sbloccare gli annunci.',
+      'Se ti abboni, il pagamento è elaborato da Stripe (Stripe Payments Europe, Limited). Inserisci i dati della carta e di pagamento sulle pagine di Stripe, che li tratta secondo la propria informativa sulla privacy. Noi non li vediamo né li conserviamo. Un piano scelto prima di accedere resta nel tuo browser e si può usare per 30 minuti al massimo. Inviamo a Stripe l’indirizzo email e l’ID del tuo account. Conserviamo gli identificativi cliente e abbonamento di Stripe, il piano e il prezzo, lo stato dell’abbonamento, la fine del periodo in corso, se l’abbonamento termina in quella data e da quando un pagamento è in ritardo, per sbloccare gli annunci.',
     keepTitle: 'Per quanto tempo conserviamo i dati',
     keepBody: [
       'Un annuncio che pubblichi è visibile per 7 giorni al massimo, o finché non lo segni come consegnato. Poi lo conserviamo finché non eliminiamo gli annunci terminati o tu non elimini l’account. Le sue foto restano finché non elimini l’account.',
-      'Gli annunci da altri siti sono visibili per 180 giorni al massimo dalla pubblicazione.',
+      'Gli annunci da altri siti sono visibili per 180 giorni al massimo dalla pubblicazione o, se sono più vecchi, dall’ultima volta che li abbiamo visti lì.',
       'Eliminiamo l’indirizzo push di un dispositivo quando lì disattivi le notifiche o esci dall’account, oppure quando il servizio push segnala che non funziona più.',
       'Per gli altri dati dell’account non c’è una scadenza automatica. Li conserviamo finché non elimini quei dati o l’account.',
     ],
@@ -420,8 +419,7 @@ export const messages = {
   },
   terms: {
     title: 'Termini di servizio',
-    lastUpdated: 'Ultimo aggiornamento: 25 dicembre 2026',
-    lastUpdatedPaid: 'Ultimo aggiornamento: 25 dicembre 2026',
+    lastUpdated: (date: string) => `Ultimo aggiornamento: ${date}`,
     intro:
       'Questi termini regolano l\'uso di ZeroDollar, un marketplace comunitario per oggetti gratis. Accedendo o usando il servizio, accetti questi termini.',
     serviceTitle: 'Il servizio',

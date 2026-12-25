@@ -335,14 +335,13 @@ export const messages: Messages = {
   },
   privacy: {
     title: 'Privacy Policy',
-    lastUpdated: 'Last updated: December 25, 2026',
-    lastUpdatedPaid: 'Last updated: December 25, 2026',
+    lastUpdated: (date: string) => `Last updated: ${date}`,
     intro:
       'ZeroDollar ("we") helps people find and share free items in Italy. This policy describes what personal information we use, which services receive it and what you can ask us to do.',
     collectTitle: 'Information we store',
     collectBody: [
       'Account: your email address, your language and, with Google sign-in, the name and profile picture that Google shares.',
-      'Listings you post: title, description, category, photos, date and the pickup point you mark on the map, rounded to about 100 meters. Other people can see all of this. We remove hidden data from the photos, such as the place where they were taken. Anyone who has the address of a photo can open it, even after the listing has ended.',
+      'Listings you post: title, description, category, photos, date and the pickup point you mark on the map, rounded to about 100 meters. Other people can see all of this. We remove hidden data from the photos, such as the place where they were taken. Anyone who has the address of a photo can open it, even after the listing has ended. The address contains your account ID.',
       'Messages, favorites, and the reports you send about listings.',
       'Alerts: the keywords, areas and cities you choose, the listings that match them and whether you opened them.',
       'Notifications, if you turn them on: the address that your browser’s push service gives this device, two encryption keys, the name and version of your browser and system, and the language. We also store the quiet hours you set.',
@@ -350,10 +349,10 @@ export const messages: Messages = {
     ],
     sourcesTitle: 'Listings from other sites',
     sourcesBody:
-      'We also show free listings published on other marketplaces, such as Subito. We store their title, description, category, place, date, link and the address of the photo. The seller may have written personal details in the text. If one of these listings is yours, you can write to us at the address below.',
+      'We also show free listings published on other marketplaces, such as Subito. We store their title, description, category, place, date, link and the address of the photo. The seller may have written personal details in the text. We also keep our translations, and listings we decided not to show. If one of these listings is yours, you can write to us at the address below.',
     deviceTitle: 'What stays in your browser',
     deviceBody: [
-      'Your browser keeps the sign-in cookies, your language, appearance and filters, the place you chose on the map, the listings you reported, which messages you have read, which notices you closed, and the draft of a listing until you post it or close the tab. We set cookies only for sign-in.',
+      'Your browser keeps the sign-in cookies, your language, appearance and filters, the place you chose on the map, the listings you reported, which messages you have read, which notices you closed, that you have seen the introduction, and the draft of a listing until you post it or close the tab. We set cookies only for sign-in.',
       'Favorites saved without an account stay in your browser and move to your account when you sign in. Your answers in the introduction are kept while you sign in and can be used for one hour.',
       'For a poor connection, the browser also keeps copies of public pages and place names, used for up to 24 hours, and of photos and maps, used for up to one hour. You can delete all of this in your browser settings.',
     ],
@@ -382,11 +381,11 @@ export const messages: Messages = {
       'Stripe: subscription payments, as described under “Payments and subscriptions”.',
     paymentsTitle: 'Payments and subscriptions',
     paymentsBody:
-      'If you subscribe, Stripe (Stripe Payments Europe, Limited) processes your payment. You enter your card and payment details on Stripe pages, and Stripe handles them under its own privacy policy. We never see or store them. We send Stripe the email address and the ID of your account. We store your Stripe customer and subscription identifiers, your plan and price, the subscription status, the end of the current period, whether the subscription ends then, and since when a payment has been overdue, so that we can unlock listings for you.',
+      'If you subscribe, Stripe (Stripe Payments Europe, Limited) processes your payment. You enter your card and payment details on Stripe pages, and Stripe handles them under its own privacy policy. We never see or store them. A plan you choose before signing in stays in your browser and can be used for up to 30 minutes. We send Stripe the email address and the ID of your account. We store your Stripe customer and subscription identifiers, your plan and price, the subscription status, the end of the current period, whether the subscription ends then, and since when a payment has been overdue, so that we can unlock listings for you.',
     keepTitle: 'How long we keep data',
     keepBody: [
       'A listing you post is shown for up to 7 days, or until you mark it as delivered. After that we keep it until we clear out ended listings or you delete your account. Its photos are kept until you delete your account.',
-      'Listings from other sites are shown for up to 180 days after they were published.',
+      'Listings from other sites are shown for up to 180 days after they were published or, if they are older, after we last saw them there.',
       'We delete the push address of a device when you turn off notifications or sign out there, or when the push service reports that it no longer works.',
       'Your other account data has no automatic deletion date. We keep it until you delete it or your account.',
     ],
@@ -407,8 +406,7 @@ export const messages: Messages = {
   },
   terms: {
     title: 'Terms of Service',
-    lastUpdated: 'Last updated: December 25, 2026',
-    lastUpdatedPaid: 'Last updated: December 25, 2026',
+    lastUpdated: (date: string) => `Last updated: ${date}`,
     intro:
       'These terms govern your use of ZeroDollar, a community marketplace for free items. By signing in or using the service, you agree to these terms.',
     serviceTitle: 'The service',
