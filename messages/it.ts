@@ -229,7 +229,6 @@ export const messages = {
     appearanceLight: 'Chiaro',
     appearanceDark: 'Scuro',
     close: 'Chiudi',
-    profileTitle: 'Profilo',
     profileStub: 'Accedi per gestire profilo, avvisi e preferenze.',
     profilePlaceholder: 'Ospite — nessun account collegato',
     profileSignedIn: 'Account collegato',
@@ -292,8 +291,6 @@ export const messages = {
           : `Hai ${n} richieste attive in corso — l'eliminazione chiuderà quelle conversazioni.`,
     },
     alerts: {
-      sectionTitle: 'Avvisi e notifiche',
-      createButton: 'Crea avviso',
       createTitle: 'Nuovo avviso',
       createDescription: 'Ricevi una notifica quando un annuncio corrisponde ai criteri.',
       keywordLabel: 'Parola chiave',
@@ -302,7 +299,6 @@ export const messages = {
       cityLabel: 'Città',
       zoneHint: 'Tutti = qualsiasi zona di Venezia.',
       cityHint: 'Tutti = qualsiasi città supportata.',
-      allZonesShort: 'Tutte le zone',
       submit: 'Salva avviso',
       submitting: 'Salvataggio…',
       cancel: 'Annulla',
@@ -316,10 +312,6 @@ export const messages = {
       loadError: 'Impossibile caricare gli avvisi — riprova',
       signInPrompt: 'Accedi per creare e gestire avvisi',
       validationRequired: 'Inserisci una parola chiave o seleziona una città',
-      emptyTitle: 'Nessun avviso',
-      emptyDescription: 'Crea un avviso per ricevere notifiche su nuovi oggetti gratis.',
-      enabled: 'Attivo',
-      disabled: 'In pausa',
       mapCta: 'Crea avviso',
     },
     push: {
@@ -328,9 +320,7 @@ export const messages = {
       enabledLabel: 'Notifiche push attive',
       disabledLabel: 'Notifiche push disattivate',
       iosDisabled: 'Su iPhone, aggiungi l\'app alla Home per attivare le notifiche push',
-      iosInstallRequired: 'Le notifiche push richiedono l\'installazione dalla Home Screen',
       installApp: 'Installa l\'app',
-      howToInstall: 'Come installare',
       badgeFallbackNote:
         'Senza push, i nuovi match restano visibili nel badge e nella sezione Nuovi match.',
       unsupported: 'Le notifiche push non sono supportate in questo browser',
@@ -338,6 +328,7 @@ export const messages = {
       permissionDenied: 'Permesso notifiche negato — abilitalo nelle impostazioni del browser',
       subscribeError: 'Impossibile attivare le notifiche push — riprova',
       unsubscribeError: 'Impossibile disattivare le notifiche push — riprova',
+      checkError: 'Impossibile verificare se le notifiche push sono attive qui. Ricarica la pagina per riprovare.',
       matchBodySuffix: 'Nuovo oggetto gratis',
     },
     messages: {
@@ -350,9 +341,6 @@ export const messages = {
       sectionTitle: 'Nuovi match',
       badgeFallbackNote:
         'I nuovi match compaiono qui e nel badge di navigazione, anche senza notifiche push.',
-      emptyTitle: 'Nessun nuovo match',
-      emptyDescription: 'Quando un annuncio corrisponde ai tuoi avvisi, lo vedrai qui.',
-      loadError: 'Impossibile caricare i match — riprova',
       zoneUnknown: 'Zona sconosciuta',
       badgeLabel: (n: number) =>
         n === 1 ? '1 nuovo match' : `${n > 9 ? '9+' : n} nuovi match`,

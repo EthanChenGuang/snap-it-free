@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { perPerson, type Person } from '@/components/settings/per-person';
 import type { AlertRow } from '@/lib/alerts/schemas';
 import { consumerCityFilterLabelsFromMessages } from '@/lib/i18n/city-labels';
+import { fetchWithLimit } from '@/lib/fetch-with-limit';
 import { useMessages } from '@/lib/i18n/useMessages';
 import { cn } from '@/lib/utils';
 
@@ -137,19 +138,29 @@ export const ZonesSection = perPerson(function ZonesSection({
   const [error, setError] = useState<string | null>(null);
   const [busyIds, setBusyIds] = useState<readonly string[]>([]);
 
-  const loadAlerts = useCallback(async () => {
+  /** Counts the changes made here, to recognise a list that was read before the last one. */
+  const changes = useRef(0);
+  const changeAlerts = (change: (current: AlertRow[]) => AlertRow[]) => {
+    changes.current += 1;
     setError(null);
-    const response = await fetch('/api/alerts').catch(() => null);
-    if (response?.status === 401) {
-      setAlerts([]);
-      return;
+    setAlerts(change);
+  };
+
+  /** Returns the stored alerts, or null when they cannot be read. */
+  const loadAlerts = useCallback(async (): Promise<AlertRow[] | null> => {
+    setError(null);
+    while (true) {
+      const before = changes.current;
+      const response = await fetchWithLimit('/api/alerts');
+      if (!response?.ok && response?.status !== 401) {
+        setError(messages.settings.alerts.loadError);
+        return null;
+      }
+      const stored = response.ok ? (((await response.json()) as { alerts?: AlertRow[] }).alerts ?? []) : [];
+      if (changes.current !== before) continue;
+      setAlerts(stored);
+      return stored;
     }
-    if (!response?.ok) {
-      setError(messages.settings.alerts.loadError);
-      return;
-    }
-    const payload = (await response.json()) as { alerts: AlertRow[] };
-    setAlerts(payload.alerts ?? []);
   }, [messages.settings.alerts.loadError]);
 
   useEffect(() => {
@@ -176,36 +187,40 @@ export const ZonesSection = perPerson(function ZonesSection({
   };
 
   const handleToggle = async (alert: AlertRow) => {
-    const response = await fetch(`/api/alerts/${alert.id}`, {
+    const enabled = !alert.enabled;
+    const response = await fetchWithLimit(`/api/alerts/${alert.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: !alert.enabled }),
-    }).catch(() => null);
+      body: JSON.stringify({ enabled }),
+    });
 
-    if (!response?.ok) {
-      setError(
-        response?.status === 422 ? messages.settings.alerts.limitReached : messages.settings.alerts.updateError,
-      );
+    if (response?.ok) {
+      const { alert: changed } = (await response.json()) as { alert: AlertRow };
+      changeAlerts((current) => current.map((item) => (item.id === changed.id ? changed : item)));
       return;
     }
 
-    const { alert: changed } = (await response.json()) as { alert: AlertRow };
-    setError(null);
-    setAlerts((current) => current.map((item) => (item.id === changed.id ? changed : item)));
+    // Without an answer the change may be made all the same.
+    const stored = response ? null : await loadAlerts();
+    if (stored?.find((item) => item.id === alert.id)?.enabled === enabled) return;
+    setError(
+      response?.status === 422 ? messages.settings.alerts.limitReached : messages.settings.alerts.updateError,
+    );
   };
 
   const handleDelete = async (alert: AlertRow) => {
     if (!window.confirm(messages.settings.alerts.deleteConfirm)) return;
 
-    const response = await fetch(`/api/alerts/${alert.id}`, { method: 'DELETE' }).catch(() => null);
+    const response = await fetchWithLimit(`/api/alerts/${alert.id}`, { method: 'DELETE' });
     // 404: already deleted, for example in another tab.
-    if (!response?.ok && response?.status !== 404) {
-      setError(messages.settings.alerts.deleteError);
+    if (response?.ok || response?.status === 404) {
+      changeAlerts((current) => current.filter((item) => item.id !== alert.id));
       return;
     }
 
-    setError(null);
-    setAlerts((current) => current.filter((item) => item.id !== alert.id));
+    const stored = response ? null : await loadAlerts();
+    if (stored && !stored.some((item) => item.id === alert.id)) return;
+    setError(messages.settings.alerts.deleteError);
   };
 
   const whileBusy = async (alert: AlertRow, change: (alert: AlertRow) => Promise<void>) => {
@@ -327,7 +342,7 @@ export const ZonesSection = perPerson(function ZonesSection({
       />
 
       {isLoggedIn && (
-        <AlertCreateSheet open={createOpen} onOpenChange={setCreateOpen} onCreated={loadAlerts} />
+        <AlertCreateSheet open={createOpen} onOpenChange={setCreateOpen} onCreated={(created) => changeAlerts((current) => [created, ...current])} />
       )}
     </>
   );

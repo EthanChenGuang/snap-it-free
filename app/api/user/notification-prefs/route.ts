@@ -74,6 +74,12 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Invalid notification prefs' }, { status: 400 });
   }
 
+  // The page may be out of date about who is signed in: never store one person's hours for another.
+  const { userId } = body as { userId?: unknown };
+  if (userId !== undefined && userId !== user.id) {
+    return NextResponse.json({ error: 'Signed in as somebody else' }, { status: 409 });
+  }
+
   const supabase = await createClient();
   const result = await syncUserNotificationPrefs(supabase, user.id, body);
 
