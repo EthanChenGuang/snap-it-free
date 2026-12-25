@@ -90,14 +90,21 @@ const until = async (ok, ms = 5000) => {
 
 let passed = 0;
 let failed = 0;
+/** More pages at once overload a small machine. */
+let free = 8;
+const waiting = [];
 async function check(name, ok) {
   if (args.only && !new RegExp(args.only).test(name)) return;
+  if (free > 0) free -= 1;
+  else await new Promise((resolve) => waiting.push(resolve));
   let result;
   try {
     result = await ok();
   } catch (error) {
     result = error.message.split('\n')[0];
   }
+  if (waiting.length) waiting.shift()();
+  else free += 1;
   if (result === true) passed += 1;
   else failed += 1;
   console.log(`${result === true ? 'PASS' : 'FAIL'} ${name}${result === true ? '' : ` ${JSON.stringify(result)}`}`);
