@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
@@ -103,16 +104,12 @@ export function DashboardClient({
         prefetch={false}
         className="mb-6 flex min-h-14 items-center gap-3 rounded-xl border border-black/5 bg-white px-4 py-3 text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#f9f9f9]"
       >
-        <span className="material-symbols-outlined text-[20px] text-[#636366]" aria-hidden>
-          conversion_path
-        </span>
+        <Icon name="conversion_path" className="text-[20px] text-[#636366]" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-semibold">{onboardingFunnelMessages.title}</span>
           <span className="block text-[13px] text-[#636366]">{onboardingFunnelMessages.subtitle}</span>
         </span>
-        <span className="material-symbols-outlined text-[20px] text-[#636366]" aria-hidden>
-          chevron_right
-        </span>
+        <Icon name="chevron_right" className="text-[20px] text-[#636366]" aria-hidden />
       </Link>
 
       {showDegradedBanner ? (

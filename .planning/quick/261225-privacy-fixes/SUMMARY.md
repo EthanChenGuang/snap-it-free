@@ -1,12 +1,12 @@
 # Privacy fixes in the app
 
-Follow-up to section 6 of `.planning/quick/261225-privacy-facts/SUMMARY.md` (branch `exec/privacy-facts`). Base: `main` 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000. No migration, no stored row changed, no hosted data read.
+Follow-up to section 6 of `.planning/quick/261225-privacy-facts/SUMMARY.md` (branch `exec/privacy-facts`). Base: `main` 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000, later merged with 243779463f02166e6e452979df5650cef173102c. No migration, no stored row changed, no hosted data read.
 
 | Point | Result |
 |---|---|
 | 1 Place name | Done. The browser sends a point with three decimals (`lib/geo/use-place-label.ts`). The server rounds again before asking OpenStreetMap, for pages still open in an older version (`lib/geo/nominatim.ts`). |
 | 2 Pickup point | Done. The picker, the form and the API round it (`app/api/ugc/listings/route.ts`). The exact point is not stored. No existing text promised an exact point; the listing page already says "Approximate zone". Older listings keep theirs until they end. |
-| 3 Fonts | Done. 95 icons, 10,572 bytes instead of 325,520, inside the style sheet (`app/icon-font.css`), so there is no loading time in which a name shows, and icons work offline. An icon missing from the font would show as text; the type of `<Icon name>` prevents that at `npm run lint`. Inter was already served from our own address. Licences: `public/fonts/`. |
+| 3 Fonts | Done. 96 icons, 10,712 bytes instead of 325,520, inside the style sheet (`app/icon-font.css`), so there is no loading time in which a name shows, and icons work offline. An icon missing from the font would show as text; the type of `<Icon name>` prevents that at `npm run lint`. Inter was already served from our own address. Licences: `public/fonts/`. |
 | 4 Vinted | Done. Both lines removed. |
 | 8 Marketing box | Done. Box and texts removed; the stored key is deleted on the next visit. |
 | 9 Account deletion | Done. Chosen place, filters, read marks, drafts, closed notices and stored pages, place names, photos and maps are removed. Kept: language and appearance (reset to default), introduction seen, counting opt-out. |
@@ -33,6 +33,8 @@ Add its name to `lib/icons/names.ts` and run `node scripts/build-icon-font.mjs`.
 | A4 | New cache name; the old cache with exact points is deleted by the update. |
 | A5 | Other open tabs drop their draft too. Text still visible in an open form stays until the page is left. |
 | B3 | Place names expire 24 hours after they were stored. |
+
+The first real case came with `main` 243779463f02166e6e452979df5650cef173102c, which uses the new icon `conversion_path`. Before any change, lint refused the name in the admin menu, and the test refused the three hand-written icons. All now use `<Icon>`, and that page's own browser check passes (99 of 99).
 
 ## Script for posts made before this change (not run)
 
@@ -71,7 +73,7 @@ Nothing below is built.
 |---|---|
 | Red run before the changes | 14 of the new or changed tests failed |
 | lint | clean |
-| `npm test` | 1720 passed in 198 files, none failed |
+| `npm test` | 1760 passed in 200 files, none failed (after the merge of `main`) |
 | Build with placeholder values | ok, `public/sw.js` restored |
 | Browser at 390 px, 10 pages, invented data | no request to Google Fonts or Vinted; no app error |
 | Same look | 8 of 9 comparable pages identical to the pixel; the map differs only in its moving radar |

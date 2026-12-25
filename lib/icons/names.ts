@@ -5,7 +5,7 @@
 export const ICON_NAMES = [
   'add', 'add_a_photo', 'add_box', 'arrow_back', 'arrow_forward', 'arrow_upward', 'bar_chart', 'block', 'bolt',
   'campaign', 'chat', 'chat_bubble', 'check', 'check_circle', 'checkroom', 'chevron_left', 'chevron_right',
-  'cleaning_services', 'close', 'cloud', 'content_copy', 'credit_card', 'dark_mode', 'dashboard', 'database',
+  'cleaning_services', 'close', 'cloud', 'content_copy', 'conversion_path', 'credit_card', 'dark_mode', 'dashboard', 'database',
   'delete', 'delete_sweep', 'description', 'discover_tune', 'download', 'error', 'expand_less', 'expand_more',
   'favorite', 'flight_takeoff', 'gavel', 'grid_view', 'groups', 'handshake', 'help_outline', 'home',
   'home_app_logo', 'image', 'info', 'inventory_2', 'ios_share', 'laptop_mac', 'local_mall', 'location_on',
