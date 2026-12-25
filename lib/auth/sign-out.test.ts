@@ -53,6 +53,16 @@ describe('signOut', () => {
     expect(authSignOut).not.toHaveBeenCalled();
   });
 
+  it('waits only a few seconds for a session that cannot be renewed', async () => {
+    getSession.mockReturnValueOnce(new Promise(() => {}));
+    vi.useFakeTimers();
+    const result = signOut();
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    expect(await result).toBe(false);
+    expect(unsubscribePush).not.toHaveBeenCalled();
+  });
+
   it('is false only when the session is still there', async () => {
     authSignOut.mockResolvedValueOnce({ error: new Error('refused') });
     expect(await signOut()).toBe(false);

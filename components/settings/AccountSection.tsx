@@ -2,17 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { perPerson, type Person } from '@/components/settings/per-person';
 import { SettingsGroupCard, SettingsSectionTitle } from '@/components/settings/SettingsUi';
-import { useAuthSession } from '@/lib/auth/useAuthSession';
 import { FAVORITES_CHANGE_EVENT } from '@/lib/favorites/storage';
 import { useMessages } from '@/lib/i18n/useMessages';
 import { resetLocalAppData } from '@/lib/settings/preferences';
 import { REPORTS_CHANGE_EVENT } from '@/lib/reports/storage';
 import { signOut } from '@/lib/auth/sign-out';
 
-export function AccountSection() {
+export const AccountSection = perPerson(function AccountSection({ person: { user } }: { person: Person }) {
   const { messages } = useMessages();
-  const { user } = useAuthSession();
   const router = useRouter();
 
   const [confirming, setConfirming] = useState(false);
@@ -94,4 +93,4 @@ export function AccountSection() {
       </SettingsGroupCard>
     </section>
   );
-}
+});

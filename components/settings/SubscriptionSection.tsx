@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { perPerson } from '@/components/settings/per-person';
 import { SettingsChevron, SettingsGroupCard, SettingsSectionTitle } from '@/components/settings/SettingsUi';
 import { useMessages } from '@/lib/i18n/useMessages';
 
@@ -13,7 +14,7 @@ type SubscriptionStatus = {
 };
 
 /** Shown only to users with a Stripe customer; opens the Stripe Customer Portal. */
-export function SubscriptionSection() {
+export const SubscriptionSection = perPerson(function SubscriptionSection() {
   const { messages } = useMessages();
   const copy = messages.subscription;
   const [status, setStatus] = useState<SubscriptionStatus | null>(null);
@@ -73,4 +74,4 @@ export function SubscriptionSection() {
       )}
     </section>
   );
-}
+});
