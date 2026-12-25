@@ -1,6 +1,6 @@
 # Alerts backlog: summary (2026-12-25)
 
-Branch `exec/alerts-backlog`, base `956aa3f8cc0dd0471580c20a9deb831336b91c2b`. No migration, no new strings, no new design.
+Branch `exec/alerts-backlog`, base `956aa3f8cc0dd0471580c20a9deb831336b91c2b`. No migration, no new strings. The existing list of matches is shown in Settings again.
 
 ## Causes
 
@@ -13,7 +13,8 @@ Branch `exec/alerts-backlog`, base `956aa3f8cc0dd0471580c20a9deb831336b91c2b`. N
 
 Not faults: the city kept in the keyword (`@city:venice@...`), zone values (the same enum in both tables), upper and lower case.
 
-Whether the empty `alert_matches` comes from the language fault or from bad luck needs the three real alerts; they were not read.
+The orchestrator read the three real alerts: Latin letters, five Italian title hits ever for one of them, none for the others.
+So the empty `alert_matches` has an ordinary explanation, next to these faults.
 Listings that were not translated (daily cap, failed translation) can still only be found in Italian.
 
 ## How a run works now
@@ -40,7 +41,9 @@ Local `supabase/postgres` 17 with all migrations and PostgREST 13, once with and
 
 - A run with nothing pending: 3 calls.
 - Killed at 8 points (before calls 2 to 19) with the final code, then repeated: always 1200 processed, 111 matches, one push per person.
-- Two runs at the same moment, measured before the devices were read in one call: no event was taken twice, one push in total. They can leave some events for the next run (200 of 1200 here).
+- Two runs at the same moment, three times on the final code: no event was taken twice, and the next run finished the rest
+  (98 to 200 events). Each run sends at most one push per person, so in one of the three a person got one from each run,
+  about different listings.
 
 To repeat: `KEEP_DB=1 supabase/tests/run-local.sh`, PostgREST on it with a local JWT secret, a self-signed certificate for `localhost`, then `tsx measure.ts <rest port> <db port> seed|run|kill:<n>|twice` with `LOCAL_JWT`, `TLS_KEY` and `NODE_EXTRA_CA_CERTS`.
 
@@ -64,8 +67,18 @@ Vercel's new Schedules can run on Hobby every 15 minutes and call the same path 
 
 Not needed. It adds an empty `city` column, an index, and allows alerts with only a city. Tried on local rows: nothing in them changes, and cities kept in the keyword still work. It would save the failed first request when alerts are listed or created.
 
+## Matches in Settings
+
+- `MatchesSection` stands before the place of `ZonesSection`, for a signed-in person with at least one unread match. Nobody else sees a change.
+- It shows the title in the person's language, the place of the listing, the keyword and the city or zone asked for. The `@city:` prefix is decoded on the server.
+- Rule for unavailable listings: the list and the badge count only listings the person can open (`listings!inner` under row level security). Such a match stays stored, unseen. A listing found by several alerts counts once.
+- Opening an entry lowers the badge at once and marks the match read. A push for one listing opens `/listing/<id>#match`, which does the same; the part after `#` never reaches the server. A push for several opens `/settings#matches`.
+- Matches are loaded in the browser through `/api/`, which the service worker never stores.
+- With migration 048, a person without a subscription cannot read listings, so they see neither list nor badge.
+
+Browser check (`settings-check.mjs`): 23 checks passed at 390 px in zh, en and it. Production build, real API routes, local database without 040, 048 and 049; only signing in is a stand-in. Screenshots beside this file.
+
 ## Open
 
-- **The badge cannot be cleared.** Stored matches count in the badge on the Settings tab. `MatchesSection`, the only place that lists matches and marks them read, is not shown on any page. Until now there were no matches, so nobody saw this.
-- `/api/alerts/matches` returns the stored keyword with the `@city:` prefix; it has to be decoded before that section is shown again.
+- `lib/features/settings.ts` has `notifications` and `pushManagement` set to `false`, in every environment. Nobody can see, change, pause or delete their alerts, turn push on or off, or set quiet hours in Settings. The only way left to create an alert or turn on push is the onboarding step, when onboarding is on.
 - More than 1000 enabled alerts would need reading in pages.

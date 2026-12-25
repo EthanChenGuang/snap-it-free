@@ -97,7 +97,7 @@ describe('a single match', () => {
     expect(await processPendingListingEvents(client)).toEqual({ processed: 1, matches: 1, pushes: 1, stoppedEarly: false });
 
     expect(push.mock.calls).toEqual([
-      ['user-1', { title: 'Divano gratis', body: expect.stringContaining('New free item'), url: `/listing/${pending.listing_id}` }],
+      ['user-1', { title: 'Divano gratis', body: expect.stringContaining('New free item'), url: `/listing/${pending.listing_id}#match` }],
     ]);
     expect(tables.alert_matches).toEqual([{ user_id: 'user-1', alert_id: 'alert-1', listing_id: pending.listing_id }]);
     expect(statuses(tables)).toEqual(['processed']);
@@ -182,7 +182,7 @@ describe('no flood', () => {
     });
     expect(await processPendingListingEvents(client)).toMatchObject({ matches: 6, pushes: 1 });
     expect(push.mock.calls).toEqual([
-      ['user-1', { title: 'Divano letto', body: '3 new matches', url: `/listing/${newest.listing_id}` }],
+      ['user-1', { title: 'Divano letto', body: '3 new matches', url: '/settings#matches' }],
     ]);
     expect(statuses(tables)).toEqual(['processed', 'processed', 'processed']);
   });

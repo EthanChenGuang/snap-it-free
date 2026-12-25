@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ConsumerCityKey } from '@/lib/geo/italian-cities';
+import { OPENED_FROM_PUSH_HASH } from '@/lib/alerts/open-match';
 import { selectEnabledAlerts } from '@/lib/alerts/db';
 import { alertMatchesListing } from './matcher';
 import type { ListingRow, VeniceZone } from '@/lib/listings/types';
@@ -89,11 +90,11 @@ async function pushMatches(
       if (listings.length === 0 || isQuietHoursActive(quietHoursByUser.get(userId))) return false;
 
       const locale = localeByUser.get(userId) ?? 'zh';
-      const content =
+      const [newest] = listings;
+      const payload =
         listings.length === 1
-          ? buildMatchPushContent(listings[0], locale)
-          : buildMatchSummaryPushContent(listings[0], listings.length, locale);
-      const payload = { ...content, url: `/listing/${listings[0].id}` };
+          ? { ...buildMatchPushContent(newest, locale), url: `/listing/${newest.id}${OPENED_FROM_PUSH_HASH}` }
+          : { ...buildMatchSummaryPushContent(newest, listings.length, locale), url: '/settings#matches' };
       await Promise.allSettled(devices.map((device) => sendMatchNotification(supabase, device, payload)));
       return true;
     }),
