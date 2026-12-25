@@ -149,5 +149,5 @@ Traps: without the placeholder values, the build stops at `/admin/billing` and 5
 - Do not revive AI cutouts or featured picks (`claude/featured-picks`); the owner rejected them.
 - No invented reviews, counts, scarcity or discounts. Every number shown comes from real data or real prices.
 - User-facing copy exists in `messages/en.ts`, `it.ts` and `zh.ts`; change all three.
-- Migration numbers: the last on `main` is 052. Applied to the shared database: up to 047, 050, 051 and 052. 048 is the paywall gate and is never applied with a release. 049 waits for the owner. Next free: 053, reserved by the orchestrator.
+- Migration numbers: the last on `main` is 052. Applied to the shared database: up to 047 except 040 (`alerts.city`, found missing on 2026-12-25; the code works without it), 050, 051 and 052. 048 is the paywall gate and is never applied with a release. 049 waits for the owner. Next free: 053, reserved by the orchestrator.
 - Not edited by children: `CLAUDE.md`, `HANDOFF.md`, `.claude/rules/`, `.claude/skills/orchestrator/`, applied migrations.
