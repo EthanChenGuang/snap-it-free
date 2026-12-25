@@ -82,9 +82,9 @@ describe('PrivacyPageClient', () => {
   });
 
   it.each([
-    ['en', ['after we last saw them there', 'contains your account ID', 'decided not to show', 'seen the introduction']],
-    ['it', ['ultima volta che li abbiamo visti', 'contiene l’ID del tuo account', 'deciso di non mostrare', 'visto l’introduzione']],
-    ['zh', ['最后一次在原网站看到', '包含你的账户 ID', '决定不展示', '看过新手引导']],
+    ['en', ['after we last saw them there', 'contains your account ID', 'decided not to show', 'seen the introduction', 'Each sign-in: your IP address']],
+    ['it', ['ultima volta che li abbiamo visti', 'contiene l’ID del tuo account', 'deciso di non mostrare', 'visto l’introduzione', 'Ogni accesso: il tuo indirizzo IP']],
+    ['zh', ['最后一次在原网站看到', '包含你的账户 ID', '决定不展示', '看过新手引导', '每次登录：你的 IP 地址']],
   ] as const)('states the facts found in review (%s)', async (language, facts) => {
     await render(<PrivacyPageClient />, language);
     for (const fact of facts) expect(document.body.textContent).toContain(fact);

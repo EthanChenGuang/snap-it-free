@@ -10,6 +10,7 @@ Evidence is the code, except where marked. No hosted data or service settings we
 |---|---|---|
 | Email; with Google also name and picture | `lib/auth/use-oauth-sign-in.ts:18`, `components/onboarding/EmailCodeSignIn.tsx:83` | yes |
 | Language | `supabase/migrations/017_user_locale.sql:4` | missing |
+| IP address and browser name of each sign-in session | live database, read by the orchestrator (kept by Supabase, not by our code) | missing |
 | Own listings: text, photos, exact pickup point (fixed: rounded), dates | `lib/ugc/insert-listing.ts:38`, `app/api/ugc/listings/route.ts:55` | listings only; public exact point missing |
 | Photos: public bucket; embedded data removed | `supabase/migrations/007_ugc_messaging_reports.sql:93`, `lib/ugc/exif-strip.ts:3` | missing |
 | Messages | `supabase/migrations/007_ugc_messaging_reports.sql:19` | yes |
@@ -116,7 +117,7 @@ If 6 or 7 is fixed, the sentences on photos and retention change too.
 ## After the review (REVIEW.md, 36463c390462ff168a9a29cc5b87e4f6ae215c8c on `review/privacy-fixes`)
 
 B1: corrected with the reviewer's text. B2: written for the state after the rounding; alternative sentence in section 7. B3 and B4: fixed in the code of `exec/privacy-fixes`. B5, B6, B8: added. B7: added, also the chosen plan (30 minutes) in the paid text; the counting choice is left out because the counting is off. B9: one line.
-To check in the project settings: whether Supabase keeps the IP address and browser name of sign-in sessions. If so, a sentence is missing.
+Sign-in sessions: the orchestrator read on the live database that each row of `auth.sessions` holds an IP address and a browser name, and that the audit log table is empty. The page now says so. Signing out removes the row (https://supabase.com/docs/guides/auth/sessions: "removed from the database entirely"); signing out in Settings does this on all devices, switching the account in the introduction only in that browser. Deleting the account removes the rows by cascade (auth server migration `20220811173540_add_sessions_table`, read in the public image v2.180.0; the version of the hosted project was not checked). Without either, a session has no end by default.
 
 ## 9. Implementation
 

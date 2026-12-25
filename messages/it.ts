@@ -354,6 +354,7 @@ export const messages = {
     collectTitle: 'Dati che conserviamo',
     collectBody: [
       'Account: il tuo indirizzo email, la lingua e, se accedi con Google, il nome e la foto profilo che Google condivide.',
+      'Ogni accesso: il tuo indirizzo IP e il nome del browser e del sistema, finché non esci da lì o elimini l’account.',
       'Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa, arrotondato a circa 100 metri. Le altre persone possono vedere tutto questo. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio. L’indirizzo contiene l’ID del tuo account.',
       'Messaggi, preferiti e segnalazioni di annunci che invii.',
       'Avvisi: le parole chiave, le zone e le città che scegli, gli annunci corrispondenti e se li hai aperti.',

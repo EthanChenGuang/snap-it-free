@@ -341,6 +341,7 @@ export const messages: Messages = {
     collectTitle: 'Information we store',
     collectBody: [
       'Account: your email address, your language and, with Google sign-in, the name and profile picture that Google shares.',
+      'Each sign-in: your IP address and the name of your browser and system, until you sign out there or delete your account.',
       'Listings you post: title, description, category, photos, date and the pickup point you mark on the map, rounded to about 100 meters. Other people can see all of this. We remove hidden data from the photos, such as the place where they were taken. Anyone who has the address of a photo can open it, even after the listing has ended. The address contains your account ID.',
       'Messages, favorites, and the reports you send about listings.',
       'Alerts: the keywords, areas and cities you choose, the listings that match them and whether you opened them.',
