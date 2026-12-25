@@ -543,7 +543,6 @@ export const messages: Messages = {
       emailSent: 'Check your email for a sign-in link, then come back here.',
       emailPlaceholder: 'you@email.com',
       emailError: 'Couldn’t send the link. Check the address and try again.',
-      optIn: 'Send me occasional product emails (optional)',
       signedIn: 'You’re signed in. Continue to finish setting up.',
       signedInAs: (email: string) => `Signed in as ${email}.`,
       switchAccount: 'Not you? Use another account',

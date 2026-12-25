@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FORGET_STORED_MESSAGE } from './cache-rules';
 import type { RouteHandlerCallbackOptions, RuntimeCaching, Strategy } from 'serwist';
 
 // Runs app/sw.ts itself, with a cache and a network in memory: what is on the device after an answer, and what comes back offline.
@@ -140,7 +141,6 @@ describe('the service worker', () => {
   it.each([
     ['/_next/static/chunks/a.js', 'next-static-js-assets'],
     ['/icons/icon-192.png', 'static-image-assets'],
-    ['https://fonts.gstatic.com/s/a.woff2', 'google-fonts-webfonts'],
   ])('leaves %s to the default rules', (address, cache) => {
     expect(route(address).handler.cacheName).toBe(cache);
   });
@@ -172,12 +172,27 @@ describe('the service worker', () => {
   });
 
   it('deletes what earlier workers stored when it takes over, and keeps the rest', async () => {
-    const old = ['apis', 'others', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'cross-origin'];
+    const old = ['apis', 'others', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'cross-origin', 'google-fonts-webfonts', 'google-fonts-stylesheets'];
     for (const name of [...old, 'public-pages', 'next-static-js-assets']) device.set(name, new Map());
     const pending: Promise<unknown>[] = [];
     listeners.get('activate')!({ waitUntil: (done) => pending.push(done) });
     await Promise.all(pending);
     expect([...device.keys()]).toEqual(['public-pages', 'next-static-js-assets']);
     expect(worker.forgotten).toEqual(expect.arrayContaining(old));
+  });
+
+  it('forgets stored pages, place names and photos when the app asks, and keeps its own files', async () => {
+    await ask('/settings');
+    await ask('/api/geo/reverse?lat=45.439&lng=12.335&lang=it');
+    await ask('https://images.sbito.it/a');
+    device.set('next-static-js-assets', new Map());
+    const pending: Promise<unknown>[] = [];
+    const message = (data: unknown) => listeners.get('message')!({ data, waitUntil: (done: Promise<unknown>) => pending.push(done) } as never);
+    message({ type: 'something else' });
+    expect(pending).toEqual([]);
+    message({ type: FORGET_STORED_MESSAGE });
+    await Promise.all(pending);
+    expect([...device.keys()]).toEqual(['next-static-js-assets']);
+    expect(worker.forgotten).toEqual(expect.arrayContaining(['public-apis', 'public-pages', 'public-files']));
   });
 });

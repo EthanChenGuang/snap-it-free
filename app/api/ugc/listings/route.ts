@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { pickupFieldsForInsert, resolvePickupLocation } from '@/lib/geo/pickup-location';
+import { roundPoint } from '@/lib/geo/round-point';
 import { requireAuth } from '@/lib/supabase/auth';
 import {
   countRecentUgcPosts,
@@ -36,7 +37,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { title, photoUrl, photoUrls, lat, lng, description, postCategory } = parsed.data;
+  const { title, photoUrl, photoUrls, description, postCategory } = parsed.data;
+  // The exact place is agreed in the messages.
+  const { lat, lng } = roundPoint(parsed.data);
   const pickup = resolvePickupLocation(lat, lng);
   const { city: citySlug, region } = pickupFieldsForInsert(pickup);
   const gallery =

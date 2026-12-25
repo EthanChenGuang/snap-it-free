@@ -557,7 +557,6 @@ export const messages = {
       emailSent: 'Controlla la tua email per il link di accesso, poi torna qui.',
       emailPlaceholder: 'tu@email.com',
       emailError: 'Impossibile inviare il link. Controlla l’indirizzo e riprova.',
-      optIn: 'Inviami email occasionali sul servizio (facoltativo)',
       signedIn: 'Hai effettuato l’accesso. Continua per completare la configurazione.',
       signedInAs: (email: string) => `Accesso come ${email}.`,
       switchAccount: 'Non sei tu? Usa un altro account',

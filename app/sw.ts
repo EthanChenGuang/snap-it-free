@@ -2,7 +2,7 @@
 import { defaultCache } from '@serwist/next/worker';
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist';
 import { CacheExpiration, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, type RuntimeCaching, type SerwistPlugin } from 'serwist';
-import { isSignInCookie, storageRule, type StorageRule } from '@/lib/pwa/cache-rules';
+import { FORGET_STORED_MESSAGE, isSignInCookie, storageRule, type StorageRule } from '@/lib/pwa/cache-rules';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -81,14 +81,27 @@ const serwist = new Serwist({
 
 serwist.addEventListeners();
 
-/** Where `defaultCache` kept /api/ answers, pages and answers of other sites, also those of a signed-in person. */
-const OLD_CACHES = ['apis', 'others', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'cross-origin', 'next-data', 'static-data-assets'];
+/**
+ * Where `defaultCache` kept /api/ answers, pages and answers of other sites, also those of a signed-in person, and
+ * the fonts that came from Google.
+ */
+const OLD_CACHES = [
+  'apis', 'others', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'cross-origin', 'next-data', 'static-data-assets',
+  'google-fonts-webfonts', 'google-fonts-stylesheets',
+];
+const STORED_CACHES = ['public-apis', 'public-pages', 'public-pages-rsc', 'public-pages-rsc-prefetch', 'public-files'];
 
-// Removes what earlier workers stored, with the list of addresses kept beside it.
+/** Deletes these caches with the list of addresses kept beside each. */
+const forget = (names: string[]) =>
+  Promise.all(names.flatMap((name) => [caches.delete(name), new CacheExpiration(name, { maxEntries: 1 }).delete()]));
+
+// Removes what earlier workers stored.
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    Promise.all(OLD_CACHES.flatMap((name) => [caches.delete(name), new CacheExpiration(name, { maxEntries: 1 }).delete()])),
-  );
+  event.waitUntil(forget(OLD_CACHES));
+});
+
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: unknown } | null)?.type === FORGET_STORED_MESSAGE) event.waitUntil(forget(STORED_CACHES));
 });
 
 self.addEventListener('push', (event) => {

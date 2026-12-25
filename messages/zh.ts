@@ -525,7 +525,6 @@ export const messages: Messages = {
       emailSent: '请查收邮箱中的登录链接，然后回到这里。',
       emailPlaceholder: 'you@email.com',
       emailError: '无法发送链接。请检查邮箱地址后重试。',
-      optIn: '偶尔给我发送产品邮件（可选）',
       signedIn: '你已登录。继续以完成设置。',
       signedInAs: (email: string) => `已登录：${email}。`,
       switchAccount: '不是你？换一个账号',

@@ -15,6 +15,7 @@ import {
 } from '@/lib/filter-prefs/storage';
 import { readBrowseCenter } from '@/lib/browse-center/storage';
 import { geocodeFallbackLabel, VENICE_CENTER } from '@/lib/geo/pickup-label';
+import { roundPoint } from '@/lib/geo/round-point';
 import { usePlaceLabel } from '@/lib/geo/use-place-label';
 import { readPostDraft, writePostDraft } from '@/lib/post-draft/storage';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -214,11 +215,7 @@ export function SelectLocationClient() {
         return;
       }
       const label = placeLabel;
-      writePostDraft({
-        lat: markerPosition.lat,
-        lng: markerPosition.lng,
-        label,
-      });
+      writePostDraft({ ...roundPoint(markerPosition), label });
       router.push('/post');
       return;
     }

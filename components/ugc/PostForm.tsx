@@ -28,6 +28,7 @@ import {
   SUBITO_CATEGORY_SLUGS,
 } from '@/lib/listings/subito-categories';
 import { preparePhotoForUpload } from '@/lib/ugc/prepare-upload';
+import { roundPoint } from '@/lib/geo/round-point';
 import { isWithinUgcPickupBounds } from '@/lib/ugc/schemas';
 import { cn } from '@/lib/utils';
 
@@ -449,8 +450,7 @@ export function PostForm() {
           title: title.trim(),
           photoUrl: photoUrls[0],
           photoUrls,
-          lat,
-          lng,
+          ...roundPoint({ lat, lng }),
           postCategory: categorySlug,
           description: buildDescription(description, categorySlug, condition, messages, language),
         }),

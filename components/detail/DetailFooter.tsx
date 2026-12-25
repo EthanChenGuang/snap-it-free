@@ -20,9 +20,9 @@ export function DetailFooter() {
           <Link href="/settings" className="transition-colors hover:text-primary">
             {messages.detail.footerSafety}
           </Link>
-          <Link href="/settings" className="transition-colors hover:text-primary">
+          <a href="mailto:support@laoxiang.app" className="transition-colors hover:text-primary">
             {messages.detail.footerContact}
-          </Link>
+          </a>
         </div>
       </div>
     </footer>

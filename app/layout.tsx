@@ -5,6 +5,7 @@ import { getMessages } from '@/messages';
 import { getSiteUrl } from '@/lib/listings/listing-metadata';
 import { BrowseCenterProvider } from '@/lib/browse-center/context';
 import { AppThemeProvider } from '@/components/providers/AppThemeProvider';
+import { RetiredStorageCleanup } from '@/components/providers/RetiredStorageCleanup';
 import { AppSerwistProvider } from '@/components/providers/SerwistProvider';
 import { FavoritesMergeProvider } from '@/components/providers/FavoritesMergeProvider';
 import { PwaOnboardingProvider } from '@/components/providers/PwaOnboardingProvider';
@@ -16,6 +17,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { APPEARANCE_INIT_SCRIPT } from '@/lib/settings/resolve-appearance';
 import { SUPPRESS_REACT_DEVTOOLS_SUSPENSE_WARNING_SCRIPT } from '@/lib/dev/suppress-react-devtools-suspense-warning-script';
 import { DEV_UNREGISTER_SW_SCRIPT } from '@/lib/pwa/dev-unregister-sw-script';
+import './icon-font.css';
 import './globals.css';
 import './theme-dark.css';
 
@@ -38,14 +40,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="zh" className={inter.variable} suppressHydrationWarning>
       <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
-          rel="stylesheet"
-        />
         <link rel="dns-prefetch" href="https://images.sbito.it" />
         <link rel="preconnect" href="https://images.sbito.it" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://images1.vinted.net" />
-        <link rel="preconnect" href="https://images1.vinted.net" crossOrigin="anonymous" />
       </head>
       <body
         className="overflow-hidden bg-background text-on-background"
@@ -64,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppThemeProvider>
           <BrowseCenterProvider>
             <DocumentLang />
+            <RetiredStorageCleanup />
             <AppSerwistProvider>
               <FavoritesMergeProvider>
                 <PwaOnboardingProvider>
