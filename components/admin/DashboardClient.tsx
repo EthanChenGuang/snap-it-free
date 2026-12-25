@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { SourceCard } from '@/components/admin/SourceCard';
@@ -11,7 +12,7 @@ import { usePlatformUsage } from '@/components/admin/PlatformUsageGrid';
 import { DegradedBanner } from '@/components/admin/DegradedBanner';
 import { ThresholdAlertBanner } from '@/components/admin/ThresholdAlertBanner';
 import { adminRoutes } from '@/lib/admin/dashboard-links';
-import { adminShellMessages } from '@/components/admin/admin-messages';
+import { adminShellMessages, onboardingFunnelMessages } from '@/components/admin/admin-messages';
 import type { AdminAlert, GlobalAdminStatus, SourceWithLastRun } from '@/lib/admin/types';
 
 type DashboardClientProps = {
@@ -95,6 +96,24 @@ export function DashboardClient({
         <h1 className="dashboard-page-title">抓取管理</h1>
         <p className="dashboard-page-subtitle">Scraper Worker · Admin Console</p>
       </header>
+
+      {/* The sidebar is hidden on phones, so this page needs a link of its own. */}
+      <Link
+        href={adminRoutes.onboarding}
+        prefetch={false}
+        className="mb-6 flex min-h-14 items-center gap-3 rounded-xl border border-black/5 bg-white px-4 py-3 text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#f9f9f9]"
+      >
+        <span className="material-symbols-outlined text-[20px] text-[#636366]" aria-hidden>
+          conversion_path
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold">{onboardingFunnelMessages.title}</span>
+          <span className="block text-[13px] text-[#636366]">{onboardingFunnelMessages.subtitle}</span>
+        </span>
+        <span className="material-symbols-outlined text-[20px] text-[#636366]" aria-hidden>
+          chevron_right
+        </span>
+      </Link>
 
       {showDegradedBanner ? (
         <div className="mb-6" data-testid="degraded-banner">

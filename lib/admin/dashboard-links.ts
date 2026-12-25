@@ -13,6 +13,7 @@ export const adminRoutes = {
   dashboard: '/admin',
   sources: '/admin/sources',
   billing: '/admin/billing',
+  onboarding: '/admin/onboarding',
   runs: '/admin/runs',
   rejects: '/admin/rejects',
   translation: '/admin/translation',
