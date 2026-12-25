@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildCostSummary,
   computeTranslationCostUsd,
@@ -51,8 +51,22 @@ describe('translation-cost', () => {
     expect(summary.todayUsd).toBeCloseTo(summary.monthTotalUsd, 10);
   });
 
-  it('computes per-token provider pricing', () => {
-    const usd = computeTranslationCostUsd('gemini', 320, 130);
-    expect(usd).toBeCloseTo(0.000063, 6);
+  it('uses the price of the model that ran', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T23:00:00Z'), toFake: ['Date'] });
+    expect(computeTranslationCostUsd('qwen/qwen3-30b-a3b-instruct-2507', 1_000_000, 1_000_000)).toEqual({ costUsd: 0.4, priceKnown: true });
+    expect(computeTranslationCostUsd('gemini-3.8-flash', 1_000_000, 1_000_000)).toEqual({ costUsd: 4.5, priceKnown: true });
+    vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));
+    expect(computeTranslationCostUsd('gemini-3.8-flash', 1_000_000, 1_000_000)).toEqual({ costUsd: 9, priceKnown: true });
+    vi.useRealTimers();
+  });
+
+  it('never shows a low number as known for a model without a price', () => {
+    const unknown = computeTranslationCostUsd('someone/new-model', 320, 130);
+    expect(unknown.priceKnown).toBe(false);
+    expect(unknown.costUsd).toBeGreaterThan(computeTranslationCostUsd('gemini-3.8-flash', 320, 130).costUsd);
+    expect(computeTranslationCostUsd('gemini-3.8-flash', 0, 0).priceKnown).toBe(false);
+    const estimate = { title: 'Sedia', attempts: 1, provider: 'openrouter' as const };
+    expect(estimateListingCost({ ...estimate, openRouterModel: 'someone/new-model' }).modelLabel).toBe('OpenRouter new-model (price unknown)');
+    expect(estimateListingCost({ ...estimate, openRouterModel: 'qwen/qwen3-30b-a3b-instruct-2507' }).modelLabel).not.toContain('unknown');
   });
 });

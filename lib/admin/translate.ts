@@ -24,6 +24,8 @@ export type TranslationUsage = {
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
+  /** False when `costUsd` is only an upper estimate, because the price of `model` is unknown. */
+  priceKnown: boolean;
 };
 
 export type TranslateResult =
@@ -88,11 +90,14 @@ function parseGeminiUsage(body: {
   usageMetadata?: {
     promptTokenCount?: number;
     candidatesTokenCount?: number;
+    /** Charged like output, but not part of candidatesTokenCount. */
+    thoughtsTokenCount?: number;
     totalTokenCount?: number;
   };
 }): { inputTokens: number; outputTokens: number } {
   const inputTokens = body.usageMetadata?.promptTokenCount ?? 0;
-  const outputTokens = body.usageMetadata?.candidatesTokenCount ?? 0;
+  const outputTokens =
+    (body.usageMetadata?.candidatesTokenCount ?? 0) + (body.usageMetadata?.thoughtsTokenCount ?? 0);
   if (inputTokens > 0 || outputTokens > 0) {
     return { inputTokens, outputTokens };
   }
@@ -128,7 +133,7 @@ function buildUsage(
     model,
     inputTokens,
     outputTokens,
-    costUsd: resolveTranslationCostUsd(provider, inputTokens, outputTokens, reportedCostUsd),
+    ...resolveTranslationCostUsd(model, inputTokens, outputTokens, reportedCostUsd),
   };
 }
 
@@ -246,8 +251,11 @@ async function callGeminiProvider(
       usageMetadata?: {
         promptTokenCount?: number;
         candidatesTokenCount?: number;
+        thoughtsTokenCount?: number;
         totalTokenCount?: number;
       };
+      /** The model behind an alias such as gemini-flash-latest. */
+      modelVersion?: string;
     };
     const raw = body.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
     if (!raw) {
@@ -256,7 +264,7 @@ async function callGeminiProvider(
     const usage = parseGeminiUsage(body);
     return {
       raw,
-      model,
+      model: body.modelVersion?.trim() || model,
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,
     };
@@ -313,6 +321,8 @@ async function callOpenRouterProvider(
         prompt_tokens?: number;
         completion_tokens?: number;
         total_tokens?: number;
+        /** What the request was charged, in credits of one US dollar. */
+        cost?: number;
       };
     };
     // A failure behind OpenRouter can arrive with status 200.
@@ -334,6 +344,7 @@ async function callOpenRouterProvider(
       model,
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,
+      reportedCostUsd: body.usage?.cost,
     };
   } catch (error) {
     if (isTimeout(error)) {

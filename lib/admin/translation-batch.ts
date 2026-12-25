@@ -51,6 +51,8 @@ export type TranslationSummary = {
   /** Why the run ended before every listing was tried. */
   stopped: 'no_provider' | 'cap' | 'counter_unavailable' | 'database' | 'time' | null;
   costUsd: number;
+  /** Translations whose part of `costUsd` is only an upper estimate, because the price of the model is unknown. */
+  unpriced: number;
 };
 
 export type TranslationProviders = {
@@ -163,6 +165,7 @@ export async function translateListings(
     reasons: {},
     stopped: null,
     costUsd: 0,
+    unpriced: 0,
   };
   const slots = openTranslationSlots(supabase, options.keepFree);
   const timeLeft = () => deadline - Date.now();
@@ -219,6 +222,7 @@ export async function translateListings(
         charged = true;
         providers.succeeded(provider);
         summary.costUsd += result.usage.costUsd;
+        if (!result.usage.priceKnown) summary.unpriced += 1;
         const { title_en, title_zh, description_en, description_zh, category_en, category_zh } = result.translations;
         const { error } = await supabase
           .from('listings')

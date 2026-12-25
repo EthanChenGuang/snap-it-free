@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TranslationProviderId } from './translate';
 import {
+  PRICE_UNKNOWN_MARK,
   buildCostSummary,
   providerDisplayLabel,
   resolveModelLabel,
@@ -80,6 +81,7 @@ export async function recordTranslationSuccess(
       inputTokens: number;
       outputTokens: number;
       costUsd: number;
+      priceKnown?: boolean;
     };
   },
   source: TranslationUsageLogSource,
@@ -87,7 +89,7 @@ export async function recordTranslationSuccess(
   await logTranslationUsage(supabase, {
     listingId,
     provider: result.usage.provider,
-    model: result.usage.model,
+    model: `${result.usage.model}${result.usage.priceKnown === false ? PRICE_UNKNOWN_MARK : ''}`,
     inputTokens: result.usage.inputTokens,
     outputTokens: result.usage.outputTokens,
     costUsd: result.usage.costUsd,

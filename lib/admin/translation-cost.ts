@@ -61,36 +61,57 @@ export function estimateListingInputTokens(input: {
   return SYSTEM_PROMPT_TOKENS + payloadTokens;
 }
 
-const PRICING: Record<
-  TranslationProviderId,
-  { inputPerMillion: number; outputPerMillion: number }
-> = {
-  gemini: { inputPerMillion: 0.075, outputPerMillion: 0.3 },
-  openrouter: { inputPerMillion: 0.1, outputPerMillion: 0.4 },
+type Rates = { inputPerMillion: number; outputPerMillion: number };
+
+/** List prices in USD, read on 2026-12-25. OpenRouter reports what it charged, so its entry only serves estimates. */
+const PRICES: Record<string, (Rates & { until?: string })[]> = {
+  // https://openrouter.ai/api/v1/models
+  'qwen/qwen3-30b-a3b-instruct-2507': [{ inputPerMillion: 0.1, outputPerMillion: 0.3 }],
+  // https://ai.google.dev/gemini-api/docs/pricing
+  'gemini-3.8-flash': [
+    { inputPerMillion: 0.75, outputPerMillion: 3.75, until: '2027-01-01' },
+    { inputPerMillion: 1.5, outputPerMillion: 7.5 },
+  ],
 };
 
-export function computeTranslationCostUsd(
-  provider: TranslationProviderId,
-  inputTokens: number,
-  outputTokens: number,
-): number {
-  const rates = PRICING[provider];
-  const inputCost = (inputTokens / 1_000_000) * rates.inputPerMillion;
-  const outputCost = (outputTokens / 1_000_000) * rates.outputPerMillion;
-  return inputCost + outputCost;
+/** For a model without a known price: the rates of a Pro model, so the number is too high rather than too low. */
+const UNKNOWN_PRICE_RATES: Rates = { inputPerMillion: 2, outputPerMillion: 12 };
+
+/** Follows the model name wherever a cost with an unknown price is stored or shown. */
+export const PRICE_UNKNOWN_MARK = ' (price unknown)';
+
+export type TranslationCost = { costUsd: number; priceKnown: boolean };
+
+function knownRates(model: string): Rates | undefined {
+  const today = new Date().toISOString().slice(0, 10);
+  return PRICES[model]?.find((rates) => !rates.until || today < rates.until);
 }
 
-/** Prefer provider-reported cost (OpenRouter) when available. */
+export function computeTranslationCostUsd(
+  model: string,
+  inputTokens: number,
+  outputTokens: number,
+): TranslationCost {
+  const known = knownRates(model);
+  const rates = known ?? UNKNOWN_PRICE_RATES;
+  return {
+    costUsd: (inputTokens * rates.inputPerMillion + outputTokens * rates.outputPerMillion) / 1_000_000,
+    // Without token counts there is nothing to apply a price to.
+    priceKnown: known !== undefined && inputTokens + outputTokens > 0,
+  };
+}
+
+/** Prefer the cost the provider reports (OpenRouter) when available. */
 export function resolveTranslationCostUsd(
-  provider: TranslationProviderId,
+  model: string,
   inputTokens: number,
   outputTokens: number,
   reportedCostUsd?: number | null,
-): number {
+): TranslationCost {
   if (reportedCostUsd != null && Number.isFinite(reportedCostUsd) && reportedCostUsd >= 0) {
-    return reportedCostUsd;
+    return { costUsd: reportedCostUsd, priceKnown: true };
   }
-  return computeTranslationCostUsd(provider, inputTokens, outputTokens);
+  return computeTranslationCostUsd(model, inputTokens, outputTokens);
 }
 
 export function formatUsd(amount: number, digits = 2): string {
@@ -121,6 +142,13 @@ export function providerDisplayLabel(provider: TranslationProviderId): string {
   return provider === 'gemini' ? 'Gemini' : 'OpenRouter';
 }
 
+function resolveProviderModel(
+  provider: TranslationProviderId,
+  models: { geminiModel?: string; openRouterModel?: string },
+): string {
+  return provider === 'gemini' ? resolveGeminiModel(models.geminiModel) : resolveOpenRouterModel(models.openRouterModel);
+}
+
 export function resolveModelLabel(
   provider: TranslationProviderId,
   options?: { geminiModel?: string; openRouterModel?: string },
@@ -144,17 +172,17 @@ export function estimateListingCost(input: {
   const inputTokens = estimateListingInputTokens({ title: input.title });
   const outputTokens = OUTPUT_TOKENS_BASE;
   const attempts = Math.max(1, input.attempts || 1);
-  const perAttemptCost = computeTranslationCostUsd(input.provider, inputTokens, outputTokens);
+  const perAttempt = computeTranslationCostUsd(resolveProviderModel(input.provider, input), inputTokens, outputTokens);
 
   return {
     listingId: '',
-    costUsd: perAttemptCost * attempts,
+    costUsd: perAttempt.costUsd * attempts,
     inputTokens,
     outputTokens,
-    modelLabel: resolveModelLabel(input.provider, {
+    modelLabel: `${resolveModelLabel(input.provider, {
       geminiModel: input.geminiModel,
       openRouterModel: input.openRouterModel,
-    }),
+    })}${perAttempt.priceKnown ? '' : PRICE_UNKNOWN_MARK}`,
     provider: input.provider,
     attempts,
   };
@@ -170,8 +198,8 @@ export function buildCostSummary(input: {
 }): TranslationCostSummary {
   const avgInput = estimateListingInputTokens({ title: 'Sample listing title for average cost' });
   const avgOutput = OUTPUT_TOKENS_BASE;
-  const avgCostPrimary = computeTranslationCostUsd(
-    input.primaryProvider,
+  const { costUsd: avgCostPrimary } = computeTranslationCostUsd(
+    resolveProviderModel(input.primaryProvider, input),
     avgInput,
     avgOutput,
   );

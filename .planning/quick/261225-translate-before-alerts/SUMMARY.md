@@ -54,9 +54,23 @@ At USD 0.00008 a listing (figure from the brief, `qwen/qwen3-30b-a3b-instruct-25
 
 The 1548 waiting listings take about 4 days (500 a day less the new ones), more if the model is slow.
 
-**This holds only if Vercel has `OPENROUTER_FALLBACK_MODEL` set to that model.** I could not check it. Without it the code uses `google/gemini-2.5-flash`,
-and Gemini directly if OpenRouter fails. From memory of the list prices (not checked) that is roughly USD 0.001 to 0.002 a listing, so up to about USD 1 a day at the cap.
-Our own log uses fixed prices per provider and would show less than that; the `model` column tells which model ran.
+The model no longer depends on a setting: `qwen/qwen3-30b-a3b-instruct-2507` is the default in the code, and `OPENROUTER_FALLBACK_MODEL` still overrides it.
+The old default `google/gemini-2.5-flash` was missing from OpenRouter's public model list on 2026-12-25, so check that Vercel does not still name it:
+requests to OpenRouter would then most likely fail, and Gemini would do the work if its key is there.
+
+If Gemini does the work and `gemini-flash-latest` is Gemini 3.8 Flash (likely, Google's page does not say), 400 input and 500 output tokens cost about
+USD 0.002, or about USD 1 a day at the cap. Thinking tokens come on top, and the price doubles on 2027-01-01.
+
+### What the usage log shows
+
+| Case | Cost in the log |
+|---|---|
+| OpenRouter | What OpenRouter says it charged (`usage.cost`, in credits, taken as US dollars) |
+| Gemini | The price of the model that answered (`modelVersion`, not the alias), thinking tokens included |
+| No known price | An estimate at the rates of a Pro model (2 and 12 USD per million tokens), so rather too high, and ` (price unknown)` after the model name. The run line counts these as `unpriced` |
+
+The column `cost_usd` may not be empty, so "unknown" stands in the model name; no migration needed. Rows written before keep their old numbers.
+Prices were read on 2026-12-25 from https://openrouter.ai/api/v1/models and https://ai.google.dev/gemini-api/docs/pricing.
 
 ## How to see after the release whether the key works
 
@@ -82,7 +96,7 @@ The first run after the release is at 07:00 to 07:59 or 19:00 to 19:59 UTC.
    | `"keys":[]` | No key on Vercel |
    | `"openrouter key_rejected"` / `"gemini key_rejected"` | Wrong or expired key |
    | `no_credit`, `rate_limited` | No credit, or quota reached |
-   | `model_unavailable` | The model name in the settings of Vercel does not exist |
+   | `model_unavailable` | The provider does not know the model, for example an old name in `OPENROUTER_FALLBACK_MODEL` |
    | `"translated"` above 0 | Works |
    | `"stopped":"cap"` or `"time"` | Normal end; the next run goes on |
    | `"enabled":null` | The settings could not be read |
@@ -103,3 +117,4 @@ The admin billing page already shows translations and cost per day from the same
 
 - A listing whose text the seller changes keeps its old translation, because the worker has no key and the row is not empty. This was so before.
 - The admin retry does not count under the cap (unchanged).
+- `scripts/backfill-translation-usage-log.ts --force` deletes all rows with source `backfill`, which now includes the real costs of step 3. Do not run it with `--force`.

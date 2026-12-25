@@ -42,6 +42,41 @@ describe('translateListings', () => {
     expect(db.counter()).toBe(3);
   });
 
+  const logged = async (body: object, env: Record<string, string> = {}) => {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+    const db = fakeTranslationDb({ listings: rows(1) });
+    const summary = await run(db, items(1), vi.fn(async () => new Response(JSON.stringify(body))));
+    return { summary, row: db.tables.translation_usage_log[0] };
+  };
+  const openRouterBody = (usage: object) => ({ choices: [{ message: { content: JSON.stringify(FAKE_TRANSLATION) } }], usage });
+  const geminiBody = (modelVersion: string) => ({
+    candidates: [{ content: { parts: [{ text: JSON.stringify(FAKE_TRANSLATION) }] } }],
+    usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 200, thoughtsTokenCount: 800 },
+    modelVersion,
+  });
+  const geminiOnly = { OPENROUTER_API_KEY: '', GEMINI_API_KEY: 'g-key', GEMINI_MODEL: 'gemini-flash-latest' };
+
+  it('logs what OpenRouter charged', async () => {
+    const body = openRouterBody({ prompt_tokens: 300, completion_tokens: 200, cost: 0.0123 });
+    const { summary, row } = await logged(body, { OPENROUTER_FALLBACK_MODEL: 'other/model' });
+    expect(row).toMatchObject({ model: 'other/model', cost_usd: 0.0123 });
+    expect(summary).toMatchObject({ costUsd: 0.0123, unpriced: 0 });
+  });
+
+  it('logs the Gemini model behind the alias, with thinking as output', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-26T07:00:00Z'), toFake: ['Date'] });
+    const { row } = await logged(geminiBody('gemini-3.8-flash'), geminiOnly);
+    expect(row).toMatchObject({ model: 'gemini-3.8-flash', output_tokens: 1000 });
+    expect(row.cost_usd).toBeCloseTo(0.0045, 8);
+  });
+
+  it('marks a cost without a known price in the log and the summary, and estimates it high', async () => {
+    const { summary, row } = await logged(geminiBody('gemini-9-flash'), geminiOnly);
+    expect(row.model).toBe('gemini-9-flash (price unknown)');
+    expect(row.cost_usd).toBeCloseTo(0.014, 8);
+    expect(summary.unpriced).toBe(1);
+  });
+
   it("never sends a person's own post", async () => {
     const db = fakeTranslationDb({ listings: rows(1) });
     const fetchFn = vi.fn();
