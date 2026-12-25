@@ -45,22 +45,50 @@ describe('openAutoTranslation', () => {
   });
 
   it('catches up on the last 14 days, newest first, without posts and given up listings', async () => {
-    const unusable = 'Unusable translation: openrouter unusable_answer';
+    const failed = { last_error: 'Not translated: openrouter unusable_answer', updated_at: ago(12) };
     const db = fakeTranslationDb({
       listings: [
         listing('older', { posted_at: ago(200) }), listing('newer', { posted_at: ago(3) }), listing('too-old', { posted_at: ago(15 * 24) }),
         listing('own', { source: 'ugc' }), listing('given-up'), listing('tried-twice', { posted_at: ago(4) }), listing('legacy', { posted_at: ago(100) }),
       ],
       translation_queue: [
-        { listing_id: 'given-up', attempts: 3, last_error: unusable },
-        { listing_id: 'tried-twice', attempts: 2, last_error: unusable },
-        { listing_id: 'legacy', attempts: 90, last_error: 'All translation providers failed' },
+        { listing_id: 'given-up', attempts: 3, ...failed },
+        { listing_id: 'tried-twice', attempts: 2, ...failed },
+        { listing_id: 'legacy', attempts: 90, last_error: 'All translation providers failed', updated_at: ago(1) },
       ],
     });
     const run = await openAutoTranslation(db.client, Date.now());
     await run.catchUp();
-    expect(translatedTitles()).toEqual(['newer', 'tried-twice', 'legacy', 'older']);
+    expect(translatedTitles()).toEqual(['newer', 'legacy', 'older', 'tried-twice']);
     expect(db.tables.translation_usage_log[0].source).toBe('backfill');
+  });
+
+  it('takes listings that failed before last, and those of this run not again', async () => {
+    fetchMock.mockImplementation(async (_url, init) => openRouterAnswer(/Titolo bad/.test(String(init.body)) ? 'no JSON' : undefined));
+    const db = fakeTranslationDb({
+      listings: [listing('bad-1'), listing('bad-2'), listing('good')],
+      listing_events: [event('bad-1', { created_at: ago(3) }), event('bad-2', { created_at: ago(3) }), event('good')],
+    });
+    for (const expected of [['bad-1', 'bad-2', 'good'], ['new', 'bad-1', 'bad-2']]) {
+      fetchMock.mockClear();
+      const run = await openAutoTranslation(db.client, Date.now());
+      await run.beforeMatching();
+      await run.catchUp();
+      expect(translatedTitles()).toEqual(expected);
+      vi.setSystemTime(Date.now() + 12 * HOUR);
+      db.tables.listings.push(listing('new'));
+      db.tables.listing_events.push(event('new'));
+    }
+  });
+
+  it("does not even read people's own posts, in both steps", async () => {
+    const db = fakeTranslationDb({ listings: [listing('own', { source: 'ugc' }), listing('new')], listing_events: [event('own')] });
+    const run = await openAutoTranslation(db.client, Date.now());
+    await run.beforeMatching();
+    await run.catchUp();
+    const read = (table: string) => db.calls.filter((call) => call.table === table && call.op === 'select').map((call) => call.result!.map((row) => row.id));
+    expect(read('listing_events')).toEqual([[]]);
+    expect(read('listings')).toEqual([['new']]);
   });
 
   it.each([
