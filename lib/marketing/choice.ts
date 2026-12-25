@@ -21,8 +21,9 @@ const savesOf = new Map<string, Promise<MarketingSaveResult>>();
 
 async function readStored(): Promise<StoredMarketingChoice> {
   const response = await fetchWithLimit(ENDPOINT);
-  const body = response?.ok ? await response.json().catch(() => null) : null;
-  if (typeof body?.available !== 'boolean' || typeof body.granted !== 'boolean') return 'unknown';
+  // Read also when it failed: Chromium keeps a request open for as long as nobody reads its answer.
+  const body = await response?.json().catch(() => null);
+  if (!response?.ok || typeof body?.available !== 'boolean' || typeof body.granted !== 'boolean') return 'unknown';
   if (!body.available) return 'unavailable';
   return body.granted ? 'yes' : 'no';
 }

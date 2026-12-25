@@ -14,7 +14,8 @@ export function SettingsToggle({ checked, disabled, onChange, ariaLabel }: Setti
   return (
     <label
       className={cn(
-        'relative inline-flex min-h-11 shrink-0 cursor-pointer items-center',
+        // 44 px to touch, but no more room in the row than the 31 px that are drawn.
+        'relative -my-[6.5px] inline-flex min-h-11 shrink-0 cursor-pointer items-center',
         disabled && 'pointer-events-none opacity-50',
       )}
     >

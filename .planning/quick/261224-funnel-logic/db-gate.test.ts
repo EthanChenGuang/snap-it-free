@@ -71,6 +71,7 @@ beforeAll(() => {
   mocks.requireAuth.mockResolvedValue({ id: USER });
 });
 beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', 'true');
   vi.stubEnv('VERCEL_ENV', 'production');
   mocks.draft = false;
 });

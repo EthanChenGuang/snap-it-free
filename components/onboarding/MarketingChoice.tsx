@@ -60,7 +60,7 @@ export function MarketingChoiceBox({ ticked, onChange }: { ticked: boolean; onCh
         onChange={(event) => onChange(event.target.checked)}
       />
       <span className="min-w-0 text-pretty text-[14px] leading-[1.45] text-[#1A1A2E]">
-        {ask} <span className="block text-[13px] text-[#4A4A5E]">{rest}</span>
+        {ask} <span className="mt-0.5 block text-[13px] text-[#4A4A5E]">{rest}</span>
       </span>
     </label>
   );
