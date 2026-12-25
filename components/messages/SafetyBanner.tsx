@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useState } from 'react';
 import { useMessages } from '@/lib/i18n/useMessages';
 
@@ -36,13 +37,11 @@ export function SafetyBanner({ conversationId }: SafetyBannerProps) {
         className="flex w-full items-center gap-space-sm border-b border-outline-variant bg-[#f1f1f0] px-gutter py-space-xs text-left"
         aria-label={messages.safety.expand}
       >
-        <span className="material-symbols-outlined text-base text-on-surface-variant">info</span>
+        <Icon name="info" className="text-base text-on-surface-variant" />
         <span className="flex-1 truncate text-label-sm text-on-surface-variant">
           {messages.safety.bannerShort}
         </span>
-        <span className="material-symbols-outlined text-base text-on-surface-variant">
-          expand_more
-        </span>
+        <Icon name="expand_more" className="text-base text-on-surface-variant" />
       </button>
     );
   }
@@ -50,9 +49,7 @@ export function SafetyBanner({ conversationId }: SafetyBannerProps) {
   return (
     <div className="border-b border-outline-variant bg-[#f1f1f0] px-gutter py-space-sm">
       <div className="flex items-start gap-space-sm">
-        <span className="material-symbols-outlined mt-0.5 shrink-0 text-base text-on-surface-variant">
-          shield
-        </span>
+        <Icon name="shield" className="mt-0.5 shrink-0 text-base text-on-surface-variant" />
         <p className="flex-1 text-label-sm leading-relaxed text-on-surface-variant">
           {messages.safety.bannerShort}
         </p>
@@ -62,7 +59,7 @@ export function SafetyBanner({ conversationId }: SafetyBannerProps) {
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container"
           aria-label={messages.safety.collapse}
         >
-          <span className="material-symbols-outlined text-base">expand_less</span>
+          <Icon name="expand_less" className="text-base" />
         </button>
       </div>
     </div>

@@ -5,7 +5,7 @@ import { getMessages } from '@/messages';
 import { getSiteUrl } from '@/lib/listings/listing-metadata';
 import { BrowseCenterProvider } from '@/lib/browse-center/context';
 import { AppThemeProvider } from '@/components/providers/AppThemeProvider';
-import { RetiredStorageCleanup } from '@/components/providers/RetiredStorageCleanup';
+import { StorageCleanup } from '@/components/providers/StorageCleanup';
 import { AppSerwistProvider } from '@/components/providers/SerwistProvider';
 import { FavoritesMergeProvider } from '@/components/providers/FavoritesMergeProvider';
 import { PwaOnboardingProvider } from '@/components/providers/PwaOnboardingProvider';
@@ -60,7 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppThemeProvider>
           <BrowseCenterProvider>
             <DocumentLang />
-            <RetiredStorageCleanup />
+            <StorageCleanup />
             <AppSerwistProvider>
               <FavoritesMergeProvider>
                 <PwaOnboardingProvider>

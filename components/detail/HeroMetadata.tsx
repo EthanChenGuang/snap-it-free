@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { normalizeSubitoPhotoUrl } from '@/lib/listings/subito-photo-url';
 import Image from 'next/image';
 import { resolveListingTitle } from '@/lib/i18n/listing-fields';
@@ -32,7 +33,7 @@ export function HeroMetadata({ listing }: HeroMetadataProps) {
           />
         ) : (
           <div className="flex h-full items-center justify-center text-on-surface-variant">
-            <span className="material-symbols-outlined">image</span>
+            <Icon name="image" />
           </div>
         )}
         <div className="absolute left-space-md top-space-md flex flex-wrap gap-space-sm">
@@ -50,7 +51,7 @@ export function HeroMetadata({ listing }: HeroMetadataProps) {
           {displayTitle}
         </h1>
         <p className="mt-space-xs flex items-center gap-space-xs text-body-lg text-secondary">
-          <span className="material-symbols-outlined text-sm">location_on</span>
+          <Icon name="location_on" className="text-sm" />
           {zoneText}
         </p>
       </div>

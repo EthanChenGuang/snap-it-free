@@ -1,5 +1,6 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ListingPhoto } from '@/components/listings/ListingPhoto';
@@ -188,7 +189,7 @@ export function PaywallScreen({ titleId, onFinish, context, source = 'locked', r
     </button>
   );
 
-  const notice =
+  const notice: { icon: IconName; title: string; body: string } | null =
     purchase === 'comingSoon'
       ? { icon: 'schedule', title: copy.comingSoonTitle, body: copy.comingSoonBody }
       : purchase === 'signInRequired'

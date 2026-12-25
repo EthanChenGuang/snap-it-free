@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import '@/lib/map/maplibreWorker';
 import {
   forwardRef,
@@ -371,9 +372,7 @@ export const SelectLocationMapPane = forwardRef<MapRef, SelectLocationMapPanePro
           aria-label={locateMeAriaLabel}
           className="absolute bottom-[calc(10rem+env(safe-area-inset-bottom,0px))] right-4 z-20 flex h-12 w-12 touch-manipulation items-center justify-center rounded-full border border-outline-variant/40 bg-surface-container-lowest transition-opacity active:opacity-90"
         >
-          <span className="material-symbols-outlined text-[22px] text-on-surface">
-            my_location
-          </span>
+          <Icon name="my_location" className="text-[22px] text-on-surface" />
         </button>
       </div>
     );

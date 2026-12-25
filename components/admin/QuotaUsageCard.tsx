@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useCallback, useState } from 'react';
 import {
   SUPABASE_FREE_LIMITS,
@@ -92,9 +93,7 @@ export function QuotaUsageMetric({ snapshot, loading, error, refresh }: QuotaUsa
     <div className="dashboard-metric-card">
       <div className="dashboard-metric-card-head">
         <span className="dashboard-metric-card-label">Supabase 用量</span>
-        <span className="material-symbols-outlined dashboard-metric-card-icon" aria-hidden>
-          storage
-        </span>
+        <Icon name="storage" className="dashboard-metric-card-icon" aria-hidden />
       </div>
 
       {snapshot ? (
@@ -175,7 +174,7 @@ export function QuotaUsagePanel({ snapshot, loading, error, refresh }: QuotaUsag
           </p>
         </div>
         <span className="dashboard-service-card-icon-wrap" aria-hidden>
-          <span className="material-symbols-outlined text-[20px] text-[#007aff]">cloud</span>
+          <Icon name="cloud" className="text-[20px] text-[#007aff]" />
         </span>
       </div>
 

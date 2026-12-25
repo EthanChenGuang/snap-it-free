@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { DegradedBanner } from '@/components/admin/DegradedBanner';
@@ -276,9 +277,7 @@ export function SettingsClient({
       <section className="flex flex-col justify-between gap-4 rounded border border-outline-variant bg-surface p-5 sm:flex-row sm:items-center">
         <div>
           <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <span className="material-symbols-outlined text-[20px]" aria-hidden>
-              power_settings_new
-            </span>
+            <Icon name="power_settings_new" className="text-[20px]" aria-hidden />
             {settingsMessages.globalPauseTitle}
           </h2>
           <p className="mt-1 max-w-lg text-[14px] text-secondary">{settingsMessages.globalPauseHelp}</p>
@@ -308,9 +307,7 @@ export function SettingsClient({
       <section className="space-y-4 rounded border border-outline-variant bg-surface p-5">
         <div className="flex flex-col gap-3 border-b border-outline-variant pb-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <span className="material-symbols-outlined text-[20px]" aria-hidden>
-              speed
-            </span>
+            <Icon name="speed" className="text-[20px]" aria-hidden />
             {settingsMessages.crawlEfficiencyTitle}
           </h2>
           <button
@@ -383,9 +380,7 @@ export function SettingsClient({
         <section className="space-y-4 rounded border border-outline-variant bg-surface p-5 lg:col-span-7">
           <div className="flex items-center justify-between border-b border-outline-variant pb-3">
             <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden>
-                router
-              </span>
+              <Icon name="router" className="text-[20px]" aria-hidden />
               {settingsMessages.proxyTitle}
             </h2>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-high px-2.5 py-0.5 text-[12px]">
@@ -439,9 +434,7 @@ export function SettingsClient({
                 className="absolute right-2 top-2 text-secondary hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label={showProxy ? 'Hide proxy URL' : 'Show proxy URL'}
               >
-                <span className="material-symbols-outlined text-[20px]" aria-hidden>
-                  {showProxy ? 'visibility_off' : 'visibility'}
-                </span>
+                <Icon name={showProxy ? 'visibility_off' : 'visibility'} className="text-[20px]" aria-hidden />
               </button>
             </div>
             <p className="mt-1 text-[12px] text-secondary">{settingsMessages.proxyHelp}</p>
@@ -470,9 +463,7 @@ export function SettingsClient({
 
         <section className="flex flex-col rounded border border-outline-variant bg-surface p-5 lg:col-span-5">
           <h2 className="mb-4 flex items-center gap-2 border-b border-outline-variant pb-3 text-[15px] font-semibold">
-            <span className="material-symbols-outlined text-[20px]" aria-hidden>
-              campaign
-            </span>
+            <Icon name="campaign" className="text-[20px]" aria-hidden />
             {settingsMessages.alertRoutingTitle}
           </h2>
 
@@ -648,9 +639,7 @@ export function SettingsClient({
 
       <div className="sticky bottom-4 flex flex-col gap-3 rounded border border-outline-variant bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-1 text-[12px] text-secondary">
-          <span className="material-symbols-outlined text-[16px]" aria-hidden>
-            info
-          </span>
+          <Icon name="info" className="text-[16px]" aria-hidden />
           {settingsMessages.serverKeysNote}
         </p>
         <button
@@ -659,9 +648,7 @@ export function SettingsClient({
           onClick={handleSaveConfig}
           className="inline-flex items-center justify-center gap-2 rounded bg-primary px-4 py-2 text-[14px] font-semibold text-on-primary hover:opacity-90 disabled:opacity-50"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden>
-            save
-          </span>
+          <Icon name="save" className="text-[18px]" aria-hidden />
           {settingsMessages.updateConfiguration}
         </button>
       </div>

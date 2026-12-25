@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
@@ -20,7 +22,7 @@ export function NavMenuDrawer({ open, onOpenChange }: NavMenuDrawerProps) {
   const { messages } = useMessages();
   const pathname = usePathname();
 
-  const menuItems = [
+  const menuItems: { href: string; icon: IconName; label: string; exact?: true }[] = [
     { href: '/', icon: 'grid_view', label: messages.nav.home, exact: true as const },
     { href: '/post', icon: 'add_box', label: messages.nav.post },
     { href: '/favorites', icon: 'favorite', label: messages.header.favorites },
@@ -59,7 +61,7 @@ export function NavMenuDrawer({ open, onOpenChange }: NavMenuDrawerProps) {
             aria-label={messages.header.menuClose}
             onClick={() => onOpenChange(false)}
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <Icon name="close" className="text-[20px]" />
           </button>
         </div>
 
@@ -80,16 +82,15 @@ export function NavMenuDrawer({ open, onOpenChange }: NavMenuDrawerProps) {
                 )}
                 aria-current={active ? 'page' : undefined}
               >
-                <span
-                  className="material-symbols-outlined text-[20px]"
+                <Icon
+                  name={item.icon}
+                  className="text-[20px]"
                   style={{
                     fontVariationSettings: active
                       ? "'FILL' 1, 'wght' 600"
                       : "'FILL' 0, 'wght' 400",
                   }}
-                >
-                  {item.icon}
-                </span>
+                />
                 {item.label}
               </Link>
             );

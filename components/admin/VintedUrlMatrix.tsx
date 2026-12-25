@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import {
   SUBITO_REGALO_CATALOG,
@@ -229,9 +230,7 @@ export function VintedUrlMatrix({
 
       {selectedCount >= 30 ? (
         <div className="source-detail-inline-banner source-detail-inline-banner-warning">
-          <span className="material-symbols-outlined text-[18px]" aria-hidden>
-            warning
-          </span>
+          <Icon name="warning" className="text-[18px]" aria-hidden />
           <p>
             已选 {selectedCount} 个 URL，抓取耗时可能较长。建议使用「标准」防封策略。
           </p>

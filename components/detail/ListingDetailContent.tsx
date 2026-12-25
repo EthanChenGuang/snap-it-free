@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { normalizeSubitoPhotoUrl } from '@/lib/listings/subito-photo-url';
 import '@/app/listing-detail.css';
 import Image from 'next/image';
@@ -65,7 +66,7 @@ export function ListingDetailContent({
             />
           ) : (
             <div className="flex h-full items-center justify-center text-on-surface-variant">
-              <span className="material-symbols-outlined text-4xl">image</span>
+              <Icon name="image" className="text-4xl" />
             </div>
           )}
           <DetailHeroControls listing={listing} />

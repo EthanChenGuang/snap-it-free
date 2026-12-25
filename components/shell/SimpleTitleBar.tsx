@@ -1,3 +1,4 @@
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 
 type SimpleTitleBarProps = {
@@ -18,9 +19,7 @@ export function SimpleTitleBar({ title, backHref, backLabel }: SimpleTitleBarPro
             aria-label={backLabel}
             className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full transition-colors hover:bg-surface-container active:opacity-80"
           >
-            <span className="material-symbols-outlined text-on-surface" aria-hidden="true">
-              arrow_back
-            </span>
+            <Icon name="arrow_back" className="text-on-surface" aria-hidden="true" />
           </Link>
         )}
         <h1 className="text-h3 font-semibold text-on-surface">{title}</h1>

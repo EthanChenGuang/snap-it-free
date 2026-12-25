@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DetailOverflowMenu } from '@/components/detail/DetailOverflowMenu';
@@ -56,12 +57,11 @@ export function DetailHeroControls({
           onClick={handleBack}
           aria-label={messages.detail.back}
         >
-          <span
-            className="material-symbols-outlined text-h3"
+          <Icon
+            name="arrow_back"
+            className="text-h3"
             style={{ fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24" }}
-          >
-            arrow_back
-          </span>
+          />
         </button>
 
         <div className="pointer-events-auto flex items-center gap-space-sm">
@@ -80,12 +80,11 @@ export function DetailHeroControls({
             aria-label={messages.detail.share}
             className="listing-detail-hero-btn"
           >
-            <span
-              className="material-symbols-outlined text-h3"
+            <Icon
+              name="share"
+              className="text-h3"
               style={{ fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24" }}
-            >
-              share
-            </span>
+            />
           </button>
           {showOverflow ? (
             <DetailOverflowMenu

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useMessages } from '@/lib/i18n/useMessages';
 import type { ListingRow } from '@/lib/listings/types';
 
@@ -15,7 +16,7 @@ export function DetailSourceIdentity({ listing }: DetailSourceIdentityProps) {
   return (
     <div className="flex items-center gap-space-md rounded-xl border border-outline-variant bg-surface-container-low p-space-md">
       <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-space-sm">
-        <span className="material-symbols-outlined text-primary">verified</span>
+        <Icon name="verified" className="text-primary" />
       </div>
       <div>
         <p className="text-label-sm uppercase tracking-tighter text-secondary">

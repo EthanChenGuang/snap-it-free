@@ -1,13 +1,12 @@
 /**
- * Writes app/icon-font.css: the Material Symbols icons that the app uses, and only those, inside the style sheet.
- * Run it after using a new icon: `node scripts/build-icon-font.mjs`. Only this script talks to Google, never a page.
+ * Writes app/icon-font.css: the Material Symbols icons of lib/icons/names.ts, and only those, inside the style sheet.
+ * Run it after changing that list (Node 22.18 or newer): `node scripts/build-icon-font.mjs`. Only this script talks to Google, never a page.
  */
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { usedIconNames } from './icon-names.mjs';
+import { ICON_NAMES as names } from '../lib/icons/names.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
-const names = usedIconNames(root);
 // The user agent decides the format; this one gets woff2.
 const headers = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' };
 

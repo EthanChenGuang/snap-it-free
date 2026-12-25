@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useRouter } from 'next/navigation';
 import { EmailCodeSignIn } from '@/components/onboarding/EmailCodeSignIn';
 import { buildOAuthCallbackUrl } from '@/lib/auth/build-oauth-callback-url';
@@ -76,9 +77,7 @@ export function GuestAuthGateCard({ redirectTo, id, onClose, className }: GuestA
         aria-label={messages.auth.guestGateClose}
         className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-zinc-100/80 text-zinc-500 transition-colors hover:bg-zinc-200"
       >
-        <span className="material-symbols-outlined text-label-md leading-none" aria-hidden="true">
-          close
-        </span>
+        <Icon name="close" className="text-label-md leading-none" aria-hidden="true" />
       </button>
 
       <>

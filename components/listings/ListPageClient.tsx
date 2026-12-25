@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { SubitoCategoryFilterChips } from '@/components/listings/SubitoCategoryFilterChips';
 import { ListListingCard } from '@/components/listings/ListListingCard';
@@ -47,9 +48,7 @@ export function ListPageClient({ initialListings }: ListPageClientProps) {
     <main className="flex h-full flex-col overflow-hidden bg-background">
       <section className="shrink-0 px-gutter pb-space-md pt-space-lg">
         <div className="relative mb-space-lg w-full">
-          <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">
-            search
-          </span>
+          <Icon name="search" className="absolute left-4 top-1/2 -translate-y-1/2 text-outline" />
           <input
             type="search"
             value={searchQuery}
@@ -68,9 +67,7 @@ export function ListPageClient({ initialListings }: ListPageClientProps) {
       <div className="no-scrollbar flex-1 overflow-y-auto px-gutter pb-space-lg">
         {filteredListings.length === 0 ? (
           <div className="border border-outline-variant bg-surface-container-lowest p-space-xl text-center">
-            <span className="material-symbols-outlined mb-space-sm text-4xl text-on-surface-variant">
-              inventory_2
-            </span>
+            <Icon name="inventory_2" className="mb-space-sm text-4xl text-on-surface-variant" />
             <p className="text-body-md font-semibold text-on-surface">
               {messages.list.emptyTitle}
             </p>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { PostForm } from '@/components/ugc/PostForm';
 import { Button } from '@/components/ui/button';
@@ -27,12 +28,7 @@ export function PostPageClient() {
       <>
         <main className="mx-auto flex min-h-full max-w-[800px] flex-col px-gutter py-space-lg pb-4">
           <div className="flex flex-col items-center gap-space-md px-gutter py-space-xl text-center">
-            <span
-              className="material-symbols-outlined text-4xl text-on-surface-variant"
-              aria-hidden="true"
-            >
-              add_a_photo
-            </span>
+            <Icon name="add_a_photo" className="text-4xl text-on-surface-variant" aria-hidden="true" />
             <h2 className="text-h3 font-semibold text-on-surface">{messages.post.gateTitle}</h2>
             <p className="max-w-sm text-body-md text-on-surface-variant">
               {messages.post.gateDescription}

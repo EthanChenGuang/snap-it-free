@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import {
@@ -158,9 +160,7 @@ function ServiceDashboardLink({ link }: { link: ServiceDashboardLink }) {
       className="dashboard-metric-link inline-flex items-center gap-1 text-[12px]"
     >
       {link.label}
-      <span className="material-symbols-outlined text-[14px]" aria-hidden>
-        open_in_new
-      </span>
+      <Icon name="open_in_new" className="text-[14px]" aria-hidden />
     </a>
   );
 }
@@ -178,7 +178,7 @@ function BillingPanel({
   id: string;
   title: string;
   subtitle: string;
-  icon: string;
+  icon: IconName;
   iconTint: string;
   planTier?: ServicePlanTier;
   dashboardLink?: ServiceDashboardLink | null;
@@ -195,7 +195,7 @@ function BillingPanel({
           <p className="billing-panel-subtitle">{subtitle}</p>
         </div>
         <span className="billing-panel-icon-wrap" style={{ background: iconTint }} aria-hidden>
-          <span className="material-symbols-outlined text-[22px] text-[#1d1d1f]">{icon}</span>
+          <Icon name={icon} className="text-[22px] text-[#1d1d1f]" />
         </span>
       </header>
       <div className="billing-panel-body">
