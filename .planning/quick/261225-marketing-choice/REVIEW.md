@@ -105,3 +105,59 @@ The builds with the flag on had the draft constant set to `false` in a separate 
 - Real phones, screen readers, large system text, Safari and Firefox.
 - The build with the flag on and the wording still a draft was not opened in a browser; the refusal was tested in the route.
 - The paid flow in Chinese.
+
+# Recheck
+
+Rechecked 2026-12-25: `exec/marketing-choice` at `821f4a0630613e4967fa916eae13ac219e9bfcca`, the change since `bd8e68980247b36d8d94977bee9be2b19e672890` without the merged parts, and the merges. `main` is at `e40d4c89313ba4741c8c9d3497175e64ef7e6dda`. Everything above this heading describes the earlier commit.
+
+## Verdict: pass
+
+**Nothing blocks the release with the flag empty.** All six findings are fixed. One small point is left, for before the flag is switched on (R1).
+
+| Earlier finding | Now |
+|---|---|
+| 1. "Not saved", but recorded | Fixed. After a lost connection to the database and after a 504 page, the introduction and Settings show what is stored. If that cannot be read either, Settings says "could not load" with Retry |
+| 2. Version of the wording | Fixed. A page with an older wording cannot record a yes, and the person is told. A withdrawal from the same page is accepted |
+| 3. Message over the payment button | Fixed. It is below the header and covers no button |
+| 4. Who is signed in | Fixed. Saving without a person gives 400. Reading or saving for somebody else gives 409. The lost withdrawal now reads "could not load" |
+| 5. Switching off later | Fixed with the value `withdraw`, see below |
+| 6. Taps beside a message | Fixed, with a test |
+
+## Finding
+
+**R1. In the introduction, "not saved" can still be wrong (low, before the marketing flag goes on).** `components/onboarding/MarketingChoice.tsx:40`: when the save and the second read both fail, the message says that the choice was not saved, although the yes may be on record. My case with both failures shows this. `SUMMARY.md` names it as a known limit, and the message points to Settings, which shows the truth. **Fix:** a sentence for this case, for example "We could not confirm your email choice. You can check it in Settings." It is a new text, so the owner has to approve it.
+
+## The points asked about
+
+| Question | Result |
+|---|---|
+| Merge | Both merges are clean, without changes by hand. Merging this head into `main` gives exactly the files of this head |
+| Flag empty | No request, no row, no box, no section. The same pixels as `main` |
+| Pixel comparison with a tolerance of 2 levels | **It hides nothing here.** I compared without a tolerance: account step and Settings, three languages, 360 px light and 390 px dark, 12 pictures: 0 pixels differ from `main`. Position, size and colours of the elements differ only where intended: the touch areas of the switch and of "Not you?", and the empty message area |
+| Place of the sign-out message | 10 sizes from 320x568 to 1920x1200, also landscape, three languages, on the account step with the flag empty and on the paywall: below the header, no button covered, nothing over the message. It hides part of the heading for up to 6 s, as described |
+| Messages on other pages | Sign-out message in Settings at 390 and 1280 px: same place, size and colours as on `main` |
+| `withdraw` | No question and no request in the introduction. People without a yes see nothing in Settings. People with a yes can withdraw, also after a change of wording and after an uncertain answer, and cannot agree again. A yes is refused by the route. Any other spelling, such as `Withdraw`, counts as off |
+| A yes by mistake | None found. Double tap, change of account, old wording, missing 049, draft, preview and all uncertain answers were run again |
+
+**To remember at the switch-off:** the flag must be set to `withdraw`, not emptied. Emptied, people who agreed lose their switch. `.env.example` and `SUMMARY.md` say so.
+
+## What was run
+
+| Command | Result |
+|---|---|
+| `npm run lint` | Pass |
+| `npm test` | 1825 passed in 202 files |
+| Builds | Pass: flag empty, `true`, `withdraw`, `true` with the paywall, and `main` |
+| `check.sh` | 61 of 61 passed |
+| `261224-funnel-logic/db-gate.sh` | 4 of 4 passed; check 049 passed |
+| Own cases, page and real route on a local Postgres, with and without 049 | 12 of 12 passed |
+| Own browser cases | 33 of 33 passed: 20 on the sign-out message, 1 on other pages, 12 exact pictures |
+| Deliberate errors in the new code | 10 put in, all 10 noticed by the unit tests |
+
+The builds with `true` had the draft constant set to `false` in a separate copy.
+
+## Not tested
+
+- Real sign-in, the hosted database, account deletion through the sign-in service.
+- Real phones with a notch, screen readers, large system text, Safari and Firefox. Browsers without `:has()` keep messages at the bottom, as `SUMMARY.md` says.
+- A build with the flag on and the wording still a draft in a browser; the refusal was tested in the route.
