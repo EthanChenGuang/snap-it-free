@@ -129,8 +129,10 @@ export async function unsubscribePush(): Promise<boolean> {
   }
 }
 
+type DeviceOwner = 'none' | 'own' | 'other' | 'unknown';
+
 /** Whether the device in this browser is stored for the signed-in person. */
-async function checkDevice(): Promise<{ device: PushSubscription | null; owner: 'none' | 'own' | 'other' | 'unknown' }> {
+async function checkDevice(): Promise<{ device: PushSubscription | null; owner: DeviceOwner }> {
   const device = await currentDevice();
   if (!device) return { device, owner: 'none' };
   const response = await fetch('/api/push/subscribe').catch(() => null);
@@ -143,21 +145,23 @@ async function checkDevice(): Promise<{ device: PushSubscription | null; owner: 
  * After signing in: a push device left in this browser by somebody else is dropped. Its address stops working, so
  * the pushes of that person end here, and the alert job removes the stored row at the next answer 404 or 410.
  */
-export async function releaseOtherPersonsDevice(): Promise<void> {
+export async function releaseOtherPersonsDevice(): Promise<DeviceOwner> {
   try {
     const { device, owner } = await checkDevice();
-    if (owner !== 'other') return;
+    if (owner !== 'other') return owner;
     // Removing works on the whole browser: leave a device that was turned on while the question was out.
     const now = await currentDevice();
     if (now?.endpoint === device?.endpoint) await now?.unsubscribe();
+    return owner;
   } catch {
-    // Unknown owner: leave the device alone.
+    // Leave the device alone.
+    return 'unknown';
   }
 }
 
-/** Whether push is on in this browser for the signed-in person. */
-export async function getPushSubscriptionActive(): Promise<boolean> {
+/** Whether push is on in this browser for the signed-in person; null when that cannot be checked. */
+export async function getPushSubscriptionActive(): Promise<boolean | null> {
   if (!canOfferPush()) return false;
-  await releaseOtherPersonsDevice();
+  if ((await releaseOtherPersonsDevice()) === 'unknown') return null;
   return Boolean(await currentDevice().catch(() => null));
 }

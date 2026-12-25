@@ -219,7 +219,6 @@ export const messages: Messages = {
     appearanceLight: 'Light',
     appearanceDark: 'Dark',
     close: 'Close',
-    profileTitle: 'Profile',
     profileStub: 'Sign in to manage profile, alerts, and preferences.',
     profilePlaceholder: 'Guest — no account linked',
     profileSignedIn: 'Account linked',
@@ -282,8 +281,6 @@ export const messages: Messages = {
           : `You have ${n} active claims in progress — deleting will end those conversations.`,
     },
     alerts: {
-      sectionTitle: 'Alerts & notifications',
-      createButton: 'Create alert',
       createTitle: 'New alert',
       createDescription: 'Get notified when a listing matches your criteria.',
       keywordLabel: 'Keyword',
@@ -292,7 +289,6 @@ export const messages: Messages = {
       cityLabel: 'City',
       zoneHint: 'All = any Venice zone.',
       cityHint: 'All = any supported city.',
-      allZonesShort: 'All zones',
       submit: 'Save alert',
       submitting: 'Saving…',
       cancel: 'Cancel',
@@ -306,10 +302,6 @@ export const messages: Messages = {
       loadError: 'Could not load alerts — try again',
       signInPrompt: 'Sign in to create and manage alerts',
       validationRequired: 'Enter a keyword or select a city',
-      emptyTitle: 'No alerts',
-      emptyDescription: 'Create an alert to get notified about new free items.',
-      enabled: 'Active',
-      disabled: 'Paused',
       mapCta: 'Create alert',
     },
     push: {
@@ -318,9 +310,7 @@ export const messages: Messages = {
       enabledLabel: 'Push notifications on',
       disabledLabel: 'Push notifications off',
       iosDisabled: 'On iPhone, add the app to your Home Screen to enable push',
-      iosInstallRequired: 'Push notifications require installing from the Home Screen',
       installApp: 'Install app',
-      howToInstall: 'How to install',
       badgeFallbackNote:
         'Without push, new matches still appear in the badge and New matches section.',
       unsupported: 'Push notifications are not supported in this browser',
@@ -328,6 +318,7 @@ export const messages: Messages = {
       permissionDenied: 'Notification permission denied — enable it in browser settings',
       subscribeError: 'Could not enable push notifications — try again',
       unsubscribeError: 'Could not turn off push notifications — try again',
+      checkError: 'Could not check whether push is on here. Reload the page to try again.',
       matchBodySuffix: 'New free item',
     },
     messages: {
@@ -338,9 +329,6 @@ export const messages: Messages = {
       sectionTitle: 'New matches',
       badgeFallbackNote:
         'New matches appear here and in the nav badge, even without push notifications.',
-      emptyTitle: 'No new matches',
-      emptyDescription: 'When a listing matches your alerts, you will see it here.',
-      loadError: 'Could not load matches — try again',
       zoneUnknown: 'Unknown zone',
       badgeLabel: (n: number) => (n === 1 ? '1 new match' : `${n > 9 ? '9+' : n} new matches`),
     },

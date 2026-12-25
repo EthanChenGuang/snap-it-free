@@ -31,9 +31,12 @@ function sessionOf(sub, email) {
 const session = sessionOf(USER, 'nobody@example.invalid');
 const otherSession = sessionOf(OTHER, 'other@example.invalid');
 
+/** While true, the sign-in service never answers a logout. */
+let logoutHangs = false;
 const proxy = http.createServer((req, res) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
+  if (logoutHangs && req.url.includes('/logout')) return;
   if (req.url.startsWith('/auth/v1/')) {
     // The code of an email always signs in the other person.
     const answer = req.url.includes('/otp') ? {} : req.url.includes('/verify') ? otherSession : sessions.get(req.headers.authorization)?.user;
@@ -348,6 +351,47 @@ try {
     await sheet(page).getByRole('textbox').fill('letto');
     await sheet(page).getByRole('button', { name: 'Save alert' }).click();
     return until(() => sql(`select keyword from alerts where user_id = '${OTHER}'`) === 'letto');
+  });
+
+  // --- Quiet hours that still wait
+  const slowSaves = async () => {
+    reset();
+    sql(`insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ('${USER}', 'https://push.example.invalid/old', 'p', 'a');
+      insert into user_notification_prefs (user_id, dnd_enabled, quiet_start, quiet_end) values ('${USER}', true, '23:00', '06:00');`);
+    page = await open('/settings', { push: 'on' });
+    await page.route('**/api/user/notification-prefs', async (route) => {
+      if (route.request().method() === 'PATCH') await new Promise((r) => setTimeout(r, 800));
+      await route.continue().catch(() => {});
+    });
+    await page.getByLabel('Start').fill('21:00');
+    await page.getByLabel('End').fill('09:30');
+  };
+  const hoursOf = (who) => sql(`select coalesce((select quiet_start || '-' || quiet_end from user_notification_prefs where user_id = '${who}'), 'none')`);
+  await check('leaving Settings right after two changes stores both, and coming back shows them', async () => {
+    await slowSaves();
+    await page.locator('nav a[href="/"]').click();
+    await page.waitForURL(`${BASE}/`);
+    await page.locator('nav a[href="/settings"]').click();
+    if (!(await until(() => page.getByLabel('Start').isVisible(), 6000))) return 'not shown again';
+    return [hoursOf(USER), await page.getByLabel('Start').inputValue(), await page.getByLabel('End').inputValue()].join() === '21:00:00-09:30:00,21:00,09:30' || hoursOf(USER);
+  });
+  await check('another person signed in meanwhile never gets them', async () => {
+    await slowSaves();
+    if (!(await signOutHere()) || !(await signInAsOther(page.locator('main').getByRole('button', { name: 'Sign in' }).first()))) return 'account not changed';
+    await page.waitForTimeout(2500);
+    return hoursOf(OTHER) === 'none' || hoursOf(OTHER);
+  });
+
+  // --- Signing out without an answer
+  reset();
+  page = await open('/settings');
+  await check('a sign-in service that never answers: signed out here after a few seconds', async () => {
+    logoutHangs = true;
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    if (!(await until(() => page.getByRole('button', { name: 'Loading' }).isDisabled()))) return 'no sign of it';
+    const out = await until(async () => !(await page.evaluate(() => document.cookie.includes('auth-token'))), 7000);
+    logoutHangs = false;
+    return out && until(() => page.locator('main').getByRole('button', { name: 'Sign in' }).first().isVisible());
   });
 
   // --- Layout
