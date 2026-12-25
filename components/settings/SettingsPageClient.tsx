@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AccountHeaderSection } from '@/components/settings/AccountHeaderSection';
 import { AccountSection } from '@/components/settings/AccountSection';
@@ -11,12 +12,12 @@ import { LanguageSection } from '@/components/settings/LanguageSection';
 import { MatchesSection } from '@/components/settings/MatchesSection';
 import { NotificationsSection } from '@/components/settings/NotificationsSection';
 import { ZonesSection } from '@/components/settings/ZonesSection';
-import { SETTINGS_FEATURES } from '@/lib/features/settings';
 import { useMessages } from '@/lib/i18n/useMessages';
 
 export function SettingsPageClient() {
   const { messages } = useMessages();
 
+  const [pushActive, setPushActive] = useState<boolean | null>(null);
   const searchParams = useSearchParams();
   const tab = searchParams.get('tab');
   const autoOpenCreate = tab === 'alerts';
@@ -30,9 +31,9 @@ export function SettingsPageClient() {
 
       <AccountHeaderSection />
       <GeneralSection />
-      {SETTINGS_FEATURES.notifications && <NotificationsSection />}
+      <NotificationsSection onPushActiveChange={setPushActive} />
       <MatchesSection />
-      {SETTINGS_FEATURES.pushManagement && <ZonesSection autoOpenCreate={autoOpenCreate} />}
+      <ZonesSection autoOpenCreate={autoOpenCreate} pushActive={pushActive} />
       <LanguageSection />
       {isPaywallFlagEnabled() && <SubscriptionSection />}
       <AccountSection />

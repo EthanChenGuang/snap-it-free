@@ -89,6 +89,44 @@ describe('the push device on a shared browser', () => {
     expect(String(fetchMock.mock.lastCall?.[1]?.body)).toContain('new-1');
   });
 
+  it('turning push on again keeps the working device when saving fails', async () => {
+    const device = browserWithDevice('old');
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? Promise.reject(new Error('offline')) : new Response(JSON.stringify({ endpoints: ['old'] })),
+    ));
+    const { requestPushPermissionAndSubscribe } = await import('./usePushSubscribe');
+    expect(await requestPushPermissionAndSubscribe()).toEqual({ ok: false, reason: 'subscribe_error' });
+    expect(device()).toBe('old');
+  });
+
+  it('a slow check after signing in leaves a device that was turned on meanwhile', async () => {
+    const device = browserWithDevice('old');
+    let answer = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
+      answer = () => resolve(new Response(JSON.stringify({ endpoints: [] })));
+    })));
+    const { releaseOtherPersonsDevice } = await import('./usePushSubscribe');
+    const check = releaseOtherPersonsDevice();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    const { pushManager } = (await navigator.serviceWorker.getRegistration())!;
+    await (await pushManager.getSubscription())!.unsubscribe();
+    await pushManager.subscribe();
+    answer();
+    await check;
+    expect(device()).toBe('new-1');
+  });
+
+  it('gives up when the service worker never starts', async () => {
+    browserWithDevice(null);
+    Object.defineProperty(window.navigator.serviceWorker, 'ready', { value: new Promise(() => {}) });
+    const { requestPushPermissionAndSubscribe } = await import('./usePushSubscribe');
+    vi.useFakeTimers();
+    const result = requestPushPermissionAndSubscribe();
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    expect(await result).toEqual({ ok: false, reason: 'subscribe_error' });
+  });
+
   it('removing the device drops it in the browser even when the server cannot be reached', async () => {
     const device = browserWithDevice('old');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));

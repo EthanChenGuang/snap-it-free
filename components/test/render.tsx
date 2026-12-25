@@ -9,7 +9,7 @@ const mounted: Array<{ root: Root; container: HTMLElement }> = [];
 
 /** Renders into jsdom with the app language preference seeded, the way a returning user has it. */
 export async function render(ui: ReactNode, language: AppLanguage = 'en') {
-  localStorage.setItem('shoumanwu_app_preferences', JSON.stringify({ language, appearance: 'light', soundAlerts: false }));
+  localStorage.setItem('shoumanwu_app_preferences', JSON.stringify({ language, appearance: 'light' }));
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);

@@ -20,7 +20,6 @@ import { useSyncExternalStore } from 'react';
 const SERVER_SNAPSHOT: AppPreferences = {
   language: 'zh',
   appearance: 'light',
-  soundAlerts: false,
 };
 
 export type UseMessagesResult = {

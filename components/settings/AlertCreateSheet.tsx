@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCityChipSelector } from '@/components/settings/AlertCityChipSelector';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +30,11 @@ export function AlertCreateSheet({ open, onOpenChange, onCreated }: AlertCreateS
   const [city, setCity] = useState<ConsumerCityKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A request that was still on its way when the form was closed may have failed since.
+  useEffect(() => {
+    if (open) setError(null);
+  }, [open]);
 
   const resetForm = () => {
     setKeyword('');
@@ -64,8 +69,6 @@ export function AlertCreateSheet({ open, onOpenChange, onCreated }: AlertCreateS
         body: JSON.stringify(body),
       });
 
-      const payload = (await response.json()) as { error?: string };
-
       if (response.status === 401) {
         setError(messages.settings.alerts.signInPrompt);
         return;
@@ -73,9 +76,7 @@ export function AlertCreateSheet({ open, onOpenChange, onCreated }: AlertCreateS
 
       if (!response.ok) {
         setError(
-          typeof payload.error === 'string'
-            ? payload.error
-            : messages.settings.alerts.createError,
+          response.status === 422 ? messages.settings.alerts.limitReached : messages.settings.alerts.createError,
         );
         return;
       }

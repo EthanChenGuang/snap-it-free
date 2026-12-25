@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ConsumerCityKey } from '@/lib/geo/italian-cities';
+import { withRestRetry } from '@/lib/supabase/rest-retry';
 import type { AlertRow } from '@/lib/alerts/schemas';
 import type { VeniceZone } from '@/lib/listings/types';
 import { decodeAlertKeyword, encodeAlertKeyword } from '@/lib/alerts/city-encoding';
@@ -36,11 +37,13 @@ export async function selectUserAlerts(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<{ data: AlertRow[] | null; error: string | null; supportsCity: boolean }> {
-  const withCity = await supabase
-    .from('alerts')
-    .select(ALERT_SELECT_WITH_CITY)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
+  const withCity = await withRestRetry(() =>
+    supabase
+      .from('alerts')
+      .select(ALERT_SELECT_WITH_CITY)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false }),
+  );
 
   if (!withCity.error) {
     return {

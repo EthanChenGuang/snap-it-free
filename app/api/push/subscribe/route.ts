@@ -45,20 +45,17 @@ export async function POST(request: Request) {
   const userAgent = request.headers.get('user-agent') ?? null;
   const locale = clientLocale ?? (await resolveUserLocale(supabase, user.id));
 
-  await supabase
-    .from('push_subscriptions')
-    .delete()
-    .eq('user_id', user.id)
-    .eq('endpoint', endpoint);
-
-  const { error } = await supabase.from('push_subscriptions').insert({
-    user_id: user.id,
-    endpoint,
-    p256dh: keys.p256dh,
-    auth: keys.auth,
-    user_agent: userAgent,
-    locale,
-  });
+  const { error } = await supabase.from('push_subscriptions').upsert(
+    {
+      user_id: user.id,
+      endpoint,
+      p256dh: keys.p256dh,
+      auth: keys.auth,
+      user_agent: userAgent,
+      locale,
+    },
+    { onConflict: 'user_id,endpoint' },
+  );
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

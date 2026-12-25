@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, useEffect, Suspense } from 'react';
 import dynamic from 'next/dynamic';
-import { isIosPushDismissed, needsIosInstallGuide } from '@/lib/pwa/ios-detect';
+import { isIOS, isIosPushDismissed, isStandalonePwa, needsIosInstallGuide } from '@/lib/pwa/ios-detect';
 
 // Split for the same reason as IosGuideAutoOpen below: the guide drags the radix
 // dialog/drawer stack into app/layout.js, and an oversized layout chunk gets
@@ -50,7 +50,8 @@ export function PwaOnboardingProvider({ children }: { children: React.ReactNode 
   }, [guideOpen]);
 
   const openInstallGuide = useCallback(() => {
-    if (needsIosInstallGuide()) {
+    // Asked for by the person, so also after "Continue without push".
+    if (isIOS() && !isStandalonePwa()) {
       setGuideOpen(true);
     }
   }, []);
