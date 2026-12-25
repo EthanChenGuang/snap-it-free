@@ -116,12 +116,12 @@ describe('the target', () => {
     [450, DAY, '已达到，这 56 天合计的误差约 ±5 个百分点或更小。'],
     [450, '2026-01-01', '已达到，这 56 天合计的误差约 ±5 个百分点或更小。'],
     [399, DAY, '还不够，先不要下结论。'],
-    [399, '2026-01-01', '已满 56 天仍不够，不能下结论。'],
-    [20, '2026-01-01', '已满 56 天仍不够，不能下结论。'],
+    [399, '2026-01-01', '已满 56 天，可以按现有次数判断，这 56 天合计的误差约 ±5 个百分点。'],
+    [100, '2026-01-01', '已满 56 天，可以按现有次数判断，这 56 天合计的误差约 ±10 个百分点。'],
+    [99, '2026-01-01', '已满 56 天，但不足 100 次，不能下结论。'],
   ])('at %i runs, counted since %s', async (runs, startedOn, sentence) => {
     const page = await showRows(rowsOn(DAY, account(runs)), {}, startedOn);
     expect(page.text()).toContain(`最近 56 天（流程版本 1）到达「账号」${runs} 次，目标 400 次。${sentence}`);
-    expect(page.text()).not.toContain('可以按现有次数判断');
   });
 
   it('gives the margin of the period shown separately', async () => {
@@ -180,6 +180,10 @@ describe('without numbers', () => {
     expect(page.text()).toContain('这段时间没有数据');
     expect(page.text()).not.toContain('还没有数据');
     expect(page.text()).toContain('到达「账号」300 次');
+    // A day left out of the target can still be counted there.
+    const flagged = await showRows([...rows, ...rowsOn(old, [['how', 'weekly', FUNNEL_DAILY_CAP]])], {}, old);
+    expect(flagged.text()).toContain('这段时间没有数据');
+    expect(flagged.container.querySelector('[aria-label="计入 11月4日"]')).not.toBeNull();
     // Today is not a full day yet: nothing can be shown, and nothing was there before.
     expect((await showRows([], {}, '2026-12-24')).text()).toContain('还没有数据');
   });

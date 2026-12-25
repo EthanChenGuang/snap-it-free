@@ -28,7 +28,7 @@ The first version also hid a second exit and sometimes 稍后再说 or 已经是
 
 - No 示例数据 tags, as decided.
 - One more sentence under 怎么看这些数字: small numbers can sometimes be worked out.
-- The target sentence starts with 最近 56 天（流程版本 1）, because the report on `main` counts 56 days whatever period is shown. Its ±5 is said to be that of the 56 days, and a second sentence gives the margin at 账号 for the period shown. Below the target it never says that a judgement is possible.
+- The target sentence starts with 最近 56 天（流程版本 1）, because the report on `main` counts 56 days whatever period is shown. Its ±5 is said to be that of the 56 days, and a second sentence gives the margin at 账号 for the period shown. After 56 days with 100 to 399 runs it says that a decision is possible, with the margin of the 56 days, as in the plan; below 100 that it is not.
 - 计入的日子 became 有数据且已计入的日子 and counts only days with rows of this mode and version. A day without visits is therefore not in it.
 - Days left out before the chosen period are listed too, marked as affecting the target only.
 - An extra line says how many days could not be checked for a jump, when there are any.
@@ -41,7 +41,7 @@ New texts that the owner has not seen:
 | Without 049 | 统计还没有开启 / 数据库里还没有存放统计的表，所以现在没有数字。这不是故障，其他管理页面不受影响。 |
 | No rows in this period | 这段时间没有数据 / 以前有过数据，但所选的时间范围内没有。 |
 | No access | 无法读取数据：当前账号没有权限，或者服务器缺少读取数据的配置。 |
-| Target | 最近 56 天（流程版本 1）到达「账号」… 已达到，这 56 天合计的误差约 ±5 个百分点或更小。 / 已满 56 天仍不够，不能下结论。 |
+| Target | 最近 56 天（流程版本 1）到达「账号」… 已达到，这 56 天合计的误差约 ±5 个百分点或更小。 / 已满 56 天，可以按现有次数判断，这 56 天合计的误差约 ±5 个百分点。 / 已满 56 天，但不足 100 次，不能下结论。 |
 | Period shown | 下面所选时间范围内，「账号」这一步的误差约 ±7 个百分点。 / 下面所选时间范围内，到达「账号」不足 100 次，没有百分比。 |
 | Summary | 有数据且已计入的日子 |
 | Days left out | 有异常的日子，已全部计入 / 不在所选时间范围内，只影响下面的目标 |
@@ -54,7 +54,7 @@ New texts that the owner has not seen:
 | Check | Result |
 |---|---|
 | `npm run lint`, placeholder build | Pass |
-| `npm test` | 1734 in 192 files, all pass |
+| `npm test` | 1735 in 192 files, all pass |
 | `browser-check.sh`: production build in Chromium, local Postgres and PostgREST, about 25 s | 99 of 99 pass |
 | The five errors of the review that no test noticed, put in again one at a time | 5 of 5 now make a test fail |
 | `261224-funnel-logic/db-gate.sh`: the report against SQL sums, with and without 049 | 4 of 4 pass |

@@ -92,6 +92,8 @@ export type FunnelReport = {
     version: number;
     needed: number;
     reached: ShownCount;
+    /** 95% margin over these 56 days in points; null below 100 runs, where no judgement is possible. */
+    marginPoints: number | null;
     met: boolean;
     /** First day with a count of this version and mode; null before the first one. */
     startedOn: string | null;
@@ -255,6 +257,7 @@ export function buildFunnelReport(
       version: FUNNEL_VERSION,
       needed: TARGET_RUNS,
       reached: shown(atAccount),
+      marginPoints: marginPoints(atAccount),
       met: atAccount >= TARGET_RUNS,
       startedOn,
       timeUp: startedOn !== null && startedOn <= targetFrom,
