@@ -49,5 +49,6 @@ Queue, in order:
 
 | Task | Role | Branch | Base | State | Next |
 |---|---|---|---|---|---|
-| Four funnel and consent designs | design | plan/funnel-designs | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | done at d78cc507c6aae9036acca5af59dd7cfe883c3d78 | owner looks at the designs |
+| Four funnel and consent designs | design | plan/funnel-designs | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | approved by the owner | part D running, part E after exec/privacy-fixes |
 | Privacy page: contact and missing facts | executor | exec/privacy-facts | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | draft done at 78040ca80a7872691862e74d57611d1fbb8192ae | exec/privacy-fixes first, then one text to approve |
+| Admin page for the onboarding numbers (part D) | executor | exec/funnel-admin | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | started | its report, then review |
