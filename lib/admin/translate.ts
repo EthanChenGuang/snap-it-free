@@ -50,9 +50,34 @@ const MAX_INPUT_CHARS = 2000;
 export const OPENROUTER_TIMEOUT_MS = 8000;
 export const GEMINI_TIMEOUT_MS = 8000;
 
+/** Why a provider gave no translation. Safe to log: never the provider's own words, which can quote the key. */
+export type TranslationFailure =
+  | 'no_key'
+  | 'key_rejected'
+  | 'no_credit'
+  | 'rate_limited'
+  | 'model_unavailable'
+  | 'provider_error'
+  | 'timeout'
+  | 'network'
+  | 'unusable_answer';
+
+function failureFromStatus(status: number, message: string): TranslationFailure {
+  // OpenRouter also answers 403 when a moderation filter refuses this one text.
+  if (status === 403 && /moderation|flagged/i.test(message)) return 'unusable_answer';
+  if (status === 401 || status === 403) return 'key_rejected';
+  // Gemini answers 400 for a wrong or expired key.
+  if (status === 400 && /api key/i.test(message)) return 'key_rejected';
+  if (status === 402) return 'no_credit';
+  if (status === 404) return 'model_unavailable';
+  if (status === 429) return 'rate_limited';
+  return 'provider_error';
+}
+
 type ProviderAttempt = {
   raw: string | null;
   error?: string;
+  failure?: TranslationFailure;
   model?: string;
   inputTokens?: number;
   outputTokens?: number;
@@ -136,6 +161,9 @@ function parseTranslationJson(raw: string): TranslationOutput | null {
     if (
       typeof parsed.title_en === 'string' &&
       typeof parsed.title_zh === 'string' &&
+      // Every listing has a title, so an empty translation of it is a failed one.
+      parsed.title_en.trim() !== '' &&
+      parsed.title_zh.trim() !== '' &&
       typeof parsed.description_en === 'string' &&
       typeof parsed.description_zh === 'string' &&
       typeof parsed.category_en === 'string' &&
@@ -161,12 +189,19 @@ function extractApiErrorMessage(bodyText: string, fallback: string): string {
   return fallback;
 }
 
+/** AbortSignal.timeout rejects with TimeoutError. */
+function isTimeout(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'AbortError' || name === 'TimeoutError';
+}
+
 type ProviderCallOptions = {
   geminiApiKey?: string;
   openRouterApiKey?: string;
   openRouterModel?: string;
   geminiModel?: string;
   fetchFn?: typeof fetch;
+  timeoutMs?: number;
 };
 
 /** Fetch-based Gemini — avoids @google/genai cold import in admin retry path (D-55). */
@@ -175,7 +210,7 @@ async function callGeminiProvider(
   options: ProviderCallOptions,
 ): Promise<ProviderAttempt> {
   if (!options.geminiApiKey) {
-    return { raw: null, error: 'Gemini API key not configured' };
+    return { raw: null, error: 'Gemini API key not configured', failure: 'no_key' };
   }
 
   const model = resolveGeminiModel(options.geminiModel);
@@ -192,15 +227,17 @@ async function callGeminiProvider(
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.2 },
         }),
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        signal: AbortSignal.timeout(options.timeoutMs ?? GEMINI_TIMEOUT_MS),
       },
     );
 
     const bodyText = await response.text();
     if (!response.ok) {
+      const message = extractApiErrorMessage(bodyText, `HTTP ${response.status}`);
       return {
         raw: null,
-        error: `Gemini (${model}): ${extractApiErrorMessage(bodyText, `HTTP ${response.status}`)}`,
+        error: `Gemini (${model}): ${message}`,
+        failure: failureFromStatus(response.status, message),
       };
     }
 
@@ -214,7 +251,7 @@ async function callGeminiProvider(
     };
     const raw = body.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
     if (!raw) {
-      return { raw: null, error: `Gemini (${model}): empty response` };
+      return { raw: null, error: `Gemini (${model}): empty response`, failure: 'unusable_answer' };
     }
     const usage = parseGeminiUsage(body);
     return {
@@ -224,10 +261,10 @@ async function callGeminiProvider(
       outputTokens: usage.outputTokens,
     };
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      return { raw: null, error: `Gemini (${model}): request timed out` };
+    if (isTimeout(error)) {
+      return { raw: null, error: `Gemini (${model}): request timed out`, failure: 'timeout' };
     }
-    return { raw: null, error: `Gemini (${model}): network request failed` };
+    return { raw: null, error: `Gemini (${model}): network request failed`, failure: 'network' };
   }
 }
 
@@ -236,7 +273,7 @@ async function callOpenRouterProvider(
   options: ProviderCallOptions,
 ): Promise<ProviderAttempt> {
   if (!options.openRouterApiKey) {
-    return { raw: null, error: 'OpenRouter API key not configured' };
+    return { raw: null, error: 'OpenRouter API key not configured', failure: 'no_key' };
   }
 
   const model = resolveOpenRouterModel(options.openRouterModel);
@@ -256,28 +293,40 @@ async function callOpenRouterProvider(
           { role: 'user', content: prompt },
         ],
       }),
-      signal: AbortSignal.timeout(OPENROUTER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? OPENROUTER_TIMEOUT_MS),
     });
 
     const bodyText = await response.text();
     if (!response.ok) {
+      const message = extractApiErrorMessage(bodyText, `HTTP ${response.status}`);
       return {
         raw: null,
-        error: `OpenRouter (${model}): ${extractApiErrorMessage(bodyText, `HTTP ${response.status}`)}`,
+        error: `OpenRouter (${model}): ${message}`,
+        failure: failureFromStatus(response.status, message),
       };
     }
 
     const body = JSON.parse(bodyText) as {
       choices?: Array<{ message?: { content?: string } }>;
+      error?: { code?: number; message?: string };
       usage?: {
         prompt_tokens?: number;
         completion_tokens?: number;
         total_tokens?: number;
       };
     };
+    // A failure behind OpenRouter can arrive with status 200.
+    if (body.error) {
+      const message = body.error.message ?? 'provider error';
+      return {
+        raw: null,
+        error: `OpenRouter (${model}): ${message}`,
+        failure: failureFromStatus(Number(body.error.code), message),
+      };
+    }
     const raw = body.choices?.[0]?.message?.content ?? null;
     if (!raw) {
-      return { raw: null, error: `OpenRouter (${model}): empty response` };
+      return { raw: null, error: `OpenRouter (${model}): empty response`, failure: 'unusable_answer' };
     }
     const usage = parseOpenRouterUsage(body);
     return {
@@ -287,37 +336,43 @@ async function callOpenRouterProvider(
       outputTokens: usage.outputTokens,
     };
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      return { raw: null, error: `OpenRouter (${model}): request timed out` };
+    if (isTimeout(error)) {
+      return { raw: null, error: `OpenRouter (${model}): request timed out`, failure: 'timeout' };
     }
-    return { raw: null, error: `OpenRouter (${model}): network request failed` };
+    return { raw: null, error: `OpenRouter (${model}): network request failed`, failure: 'network' };
   }
 }
+
+type ProviderOutcome = {
+  result: Extract<TranslateResult, { ok: true }> | null;
+  error?: string;
+  failure?: TranslationFailure;
+};
 
 async function runProvider(
   provider: TranslationProviderId,
   label: string,
   generate: () => Promise<ProviderAttempt>,
-): Promise<{ result: TranslateResult | null; error?: string }> {
+): Promise<ProviderOutcome> {
   const startedAt = Date.now();
   let attempt: ProviderAttempt;
   try {
     attempt = await generate();
   } catch {
-    return { result: null, error: `${label}: unexpected failure` };
+    return { result: null, error: `${label}: unexpected failure`, failure: 'provider_error' };
   }
 
   if (attempt.error) {
-    return { result: null, error: attempt.error };
+    return { result: null, error: attempt.error, failure: attempt.failure };
   }
 
   if (attempt.raw == null || !attempt.model) {
-    return { result: null, error: `${label}: no response` };
+    return { result: null, error: `${label}: no response`, failure: 'unusable_answer' };
   }
 
   const parsed = parseTranslationJson(attempt.raw);
   if (!parsed) {
-    return { result: null, error: `${label}: invalid translation JSON` };
+    return { result: null, error: `${label}: invalid translation JSON`, failure: 'unusable_answer' };
   }
 
   const inputTokens = attempt.inputTokens ?? 0;
@@ -386,6 +441,18 @@ export async function translateListing(
   return { ok: false, queue: true, error: 'All translation providers failed' };
 }
 
+/** One request to one provider, for callers that choose the order themselves (translation-batch.ts). */
+export async function translateWithProvider(
+  provider: TranslationProviderId,
+  input: TranslationInput,
+  options: ProviderCallOptions,
+): Promise<ProviderOutcome> {
+  const prompt = buildPromptPayload(input);
+  return provider === 'gemini'
+    ? runProvider('gemini', 'Gemini', () => callGeminiProvider(prompt, options))
+    : runProvider('openrouter', 'OpenRouter', () => callOpenRouterProvider(prompt, options));
+}
+
 async function translateListingParallel(
   input: TranslationInput,
   options: ProviderCallOptions & { preferredProvider?: 'gemini' | 'openrouter' },
@@ -393,7 +460,7 @@ async function translateListingParallel(
   const prompt = buildPromptPayload(input);
   const tasks: Array<{
     provider: TranslationProviderId;
-    run: () => Promise<{ result: TranslateResult | null; error?: string }>;
+    run: () => Promise<ProviderOutcome>;
   }> = [];
 
   if (options.geminiApiKey) {

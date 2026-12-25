@@ -22,58 +22,113 @@ type GlobalConfigUsageRow = {
   daily_translation_cap: number;
 };
 
+const CHANGE_ATTEMPTS = 10;
+
 function utcDateString(date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Reset counter at UTC midnight; increment when a translation is allowed (D-43). */
-export async function checkAndIncrementUsage(
+/**
+ * Changes today's counter by what `delta` returns and gives back the change made, or null when the database fails.
+ * The write only applies to the value that was read, so the scraper, the site and an operator can count at the
+ * same time without losing each other's translations. A new UTC day starts at zero (D-43).
+ */
+async function changeCounter(
   supabase: SupabaseClient,
-): Promise<TranslationUsageResult> {
-  const { data, error } = await supabase
-    .from('scraper_global_config')
-    .select('translations_today, translations_reset_date, daily_translation_cap')
-    .eq('id', 1)
-    .maybeSingle();
+  delta: (used: number, cap: number, today: string) => number,
+): Promise<{ change: number; today: string } | null> {
+  for (let attempt = 0; attempt < CHANGE_ATTEMPTS; attempt += 1) {
+    const { data, error } = await supabase
+      .from('scraper_global_config')
+      .select('translations_today, translations_reset_date, daily_translation_cap')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error || !data) return null;
 
-  if (error || !data) {
-    return { allowed: false, pausedAutoTranslate: true };
-  }
+    const row = data as GlobalConfigUsageRow;
+    const today = utcDateString();
+    const used = row.translations_reset_date < today ? 0 : row.translations_today;
+    const change = delta(used, row.daily_translation_cap, today);
+    if (change === 0) return { change, today };
 
-  const row = data as GlobalConfigUsageRow;
-  const today = utcDateString();
-  let translationsToday = row.translations_today;
-  const dailyCap = row.daily_translation_cap;
-
-  if (row.translations_reset_date < today) {
-    translationsToday = 0;
-    await supabase
+    const { data: written, error: writeError } = await supabase
       .from('scraper_global_config')
       .update({
-        translations_today: 0,
+        translations_today: used + change,
         translations_reset_date: today,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', 1);
+      .eq('id', 1)
+      .eq('translations_today', row.translations_today)
+      .eq('translations_reset_date', row.translations_reset_date)
+      .select('id');
+    if (writeError) return null;
+    if (written?.length) return { change, today };
   }
+  return null;
+}
 
-  const capState = checkTranslationCap(translationsToday, dailyCap);
-  if (capState.pauseTranslate) {
-    return { allowed: false, pausedAutoTranslate: true };
-  }
+/** Counts one translation if the cap allows it. */
+export async function checkAndIncrementUsage(
+  supabase: SupabaseClient,
+): Promise<TranslationUsageResult> {
+  const counted = await changeCounter(supabase, (used, cap) =>
+    checkTranslationCap(used, cap).pauseTranslate ? 0 : 1,
+  );
+  const allowed = counted?.change === 1;
+  return { allowed, pausedAutoTranslate: !allowed };
+}
 
-  const { error: incrementError } = await supabase
-    .from('scraper_global_config')
-    .update({
-      translations_today: translationsToday + 1,
-      translations_reset_date: today,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', 1);
+/** Slots taken from the counter at a time. A process that dies loses at most this many for the day. */
+const BLOCK_SIZE = 20;
 
-  if (incrementError) {
-    return { allowed: false, pausedAutoTranslate: true };
-  }
+export type TranslationSlots = {
+  /** One slot, unless the cap (less `keepFree`) is reached or the counter cannot be read. */
+  take: () => Promise<'taken' | 'cap' | 'unavailable'>;
+  /** The slot was not used: no provider worked on the text. */
+  giveBack: () => void;
+  /** Returns everything not used to the counter. Call it at the end, also after an error. */
+  settle: () => Promise<void>;
+};
 
-  return { allowed: true, pausedAutoTranslate: false };
+/** Slots under the daily cap for a batch with parallel requests. */
+export function openTranslationSlots(supabase: SupabaseClient, keepFree = 0): TranslationSlots {
+  let free = 0;
+  let countedOn = '';
+  let last: Promise<unknown> = Promise.resolve();
+
+  const takeNext = async (): Promise<'taken' | 'cap' | 'unavailable'> => {
+    if (free === 0) {
+      const counted = await changeCounter(supabase, (used, cap) =>
+        Math.min(BLOCK_SIZE, Math.max(0, cap - keepFree - used)),
+      );
+      if (!counted) return 'unavailable';
+      if (counted.change === 0) return 'cap';
+      free += counted.change;
+      countedOn = counted.today;
+    }
+    free -= 1;
+    return 'taken';
+  };
+
+  return {
+    take: () => {
+      const next = last.then(takeNext);
+      last = next.catch(() => undefined);
+      return next;
+    },
+    giveBack: () => {
+      free += 1;
+    },
+    settle: async () => {
+      if (free === 0) return;
+      const unused = free;
+      free = 0;
+      // After midnight UTC the counter belongs to another day, which these slots were never part of.
+      const returned = await changeCounter(supabase, (used, _cap, today) =>
+        today === countedOn ? -Math.min(unused, used) : 0,
+      );
+      if (!returned) console.warn(`[translate] ${unused} unused slots could not be returned to the daily counter`);
+    },
+  };
 }
