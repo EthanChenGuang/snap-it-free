@@ -11,6 +11,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer';
 import { toast } from '@/components/ui/toaster';
+import type { AlertRow } from '@/lib/alerts/schemas';
 import type { ConsumerCityKey } from '@/lib/geo/italian-cities';
 import { useMessages } from '@/lib/i18n/useMessages';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,7 @@ import { cn } from '@/lib/utils';
 type AlertCreateSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreated: () => void;
+  onCreated: (alert: AlertRow) => void;
 };
 
 const ALERT_SHEET_HEIGHT_CLASS = 'bottom-0 max-h-[85dvh]';
@@ -81,10 +82,11 @@ export function AlertCreateSheet({ open, onOpenChange, onCreated }: AlertCreateS
         return;
       }
 
+      const { alert } = (await response.json()) as { alert: AlertRow };
       toast(messages.settings.alerts.createSuccess);
       resetForm();
       onOpenChange(false);
-      onCreated();
+      onCreated(alert);
     } catch {
       setError(messages.settings.alerts.createError);
     } finally {

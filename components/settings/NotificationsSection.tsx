@@ -16,6 +16,7 @@ import {
   requestPushPermissionAndSubscribe,
   unsubscribePush,
 } from '@/lib/pwa/usePushSubscribe';
+import { fetchWithLimit } from '@/lib/fetch-with-limit';
 import { useMessages } from '@/lib/i18n/useMessages';
 
 type DndPrefs = {
@@ -30,7 +31,17 @@ const DEFAULT_DND_PREFS: DndPrefs = {
   quietEnd: '08:00',
 };
 
-const SAVE_LIMIT_MS = 10_000;
+/** Changes on their way, per person. Kept outside the section: they go on when the person leaves Settings. */
+const savesOf = new Map<string, Promise<void>>();
+
+/** Null when the stored quiet hours cannot be read. */
+async function readDndPrefs(): Promise<DndPrefs | null> {
+  const response = await fetchWithLimit('/api/user/notification-prefs');
+  return response?.ok ? ((await response.json()) as DndPrefs) : null;
+}
+
+const sameDndPrefs = (a: DndPrefs, b: DndPrefs) =>
+  a.dndEnabled === b.dndEnabled && a.quietStart === b.quietStart && a.quietEnd === b.quietEnd;
 
 type NotificationsSectionProps = {
   /** Whether this browser gets pushes for the current person; null while that is not known. */
@@ -43,10 +54,12 @@ export const NotificationsSection = perPerson(function NotificationsSection({
 }: NotificationsSectionProps & { person: Person }) {
   const { messages } = useMessages();
 
-  const isLoggedIn = Boolean(user);
+  const userId = user?.id;
+  const isLoggedIn = Boolean(userId);
   const { openInstallGuide } = usePwaOnboarding();
 
-  const [pushEnabled, setPushEnabled] = useState(false);
+  /** Null when it cannot be checked. */
+  const [pushEnabled, setPushEnabled] = useState<boolean | null>(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,14 +69,6 @@ export const NotificationsSection = perPerson(function NotificationsSection({
 
   const dndSaved = useRef(DEFAULT_DND_PREFS);
   const dndLatest = useRef(DEFAULT_DND_PREFS);
-  const dndQueue = useRef(Promise.resolve());
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   const { hydrated, pushSupported, iosNonStandalone } = usePushClientEnv();
@@ -84,10 +89,9 @@ export const NotificationsSection = perPerson(function NotificationsSection({
     }
 
     try {
-      const active = await getPushSubscriptionActive();
-      setPushEnabled(active);
+      setPushEnabled(await getPushSubscriptionActive());
     } catch {
-      setPushEnabled(false);
+      setPushEnabled(null);
     } finally {
       setLoading(false);
     }
@@ -106,67 +110,62 @@ export const NotificationsSection = perPerson(function NotificationsSection({
     onPushActiveChange(hydrated && !loading ? pushEnabled : null);
   }, [hydrated, loading, pushEnabled, onPushActiveChange]);
 
+  const showStoredDnd = (stored: DndPrefs) => {
+    dndSaved.current = stored;
+    dndLatest.current = stored;
+    setDndPrefs(stored);
+  };
+
   useEffect(() => {
     setDndLoaded(false);
-    if (!isLoggedIn) return;
+    if (!userId) return;
 
     let cancelled = false;
 
     void (async () => {
-      try {
-        const response = await fetch('/api/user/notification-prefs');
-        if (response.ok) {
-          const data = (await response.json()) as DndPrefs;
-          if (!cancelled) {
-            dndSaved.current = data;
-            dndLatest.current = data;
-            setDndPrefs(data);
-            setDndLoaded(true);
-          }
-        }
-      } catch {
-        // Not shown: changing the defaults would overwrite what is stored.
-      }
+      // After leaving Settings and coming back, a change may still be on its way.
+      await savesOf.get(userId);
+      const stored = await readDndPrefs().catch(() => null);
+      // Not shown when unreadable: changing the defaults would overwrite what is stored.
+      if (cancelled || !stored) return;
+      showStoredDnd(stored);
+      setDndLoaded(true);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [isLoggedIn]);
+  }, [userId]);
 
   // One request after the other, so that the last change is the one that stays.
   const handleDndChange = (partial: Partial<DndPrefs>) => {
     // A time field is empty while it is being typed.
-    if (partial.quietStart === '' || partial.quietEnd === '') return;
+    if (!userId || partial.quietStart === '' || partial.quietEnd === '') return;
 
     const next = { ...dndLatest.current, ...partial };
     dndLatest.current = next;
     setDndPrefs(next);
     setDndError(null);
 
-    dndQueue.current = dndQueue.current.then(async () => {
-      // Waiting changes of somebody who signed out must not be stored for the next person.
-      if (!mounted.current) return;
-      const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), SAVE_LIMIT_MS);
-      const ok = await fetch('/api/user/notification-prefs', {
+    const save = async () => {
+      // The server refuses it when somebody else is signed in by now.
+      const response = await fetchWithLimit('/api/user/notification-prefs', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(next),
-        signal: abort.signal,
-      }).then(
-        (response) => response.ok,
-        () => false,
-      );
-      clearTimeout(timer);
-      if (ok) {
+        body: JSON.stringify({ ...next, userId }),
+        keepalive: true,
+      });
+      if (response?.ok) {
         dndSaved.current = next;
-      } else if (dndLatest.current === next) {
-        dndLatest.current = dndSaved.current;
-        setDndPrefs(dndSaved.current);
-        setDndError(messages.settings.dnd.saveError);
+        return;
       }
-    });
+      // Without an answer it may be stored all the same.
+      const stored = (response ? null : await readDndPrefs().catch(() => null)) ?? dndSaved.current;
+      if (dndLatest.current !== next) return;
+      showStoredDnd(stored);
+      if (!sameDndPrefs(stored, next)) setDndError(messages.settings.dnd.saveError);
+    };
+    savesOf.set(userId, (savesOf.get(userId) ?? Promise.resolve()).then(save));
   };
 
   const handlePushToggle = async (nextEnabled: boolean) => {
@@ -225,7 +224,8 @@ export const NotificationsSection = perPerson(function NotificationsSection({
                 ? messages.settings.push.description
                 : showInstallCta
                   ? messages.settings.push.iosDisabled
-                  : (disabledReason ?? messages.settings.push.description)}
+                  : (disabledReason ??
+                    (pushEnabled === null ? messages.settings.push.checkError : messages.settings.push.description))}
             </p>
             {error && <p className="mt-1 text-label-sm text-error">{error}</p>}
           </div>
@@ -242,7 +242,7 @@ export const NotificationsSection = perPerson(function NotificationsSection({
             </Button>
           ) : (
             <SettingsToggle
-              checked={pushEnabled}
+              checked={pushEnabled === true}
               disabled={pushToggleDisabled}
               onChange={handlePushToggle}
               ariaLabel={

@@ -70,6 +70,13 @@ describe('the push device on a shared browser', () => {
     expect(device()).toBe(left);
   });
 
+  it.each([[['old'], 200, true], [[], 200, false], [[], 500, null]])('push here is known only when the owner is (%j, %i)', async (endpoints, status, active) => {
+    browserWithDevice('old');
+    vi.stubGlobal('fetch', own(endpoints, status));
+    const { getPushSubscriptionActive } = await import('./usePushSubscribe');
+    expect(await getPushSubscriptionActive()).toBe(active);
+  });
+
   it('signing in asks nothing without a device', async () => {
     browserWithDevice(null);
     const fetchMock = own([]);

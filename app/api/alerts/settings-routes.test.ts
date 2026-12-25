@@ -33,6 +33,18 @@ describe('GET /api/user/notification-prefs', () => {
   });
 });
 
+it.each([
+  ['the person themselves', 'user-1', 200],
+  ['a page without a name', undefined, 200],
+  ['somebody who signed out since', 'user-0', 409],
+])('PATCH /api/user/notification-prefs from %s', async (_name, userId, status) => {
+  answers = [{ data: null, error: null }];
+  const { PATCH } = await import('@/app/api/user/notification-prefs/route');
+  const body = JSON.stringify({ dndEnabled: true, quietStart: '21:00', quietEnd: '09:30', userId });
+  expect((await PATCH(new Request('http://localhost', { method: 'PATCH', body }))).status).toBe(status);
+  expect(calls.some(([name]) => name === 'upsert')).toBe(status === 200);
+});
+
 it('GET /api/alerts tries again when the token is too fresh', async () => {
   answers = [tooFresh, { data: [], error: null }];
   expect(await (await (await import('./route')).GET()).json()).toEqual({ alerts: [] });
