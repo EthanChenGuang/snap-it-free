@@ -95,7 +95,7 @@ describe('a single match', () => {
     const pending = event();
     const { client, tables } = fakeSupabase({ listing_events: [pending], alerts: [alert()], profiles: [english] });
 
-    expect(await processPendingListingEvents(client)).toEqual({ processed: 1, matches: 1, pushes: 1, stoppedEarly: false });
+    expect(await processPendingListingEvents(client)).toEqual({ processed: 1, matches: 1, pushes: 1, stoppedEarly: false, waiting: 0 });
 
     expect(push.mock.calls).toEqual([
       ['user-1', { title: 'Divano gratis', body: expect.stringContaining('New free item'), url: `/listing/${pending.listing_id}#match` }],
@@ -207,7 +207,7 @@ describe('no flood', () => {
     ['in a city but without coordinates', { zone: null, lat: null, lng: null }],
   ])('drops a listing that is %s', async (_name, listing) => {
     const { client, tables } = fakeSupabase({ listing_events: [event(listing)], alerts: [alert()] });
-    expect(await processPendingListingEvents(client)).toEqual({ processed: 1, matches: 0, pushes: 0, stoppedEarly: false });
+    expect(await processPendingListingEvents(client)).toEqual({ processed: 1, matches: 0, pushes: 0, stoppedEarly: false, waiting: 0 });
     expect(tables.alert_matches).toEqual([]);
     expect(push).not.toHaveBeenCalled();
   });
@@ -233,7 +233,7 @@ describe('many people or matches', () => {
 
   it('goes on past a full page of events that wait for their push', async () => {
     const { client, tables } = fakeSupabase({ listing_events: Array.from({ length: 1100 }, () => event()), alerts: [alert()] });
-    expect(await processPendingListingEvents(client)).toEqual({ processed: 1100, matches: 1100, pushes: 1, stoppedEarly: false });
+    expect(await processPendingListingEvents(client)).toEqual({ processed: 1100, matches: 1100, pushes: 1, stoppedEarly: false, waiting: 0 });
     expect(new Set(statuses(tables))).toEqual(new Set(['processed']));
   });
 });
@@ -244,7 +244,7 @@ describe('a backlog', () => {
 
   it('is worked off in one run with few calls', async () => {
     const { client, tables, calls } = fakeSupabase({ listing_events: backlog(1200, 3), alerts: [alert()] });
-    expect(await processPendingListingEvents(client)).toEqual({ processed: 1200, matches: 3, pushes: 1, stoppedEarly: false });
+    expect(await processPendingListingEvents(client)).toEqual({ processed: 1200, matches: 3, pushes: 1, stoppedEarly: false, waiting: 0 });
     expect(new Set(statuses(tables))).toEqual(new Set(['processed']));
     expect(calls.length).toBeLessThanOrEqual(18);
   });
@@ -255,12 +255,12 @@ describe('a backlog', () => {
     const { client, tables } = fakeSupabase({ listing_events: backlog(1200, 3), alerts: [alert()] }, (call) => {
       if (call.table === 'listing_events' && call.op === 'select') now += 45_000;
     });
-    expect(await processPendingListingEvents(client)).toEqual({ processed: 1000, matches: 3, pushes: 1, stoppedEarly: true });
+    expect(await processPendingListingEvents(client)).toEqual({ processed: 1000, matches: 3, pushes: 1, stoppedEarly: true, waiting: 0 });
     expect(statuses(tables).filter((status) => status === 'pending')).toHaveLength(200);
 
     vi.mocked(Date.now).mockRestore();
     push.mockClear();
-    expect(await processPendingListingEvents(client)).toEqual({ processed: 200, matches: 0, pushes: 0, stoppedEarly: false });
+    expect(await processPendingListingEvents(client)).toEqual({ processed: 200, matches: 0, pushes: 0, stoppedEarly: false, waiting: 0 });
     expect(push).not.toHaveBeenCalled();
   });
 });
@@ -319,5 +319,46 @@ describe('an interrupted or repeated run', () => {
     await processPendingListingEvents(client);
     expect(push).not.toHaveBeenCalled();
     expect(tables.alert_matches).toHaveLength(1);
+  });
+});
+
+describe('a listing that is not translated yet', () => {
+  const chinese = alert({ keyword: '电脑' });
+  const computer = (over: Row = {}, hours = 1): Row => ({ ...event({ title: 'Computer portatile', ...over }), created_at: ago(hours) });
+  const wait = { waitForTranslation: true };
+
+  it('waits for a later run, which then sends one push', async () => {
+    const pending = computer();
+    const { client, tables } = fakeSupabase({ listing_events: [pending], alerts: [chinese] });
+    expect(await processPendingListingEvents(client, wait)).toMatchObject({ processed: 0, matches: 0, waiting: 1 });
+    expect(statuses(tables)).toEqual(['pending']);
+
+    Object.assign(pending.listings as Row, { title_en: 'Laptop', title_zh: '笔记本电脑' });
+    expect(await processPendingListingEvents(client, wait)).toMatchObject({ processed: 1, matches: 1, pushes: 1, waiting: 0 });
+    await processPendingListingEvents(client, wait);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('is pushed at once to whoever matches the original title', async () => {
+    const { client, tables } = fakeSupabase({ listing_events: [computer()], alerts: [chinese, alert({ id: 'alert-2', user_id: 'user-2', keyword: 'computer' })] });
+    expect(await processPendingListingEvents(client, wait)).toMatchObject({ processed: 1, pushes: 1, waiting: 0 });
+    expect(statuses(tables)).toEqual(['processed']);
+  });
+
+  it.each([
+    ['after 24 hours', computer({}, 25), wait],
+    ['when translation is switched off', computer(), {}],
+    ["for a person's own post", computer({ source: 'ugc' }), wait],
+    ['when the listing is gone', computer({ status: 'claimed' }), wait],
+    ['once translated', computer({ title_en: 'Table', title_zh: '桌子' }), wait],
+  ])('does not wait %s', async (_name, pending, options) => {
+    const { client, tables } = fakeSupabase({ listing_events: [pending], alerts: [chinese] });
+    expect(await processPendingListingEvents(client, options)).toMatchObject({ processed: 1, waiting: 0 });
+    expect(statuses(tables)).toEqual(['processed']);
+  });
+
+  it('does not hide the events behind a full page of waiting ones', async () => {
+    const { client } = fakeSupabase({ listing_events: [...Array.from({ length: 1000 }, () => computer()), event()], alerts: [alert()] });
+    expect(await processPendingListingEvents(client, wait)).toMatchObject({ processed: 1, matches: 1, pushes: 1, waiting: 1000 });
   });
 });

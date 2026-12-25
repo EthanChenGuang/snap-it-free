@@ -80,7 +80,7 @@ Names, platform, and verification method only — **never values** (D-07-29/38).
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | yes | Push toggle enabled in Settings (must match `VAPID_PUBLIC_KEY`) |
 | `SCRAPER_SECRETS_KEY` | yes (shared with GitHub Actions/Fly) | Admin proxy decrypt succeeds; same key across platforms — do not regenerate (D-07-33) |
 | `OPERATOR_BOOTSTRAP_EMAILS` or `SCRAPER_ADMIN_OPERATOR_EMAILS` | yes | `/admin` accessible for operator account |
-| `GEMINI_API_KEY` and/or `OPENROUTER_API_KEY` | if translation used | Admin translation queue processes an item |
+| `GEMINI_API_KEY` and/or `OPENROUTER_API_KEY` | yes (new listings are translated by the match-alerts cron) | Function log line `[translate]` of `/api/cron/match-alerts` shows `translated` above 0. `OPENROUTER_FALLBACK_MODEL` is optional; without it the code uses `qwen/qwen3-30b-a3b-instruct-2507` |
 
 ### GitHub Actions repo secrets (Settings → Secrets and variables → Actions)
 

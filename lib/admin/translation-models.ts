@@ -1,5 +1,6 @@
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
-export const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.5-flash';
+/** Translated every listing until 2026-10-13. */
+export const DEFAULT_OPENROUTER_MODEL = 'qwen/qwen3-30b-a3b-instruct-2507';
 
 export function resolveGeminiModel(explicit?: string): string {
   return explicit?.trim() || process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;

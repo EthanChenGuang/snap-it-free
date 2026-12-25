@@ -1,260 +1,104 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { translateBatch, loadTranslateBatchState, DEFAULT_TRANSLATE_CONCURRENCY } from './ingest.js';
-import type { TranslationWorkItem } from './ingest.js';
-import { translateListingFields } from './engine.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeTranslationDb, openRouterAnswer } from '../../../test/fake-translation-db.js';
+import { DEFAULT_TRANSLATE_CONCURRENCY, translateBatch, type TranslationWorkItem } from './ingest.js';
+import { openTranslationProviders } from '../../../lib/admin/translation-batch.js';
 
-vi.mock('./engine.js', () => ({
-  translateListingFields: vi.fn(),
-}));
+const fetchMock = vi.fn();
 
-vi.mock('../../../lib/admin/translation-usage-log.js', () => ({
-  recordTranslationSuccess: vi.fn().mockResolvedValue(undefined),
-}));
-
-const mockedTranslateListingFields = vi.mocked(translateListingFields);
-
-const FIXED_TRANSLATION = {
-  title_en: 'Lamp',
-  title_zh: '灯',
-  description_en: 'A lamp',
-  description_zh: '一盏灯',
-  category_en: 'Home',
-  category_zh: '家居',
-};
-
-const SUCCESS_TRANSLATION = {
-  ok: true as const,
-  translations: FIXED_TRANSLATION,
-  provider: 'gemini' as const,
-  durationMs: 12,
-  usage: {
-    provider: 'gemini' as const,
-    model: 'gemini-flash-latest',
-    inputTokens: 100,
-    outputTokens: 130,
-    costUsd: 0.0001,
-  },
-};
-
-function createMockSupabase(config: {
-  autoTranslate: boolean;
-  translationsToday: number;
-  dailyCap: number;
-  resetDate?: string;
-}) {
-  const today = new Date().toISOString().slice(0, 10);
-  const configRow = {
-    auto_translate: config.autoTranslate,
-    translation_provider: 'gemini',
-    translations_today: config.translationsToday,
-    translations_reset_date: config.resetDate ?? today,
-    daily_translation_cap: config.dailyCap,
-  };
-
-  const configMaybeSingle = vi.fn().mockResolvedValue({ data: configRow, error: null });
-  const configSelect = vi.fn().mockReturnValue({
-    eq: vi.fn().mockReturnValue({ maybeSingle: configMaybeSingle }),
-  });
-
-  const configUpdates: Record<string, unknown>[] = [];
-  const configUpdate = vi.fn((payload: Record<string, unknown>) => {
-    configUpdates.push(payload);
-    return { eq: vi.fn().mockResolvedValue({ error: null }) };
-  });
-
-  const listingsUpdate = vi.fn().mockReturnValue({
-    eq: vi.fn().mockResolvedValue({ error: null }),
-  });
-
-  const queueAttempts = new Map<string, number>();
-  const queueSelect = vi.fn().mockReturnValue({
-    eq: vi.fn((_col: string, listingId: string) => ({
-      maybeSingle: vi.fn().mockResolvedValue(
-        queueAttempts.has(listingId)
-          ? { data: { attempts: queueAttempts.get(listingId) } }
-          : { data: null },
-      ),
-    })),
-  });
-
-  const queueUpserts: Record<string, unknown>[] = [];
-  const queueUpsert = vi.fn((payload: Record<string, unknown>) => {
-    queueUpserts.push(payload);
-    return Promise.resolve({ error: null });
-  });
-
-  const queueDelete = vi.fn().mockReturnValue({
-    eq: vi.fn().mockResolvedValue({ error: null }),
-  });
-
-  const from = vi.fn((table: string) => {
-    if (table === 'scraper_global_config') {
-      return { select: configSelect, update: configUpdate };
-    }
-    if (table === 'listings') {
-      return { update: listingsUpdate };
-    }
-    if (table === 'translation_queue') {
-      return { select: queueSelect, upsert: queueUpsert, delete: queueDelete };
-    }
-    throw new Error(`Unexpected table: ${table}`);
-  });
-
-  return {
-    supabase: { from } as unknown as SupabaseClient,
-    configSelect,
-    configMaybeSingle,
-    configUpdate,
-    configUpdates,
-    listingsUpdate,
-    queueUpsert,
-    queueUpserts,
-    queueDelete,
-    setQueueAttempts: (listingId: string, attempts: number) => queueAttempts.set(listingId, attempts),
-  };
-}
-
-function buildItems(count: number): TranslationWorkItem[] {
-  return Array.from({ length: count }, (_, i) => ({
+const buildItems = (count: number): TranslationWorkItem[] =>
+  Array.from({ length: count }, (_, i) => ({
     listingId: `listing-${i}`,
-    fields: { title: `Title ${i}`, description: `Description ${i}`, category: null },
+    source: 'subito',
+    title: `Title ${i}`,
+    description: `Description ${i}`,
+    category: 'informatica',
   }));
-}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock.mockReset().mockImplementation(async () => openRouterAnswer()));
+  vi.stubEnv('OPENROUTER_API_KEY', 'key');
+  vi.stubEnv('GEMINI_API_KEY', '');
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const translate = (db: ReturnType<typeof fakeTranslationDb>, count: number, concurrency?: number) =>
+  translateBatch(db.client, buildItems(count), concurrency, openTranslationProviders());
 
 describe('translateBatch', () => {
-  beforeEach(() => {
-    mockedTranslateListingFields.mockReset();
+  it('without a key reads and writes nothing, so neither the queue nor the daily counter grows', async () => {
+    vi.stubEnv('OPENROUTER_API_KEY', '');
+    const db = fakeTranslationDb();
+    await translateBatch(db.client, buildItems(5));
+    await translateBatch(db.client, buildItems(5));
+    expect(db.calls).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(console.log).toHaveBeenCalledTimes(1);
   });
 
-  it('loads scraper_global_config exactly once per batch regardless of item count', async () => {
-    const items = buildItems(5);
-    const { supabase, configSelect, configMaybeSingle } = createMockSupabase({
-      autoTranslate: true,
-      dailyCap: 100,
-      translationsToday: 0,
-    });
-    mockedTranslateListingFields.mockResolvedValue(SUCCESS_TRANSLATION);
-
-    await translateBatch(supabase, items);
-
-    expect(configSelect).toHaveBeenCalledOnce();
-    expect(configMaybeSingle).toHaveBeenCalledOnce();
-    expect(mockedTranslateListingFields).toHaveBeenCalledTimes(5);
+  it('translates every item with the Italian category label', async () => {
+    const db = fakeTranslationDb({ listings: buildItems(5).map((item) => ({ id: item.listingId, title_zh: null })) });
+    await translate(db, 5);
+    expect(db.tables.listings.every((row) => row.title_zh)).toBe(true);
+    expect(db.counter()).toBe(5);
+    expect(String(fetchMock.mock.calls[0][1].body)).toContain('Informatica');
   });
 
-  it('makes zero LLM calls and zero further writes when auto_translate is false', async () => {
-    const items = buildItems(3);
-    const { supabase, configSelect, listingsUpdate } = createMockSupabase({
-      autoTranslate: false,
-      dailyCap: 100,
-      translationsToday: 0,
-    });
+  it('makes zero LLM calls and zero writes when auto_translate is false', async () => {
+    const db = fakeTranslationDb({ scraper_global_config: [{ auto_translate: false }] });
+    await translate(db, 3);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(db.calls.map((call) => call.op)).toEqual(['select']);
+  });
 
-    await translateBatch(supabase, items);
-
-    expect(configSelect).toHaveBeenCalledOnce();
-    expect(mockedTranslateListingFields).not.toHaveBeenCalled();
-    expect(listingsUpdate).not.toHaveBeenCalled();
+  it('does nothing when the config cannot be read', async () => {
+    const db = fakeTranslationDb({}, () => 'connection lost');
+    await translate(db, 3);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('returns immediately for an empty work list without any Supabase calls', async () => {
-    const { supabase, configSelect } = createMockSupabase({
-      autoTranslate: true,
-      dailyCap: 100,
-      translationsToday: 0,
-    });
-
-    await translateBatch(supabase, []);
-
-    expect(configSelect).not.toHaveBeenCalled();
-    expect(mockedTranslateListingFields).not.toHaveBeenCalled();
+    const db = fakeTranslationDb();
+    await translateBatch(db.client, []);
+    expect(db.calls).toEqual([]);
   });
 
-  it('stops dispatching once the daily cap is exhausted mid-batch, with no over-count from concurrent dispatch', async () => {
-    const items = buildItems(5);
-    const { supabase, configUpdates } = createMockSupabase({
-      autoTranslate: true,
-      dailyCap: 2,
-      translationsToday: 0,
-    });
-    mockedTranslateListingFields.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          setTimeout(() => resolve(SUCCESS_TRANSLATION), 5);
-        }),
-    );
-
-    await translateBatch(supabase, items);
-
-    expect(mockedTranslateListingFields).toHaveBeenCalledTimes(2);
-    const finalUpdate = configUpdates[configUpdates.length - 1];
-    expect(finalUpdate.translations_today).toBe(2);
+  it('stops at the daily cap without over-counting from concurrent dispatch', async () => {
+    const db = fakeTranslationDb({ scraper_global_config: [{ daily_translation_cap: 2 }] });
+    await translate(db, 5);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(db.counter()).toBe(2);
   });
 
-  it('still queues a translation failure into translation_queue with incrementing attempts', async () => {
-    const items = buildItems(1);
-    const { supabase, queueUpsert, queueUpserts, listingsUpdate, setQueueAttempts } = createMockSupabase({
-      autoTranslate: true,
-      dailyCap: 10,
-      translationsToday: 0,
-    });
-    setQueueAttempts('listing-0', 2);
-    mockedTranslateListingFields.mockResolvedValue({
-      ok: false,
-      queue: true,
-      error: 'All translation providers failed',
-    });
-
-    await translateBatch(supabase, items);
-
-    expect(queueUpsert).toHaveBeenCalledOnce();
-    expect(queueUpserts[0]).toMatchObject({ attempts: 3, status: 'pending' });
-    expect(listingsUpdate).not.toHaveBeenCalled();
+  it('notes a listing whose translation is unusable, with incrementing attempts', async () => {
+    fetchMock.mockImplementation(async () => openRouterAnswer('no JSON'));
+    const db = fakeTranslationDb();
+    for (const attempts of [1, 2, 3]) {
+      await translate(db, 1);
+      expect(db.tables.translation_queue).toMatchObject([{ listing_id: 'listing-0', attempts }]);
+    }
   });
 
-  it('caps concurrent translateListingFields invocations at the configured limit', async () => {
-    const items = buildItems(8);
-    const { supabase } = createMockSupabase({
-      autoTranslate: true,
-      dailyCap: 100,
-      translationsToday: 0,
-    });
+  it('caps concurrent requests at the configured limit', async () => {
     let inFlight = 0;
     let maxInFlight = 0;
-    mockedTranslateListingFields.mockImplementation(async () => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
+    fetchMock.mockImplementation(async () => {
+      maxInFlight = Math.max(maxInFlight, (inFlight += 1));
       await new Promise((resolve) => setTimeout(resolve, 5));
       inFlight -= 1;
-      return SUCCESS_TRANSLATION;
+      return openRouterAnswer();
     });
-
-    await translateBatch(supabase, items, 3);
-
+    await translate(fakeTranslationDb(), 8, 3);
     expect(maxInFlight).toBeLessThanOrEqual(3);
-    expect(mockedTranslateListingFields).toHaveBeenCalledTimes(8);
+    expect(fetchMock).toHaveBeenCalledTimes(8);
   });
 
   it('respects the default concurrency constant when no override is passed', () => {
     expect(DEFAULT_TRANSLATE_CONCURRENCY).toBe(4);
-  });
-});
-
-describe('loadTranslateBatchState', () => {
-  it('returns null when the config row is missing', async () => {
-    const supabase = {
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-          }),
-        }),
-      }),
-    } as unknown as SupabaseClient;
-
-    const state = await loadTranslateBatchState(supabase);
-
-    expect(state).toBeNull();
   });
 });

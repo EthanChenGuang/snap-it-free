@@ -5,13 +5,13 @@ import { getListingUsageTotals } from './translation-usage-log';
 
 describe('resolveTranslationCostUsd', () => {
   it('prefers provider-reported cost when present', () => {
-    expect(resolveTranslationCostUsd('openrouter', 100, 50, 0.002)).toBe(0.002);
+    expect(resolveTranslationCostUsd('other/model', 100, 50, 0.002)).toEqual({ costUsd: 0.002, priceKnown: true });
   });
 
   it('falls back to token pricing when reported cost is missing', () => {
-    const computed = resolveTranslationCostUsd('gemini', 320, 130);
-    expect(computed).toBeGreaterThan(0);
-    expect(resolveTranslationCostUsd('gemini', 320, 130, null)).toBe(computed);
+    const computed = resolveTranslationCostUsd('gemini-3.8-flash', 320, 130);
+    expect(computed.costUsd).toBeGreaterThan(0);
+    expect(resolveTranslationCostUsd('gemini-3.8-flash', 320, 130, null)).toEqual(computed);
   });
 });
 

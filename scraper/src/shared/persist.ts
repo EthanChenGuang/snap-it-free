@@ -207,11 +207,10 @@ export async function persistBatch(
     if (persistResult !== 'skipped' && listingId) {
       translationWork.push({
         listingId,
-        fields: {
-          title: result.title,
-          description: descriptionFromListing(result),
-          category: result.category ?? null,
-        },
+        source: result.source,
+        title: result.title,
+        description: descriptionFromListing(result),
+        category: result.category ?? null,
       });
     }
   }

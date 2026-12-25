@@ -16,6 +16,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import {
+  PRICE_UNKNOWN_MARK,
   computeTranslationCostUsd,
   estimateListingInputTokens,
 } from '../lib/admin/translation-cost';
@@ -210,12 +211,12 @@ while (true) {
       category: row.category,
     });
     const outputTokens = OUTPUT_TOKENS;
-    const costUsd = computeTranslationCostUsd(provider, inputTokens, outputTokens);
+    const { costUsd, priceKnown } = computeTranslationCostUsd(model, inputTokens, outputTokens);
 
     pendingRows.push({
       listing_id: row.id,
       provider,
-      model,
+      model: priceKnown ? model : `${model}${PRICE_UNKNOWN_MARK}`,
       input_tokens: inputTokens,
       output_tokens: outputTokens,
       cost_usd: costUsd,

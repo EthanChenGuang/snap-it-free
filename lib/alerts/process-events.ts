@@ -19,13 +19,15 @@ const MARK_SIZE = 150;
 /** No new page after this. The route may run 60 s; one page and the pushes need a few of the rest. */
 const TIME_BUDGET_MS = 40_000;
 const MAX_PUSH_AGE_MS = 48 * 60 * 60 * 1000;
+/** How long an event may wait for the translation of its listing. A match after it is still recent enough for a push. */
+const MAX_TRANSLATION_WAIT_MS = 24 * 60 * 60 * 1000;
 
 type MatchedListing = Pick<
   ListingRow,
   'id' | 'source' | 'title' | 'title_en' | 'title_zh' | 'zone' | 'city' | 'lat' | 'lng' | 'status' | 'posted_at' | 'expires_at'
 >;
 
-type PendingEvent = { id: string; listings: MatchedListing | null };
+type PendingEvent = { id: string; created_at: string; listings: MatchedListing | null };
 
 type EnabledAlert = {
   id: string;
@@ -44,7 +46,13 @@ export type MatchRunSummary = {
   pushes: number;
   /** True when the time budget ended the run; the remaining events stay pending. */
   stoppedEarly: boolean;
+  /** Events without a match so far, kept pending because their listing is not translated yet. */
+  waiting: number;
 };
+
+function lacksTranslation(listing: MatchedListing): boolean {
+  return listing.source !== 'ugc' && (!listing.title_en?.trim() || !listing.title_zh?.trim());
+}
 
 /** Takes events out of the queue and returns the ids this run took, so that no other run handles them as well. */
 async function markProcessed(supabase: SupabaseClient, eventIds: string[]): Promise<Set<string>> {
@@ -106,10 +114,17 @@ async function pushMatches(
 /**
  * D-106/D-136: match every pending listing_event against the enabled alerts, store the matches, push.
  * An event leaves the queue only after its matches are stored, so an interrupted run is repeated by the next one.
+ *
+ * With `waitForTranslation`, an event whose untranslated listing matches nobody stays pending for a later run, for at
+ * most 24 hours. Nobody is kept waiting by it: whoever matches the original title gets their push now, and the event
+ * is then done. That is also what keeps pushes single; the price is that others miss this listing by its translation.
  */
-export async function processPendingListingEvents(supabase: SupabaseClient): Promise<MatchRunSummary> {
+export async function processPendingListingEvents(
+  supabase: SupabaseClient,
+  { waitForTranslation = false }: { waitForTranslation?: boolean } = {},
+): Promise<MatchRunSummary> {
   const startedAt = Date.now();
-  const summary: MatchRunSummary = { processed: 0, matches: 0, pushes: 0, stoppedEarly: false };
+  const summary: MatchRunSummary = { processed: 0, matches: 0, pushes: 0, stoppedEarly: false, waiting: 0 };
 
   const { data: alertRows, error: alertsError } = await selectEnabledAlerts(supabase);
   if (alertsError) throw new Error(alertsError);
@@ -129,7 +144,7 @@ export async function processPendingListingEvents(supabase: SupabaseClient): Pro
     const unmarked = seen.size - summary.processed;
     const { data, error } = await supabase
       .from('listing_events')
-      .select('id, listings(id, source, title, title_en, title_zh, zone, city, lat, lng, status, posted_at, expires_at)')
+      .select('id, created_at, listings(id, source, title, title_en, title_zh, zone, city, lat, lng, status, posted_at, expires_at)')
       .eq('status', 'pending')
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
@@ -150,12 +165,22 @@ export async function processPendingListingEvents(supabase: SupabaseClient): Pro
     const pageCandidates: PushCandidate[] = [];
     const rows: { user_id: string; alert_id: string; listing_id: string }[] = [];
 
-    for (const { id: eventId, listings: listing } of events) {
+    for (const { id: eventId, created_at: createdAt, listings: listing } of events) {
       const available =
         listing?.status === 'active' && Date.parse(listing.expires_at) > startedAt && hasPublicPlace(listing);
       const matches = available
         ? alerts.filter((alert) => alertMatchesListing(alert, listing, localeByUser.get(alert.user_id)))
         : [];
+      if (
+        waitForTranslation &&
+        available &&
+        matches.length === 0 &&
+        lacksTranslation(listing) &&
+        startedAt - Date.parse(createdAt) < MAX_TRANSLATION_WAIT_MS
+      ) {
+        summary.waiting += 1;
+        continue;
+      }
       if (!listing || matches.length === 0) {
         done.push(eventId);
         continue;
