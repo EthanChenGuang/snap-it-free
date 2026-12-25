@@ -759,10 +759,6 @@ export const messages: Messages = {
       'Listing posted by the local community. Message the owner to confirm availability and arrange pickup.',
     locationTitle: 'Location',
     similarNearYou: 'Similar Near You',
-    footerTagline: 'Sustainable living through community sharing.',
-    footerPrivacy: 'Privacy',
-    footerSafety: 'Safety Guide',
-    footerContact: 'Contact',
     embedBlocked:
       'This Subito listing cannot be embedded here. Use Open on Subito or Claim on Subito to view it and contact the seller.',
     statusLabel: 'Status',

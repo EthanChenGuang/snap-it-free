@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useMemo, useRef, useState } from 'react';
 import { adminShellMessages, sourcesMessages } from '@/components/admin/admin-messages';
 import { cn } from '@/lib/utils';
@@ -168,9 +169,7 @@ export function TargetUrlEditor({
             aria-label={sourcesMessages.validateUrls}
             title={sourcesMessages.validateUrls}
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden>
-              network_check
-            </span>
+            <Icon name="network_check" className="text-[18px]" aria-hidden />
           </button>
           <button
             type="button"
@@ -180,9 +179,7 @@ export function TargetUrlEditor({
             aria-label="复制全部 URL"
             title="复制全部 URL"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden>
-              content_copy
-            </span>
+            <Icon name="content_copy" className="text-[18px]" aria-hidden />
           </button>
           <button
             type="button"
@@ -192,9 +189,7 @@ export function TargetUrlEditor({
             aria-label="清空 URL"
             title="清空 URL"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden>
-              delete
-            </span>
+            <Icon name="delete" className="text-[18px]" aria-hidden />
           </button>
         </div>
       </header>
@@ -228,18 +223,14 @@ export function TargetUrlEditor({
 
       {validating ? (
         <p className="source-url-validation-banner source-url-validation-banner-loading" role="status">
-          <span className="material-symbols-outlined text-[18px] animate-spin" aria-hidden>
-            progress_activity
-          </span>
+          <Icon name="progress_activity" className="text-[18px] animate-spin" aria-hidden />
           {sourcesMessages.validateUrlsRunning(urlCount)}
         </p>
       ) : null}
 
       {validationError ? (
         <p className="source-url-validation-banner source-url-validation-banner-error" role="alert">
-          <span className="material-symbols-outlined text-[18px]" aria-hidden>
-            error
-          </span>
+          <Icon name="error" className="text-[18px]" aria-hidden />
           {validationError}
         </p>
       ) : null}
@@ -254,9 +245,7 @@ export function TargetUrlEditor({
           )}
           role="status"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden>
-            {validationReport.summary.failed === 0 ? 'check_circle' : 'warning'}
-          </span>
+          <Icon name={validationReport.summary.failed === 0 ? 'check_circle' : 'warning'} className="text-[18px]" aria-hidden />
           <div className="source-url-validation-copy">
             <p>
               {validationReport.summary.failed === 0

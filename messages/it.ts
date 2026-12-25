@@ -774,10 +774,6 @@ export const messages = {
       'Annuncio pubblicato dalla community locale. Scrivi al proprietario per confermare disponibilità e organizzare il ritiro.',
     locationTitle: 'Location',
     similarNearYou: 'Similar Near You',
-    footerTagline: 'Sustainable living through community sharing.',
-    footerPrivacy: 'Privacy',
-    footerSafety: 'Safety Guide',
-    footerContact: 'Contact',
     embedBlocked:
       "L'annuncio Subito non può essere incorporato qui. Usa Apri su Subito o Reclama su Subito per visualizzarlo e contattare il venditore.",
     statusLabel: 'Stato',

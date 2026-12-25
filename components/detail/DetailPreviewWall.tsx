@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { normalizeSubitoPhotoUrl } from '@/lib/listings/subito-photo-url';
 import '@/app/listing-detail.css';
 import Image from 'next/image';
@@ -85,9 +86,7 @@ export function DetailPreviewWall({ listing, redirectTo }: DetailPreviewWallProp
           />
         ) : (
           <div className="flex h-full items-center justify-center text-on-surface-variant">
-            <span className="material-symbols-outlined text-4xl" aria-hidden="true">
-              image
-            </span>
+            <Icon name="image" className="text-4xl" aria-hidden="true" />
           </div>
         )}
 
@@ -129,9 +128,7 @@ export function DetailPreviewWall({ listing, redirectTo }: DetailPreviewWallProp
               <p className="text-body-md text-on-surface">{messages.detail.previewLockedDescription}</p>
               <p className="text-body-md text-on-surface">{messages.detail.previewLockedPickup}</p>
               <div className="flex h-40 items-center justify-center rounded-lg border border-outline-variant bg-surface-container-low">
-                <span className="material-symbols-outlined text-3xl text-on-surface-variant">
-                  map
-                </span>
+                <Icon name="map" className="text-3xl text-on-surface-variant" />
               </div>
             </div>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useState } from 'react';
 import { RunNowButton } from '@/components/admin/RunNowButton';
@@ -294,9 +295,7 @@ export function SourceCard({
               className="sources-platform-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f5f5f7]"
               aria-hidden
             >
-              <span className="material-symbols-outlined text-[16px] text-[#636366]">
-                {sourceIcons[source.slug] ?? 'source'}
-              </span>
+              <Icon name={sourceIcons[source.slug] ?? 'source'} className="text-[16px] text-[#636366]" />
             </span>
             <h3 className="truncate text-[15px] font-semibold leading-tight text-[#1d1d1f]">
               {source.displayName}
@@ -337,9 +336,7 @@ export function SourceCard({
           <div className="flex items-center justify-between gap-2">
             <span className="shrink-0 text-[13px] text-[#636366]">{sourcesMessages.antiBlockPrefix}</span>
             <span className="sources-shield-badge inline-flex max-w-full items-center gap-1 whitespace-nowrap">
-              <span className="material-symbols-outlined text-[14px]" aria-hidden>
-                shield
-              </span>
+              <Icon name="shield" className="text-[14px]" aria-hidden />
               <span className="truncate">{antiBlockLabel}</span>
             </span>
           </div>
@@ -376,9 +373,7 @@ export function SourceCard({
               className="sources-icon-btn relative z-[2]"
               aria-label={`${sourcesMessages.edit} ${source.displayName}`}
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                settings
-              </span>
+              <Icon name="settings" className="text-[18px]" aria-hidden />
             </Link>
           </div>
         </footer>
@@ -389,9 +384,7 @@ export function SourceCard({
             className="sources-icon-btn relative z-[2] ml-auto"
             aria-label={`${sourcesMessages.edit} ${source.displayName}`}
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden>
-              settings
-            </span>
+            <Icon name="settings" className="text-[18px]" aria-hidden />
           </Link>
         </footer>
       )}

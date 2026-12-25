@@ -1,0 +1,66 @@
+/* /admin/onboarding only. The dashboard-* and billing-* classes have fixed light colours; the other admin pages keep them. */
+
+.funnel-page {
+  --funnel-text: #1d1d1f;
+  --funnel-muted: #636366;
+  --funnel-line: rgba(0, 0, 0, 0.06);
+  --funnel-soft: #f3f4f6;
+  --funnel-track: #ededee;
+  --funnel-active: #1d1d1f;
+  --funnel-on-active: #ffffff;
+  --funnel-error: #ba1a1a;
+  --funnel-warn-bg: #fffbeb;
+  --funnel-warn-line: #fde68a;
+  --funnel-warn-text: #78350f;
+  --funnel-warn-button: #ffffff;
+  color: var(--funnel-text);
+}
+
+.dark .funnel-page {
+  --funnel-text: var(--color-on-surface);
+  --funnel-muted: var(--color-secondary);
+  --funnel-line: var(--color-outline-variant);
+  --funnel-soft: var(--color-surface-container);
+  --funnel-track: var(--color-surface-container-high);
+  --funnel-active: var(--color-primary);
+  --funnel-on-active: var(--color-on-primary);
+  --funnel-error: var(--color-error);
+  --funnel-warn-bg: #3a2f14;
+  --funnel-warn-line: #6b5520;
+  --funnel-warn-text: #ffe2a0;
+  --funnel-warn-button: #4a3c1a;
+}
+
+.dark .funnel-page .dashboard-page-header {
+  border-color: var(--funnel-line);
+}
+
+.dark .funnel-page .dashboard-page-title,
+.dark .funnel-page .billing-panel-title {
+  color: var(--funnel-text);
+}
+
+.dark .funnel-page .dashboard-page-subtitle {
+  color: var(--funnel-muted);
+}
+
+.dark .funnel-page .dashboard-metric-link {
+  color: #4da3ff;
+}
+
+.dark .funnel-page .billing-panel {
+  border-color: var(--funnel-line);
+  background: var(--color-surface-container-lowest);
+}
+
+.dark .funnel-page .dashboard-metric-action {
+  border-color: var(--funnel-line);
+  background: var(--funnel-soft);
+  color: var(--funnel-text);
+}
+
+.funnel-page .dashboard-metric-action.funnel-warn-action {
+  border-color: var(--funnel-warn-line);
+  background: var(--funnel-warn-button);
+  color: var(--funnel-warn-text);
+}

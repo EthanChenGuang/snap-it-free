@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -45,7 +46,7 @@ export function ConversationPageClient({
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-surface-container"
           aria-label={messages.inbox.back}
         >
-          <span className="material-symbols-outlined">arrow_back</span>
+          <Icon name="arrow_back" />
         </button>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-label-md font-semibold text-on-surface">{listing.title}</h1>

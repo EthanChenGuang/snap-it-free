@@ -5,6 +5,7 @@ import { getCachedDraftPhotos, setCachedDraftPhotos } from '@/lib/post-draft/pho
 import { FORGET_STORED_MESSAGE } from '@/lib/pwa/cache-rules';
 import { removeRetiredKeys } from '@/lib/settings/retired-keys';
 import { clearPersonalDataOnDevice } from './clear-device-data';
+import { clearWhenDeletedInAnotherTab } from './clear-tab-data';
 
 const postMessage = vi.fn();
 
@@ -65,4 +66,31 @@ it('removes the stored answer of the retired marketing box and nothing else', ()
   localStorage.setItem('shoumanwu_favorites', '[]');
   removeRetiredKeys();
   expect({ ...localStorage }).toEqual({ shoumanwu_favorites: '[]' });
+});
+
+it('a second tab drops its own draft too, and only then', async () => {
+  const stop = clearWhenDeletedInAnotherTab();
+  const drafts = () => {
+    sessionStorage.setItem('shoumanwu_post_draft', 'x');
+    setCachedDraftPhotos([new File(['x'], 'x.jpg')]);
+  };
+  // What the browser tells the other tabs about each change of this one.
+  const written: StorageEvent[] = [];
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, newValue) {
+    if (this === localStorage) written.push(new StorageEvent('storage', { key, newValue }));
+  });
+  await clearPersonalDataOnDevice();
+  setItem.mockRestore();
+
+  drafts();
+  window.dispatchEvent(new StorageEvent('storage', { key: 'shoumanwu_favorites', newValue: '[]' }));
+  expect(sessionStorage.getItem('shoumanwu_post_draft')).toBe('x');
+  for (const event of written) window.dispatchEvent(event);
+  expect(sessionStorage.getItem('shoumanwu_post_draft')).toBeNull();
+  expect(getCachedDraftPhotos()).toEqual([]);
+
+  stop();
+  drafts();
+  for (const event of written) window.dispatchEvent(event);
+  expect(sessionStorage.getItem('shoumanwu_post_draft')).toBe('x');
 });

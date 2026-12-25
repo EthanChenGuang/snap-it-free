@@ -1,16 +1,16 @@
 # Privacy fixes in the app
 
-Follow-up to section 6 of `.planning/quick/261225-privacy-facts/SUMMARY.md` (branch `exec/privacy-facts`). Base: `main` 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000. No migration, no stored row changed, no hosted data read.
+Follow-up to section 6 of `.planning/quick/261225-privacy-facts/SUMMARY.md` (branch `exec/privacy-facts`). Base: `main` 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000, later merged with 243779463f02166e6e452979df5650cef173102c. No migration, no stored row changed, no hosted data read.
 
 | Point | Result |
 |---|---|
 | 1 Place name | Done. The browser sends a point with three decimals (`lib/geo/use-place-label.ts`). The server rounds again before asking OpenStreetMap, for pages still open in an older version (`lib/geo/nominatim.ts`). |
 | 2 Pickup point | Done. The picker, the form and the API round it (`app/api/ugc/listings/route.ts`). The exact point is not stored. No existing text promised an exact point; the listing page already says "Approximate zone". Older listings keep theirs until they end. |
-| 3 Fonts | Done. 93 icons, 10,448 bytes instead of 325,520, inside the style sheet (`app/icon-font.css`), so an icon name cannot show as text and icons work offline. Inter was already served from our own address. Licences: `public/fonts/`. |
+| 3 Fonts | Done. 96 icons, 10,712 bytes instead of 325,520, inside the style sheet (`app/icon-font.css`), so there is no loading time in which a name shows, and icons work offline. An icon missing from the font would show as text; the type of `<Icon name>` prevents that at `npm run lint`. Inter was already served from our own address. Licences: `public/fonts/`. |
 | 4 Vinted | Done. Both lines removed. |
 | 8 Marketing box | Done. Box and texts removed; the stored key is deleted on the next visit. |
 | 9 Account deletion | Done. Chosen place, filters, read marks, drafts, closed notices and stored pages, place names, photos and maps are removed. Kept: language and appearance (reset to default), introduction seen, counting opt-out. |
-| 10 Contact link | Done. Opens an email to support@laoxiang.app. |
+| 10 Contact link | Done, in Settings: rows for contact (email to support@laoxiang.app), privacy and terms, also signed out. The footer that held the old link was on no page and is removed. |
 | 11 Photo folder | Not done, see below. |
 
 ## What people may notice
@@ -21,7 +21,24 @@ Follow-up to section 6 of `.planning/quick/261225-privacy-facts/SUMMARY.md` (bra
 
 ## Adding an icon
 
-Use it, then run `node scripts/build-icon-font.mjs`. A test fails when an icon is missing from the font.
+Add its name to `lib/icons/names.ts` and run `node scripts/build-icon-font.mjs`. A test fails when list and font differ.
+
+## After the review (REVIEW.md, 36463c390462ff168a9a29cc5b87e4f6ae215c8c on `review/privacy-fixes`)
+
+| Finding | Result |
+|---|---|
+| A1, B4 | Rows at the end of Settings; the test renders the whole page, in three languages, signed in and out. |
+| A2 | One component, `components/icons/Icon.tsx`, replaces 144 hand-written spans in 65 files. It accepts only names of the list. `components/icons/icon-names.test.tsx` holds 17 ways to name an icon, covering all that the review describes; each must be a type error. The review names eight unseen ways and gives no list of all 17, so the other nine are ours. |
+| A3 | Accepted. Six icon classes now get the size that `globals.css` asks for (12 to 48 px instead of 24): one refresh hint in the feed, five in the admin area. So "same look" is true except for these. |
+| A4 | New cache name; the old cache with exact points is deleted by the update. |
+| A5 | Other open tabs drop their draft too. Text still visible in an open form stays until the page is left. |
+| B3 | Place names expire 24 hours after they were stored. |
+
+The first real case came with `main` 243779463f02166e6e452979df5650cef173102c, which uses the new icon `conversion_path`. Before any change, lint refused the name in the admin menu, and the test refused the three hand-written icons. All now use `<Icon>`, and that page's own browser check passes (99 of 99).
+
+## Script for posts made before this change (not run)
+
+`round-own-posts.sql`: count, change, check. It rounds `lat`, `lng` and `geom` of people's own posts, once, after this branch is live. Needs the owner's approval, and cannot be undone. A post just outside the box of its city is rounded away from it, so it does not move to another city. `round-own-posts.test.sh` runs it on a local database with all 54 migrations: 16 checks passed. `content_hash` keeps the value made from the exact point; the app never shows it.
 
 ## Point 11: why not
 
@@ -38,7 +55,6 @@ The storage rule accepts an upload only into a folder named after the account ID
 | Google | only after pressing "Google" to sign in |
 
 At build time Next.js downloads Inter from Google. Visitors do not.
-The footer link "Safety" still opens Settings, which has no safety page. Not changed.
 
 ## Proposed plan for points 6 and 7 (deletes data, needs the owner)
 
@@ -57,10 +73,12 @@ Nothing below is built.
 |---|---|
 | Red run before the changes | 14 of the new or changed tests failed |
 | lint | clean |
-| `npm test` | 1715 passed in 198 files, none failed |
+| `npm test` | 1760 passed in 200 files, none failed (after the merge of `main`) |
 | Build with placeholder values | ok, `public/sw.js` restored |
 | Browser at 390 px, 10 pages, invented data | no request to Google Fonts or Vinted; no app error |
 | Same look | 8 of 9 comparable pages identical to the pixel; the map differs only in its moving radar |
+| End of Settings | three rows in en, it, zh, signed out; privacy opens |
+| Two tabs | the draft in the second one is dropped |
 | Map | `?lat=45.439&lng=12.335` sent for the position 45.4387654, 12.3354321 |
 | Posting form | sends 45.439, 12.335 |
 | Account deletion | only the two device settings left in the browser |

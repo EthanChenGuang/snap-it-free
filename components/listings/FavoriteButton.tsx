@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toaster';
@@ -10,6 +11,8 @@ import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+
+const MotionIcon = motion.create(Icon);
 
 type FavoriteButtonProps = {
   listingId: string;
@@ -117,9 +120,10 @@ export function FavoriteButton({
           className,
         )}
       >
-        <motion.span
+        <MotionIcon
+          name="favorite"
           className={cn(
-            'material-symbols-outlined leading-none',
+            'leading-none',
             isOverlay ? 'size-5' : size === 'sm' ? 'text-body-lg' : 'text-h3',
             favorited
               ? cn(
@@ -142,9 +146,7 @@ export function FavoriteButton({
               ? { duration: 0.32, ease: [0.16, 1, 0.3, 1] }
               : { type: 'spring', stiffness: 420, damping: 28 }
           }
-        >
-          favorite
-        </motion.span>
+        />
       </Button>
       {onUnauthenticated === undefined ? (
         <AuthPromptModal

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -98,9 +99,7 @@ export function SettingsRowDivider() {
 
 export function SettingsChevron() {
   return (
-    <span className="material-symbols-outlined shrink-0 text-label-md text-outline" aria-hidden>
-      chevron_right
-    </span>
+    <Icon name="chevron_right" className="shrink-0 text-label-md text-outline" aria-hidden />
   );
 }
 

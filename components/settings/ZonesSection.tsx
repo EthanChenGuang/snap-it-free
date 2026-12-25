@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { AlertCreateSheet } from '@/components/settings/AlertCreateSheet';
@@ -38,7 +40,7 @@ function alertRegionLabel(
   return location ?? allCitiesLabel;
 }
 
-function alertIcon(alert: AlertRow): string {
+function alertIcon(alert: AlertRow): IconName {
   return alert.keyword && !alert.city && !alert.zone ? 'search' : 'location_on';
 }
 
@@ -91,7 +93,7 @@ function ZoneCardMenu({
         disabled={busy}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="material-symbols-outlined">more_vert</span>
+        <Icon name="more_vert" />
       </button>
       {open && (
         <div className="absolute right-0 top-full z-10 mt-space-xs min-w-[160px] overflow-hidden rounded border border-outline-variant bg-surface-container-lowest">
@@ -241,7 +243,7 @@ export const ZonesSection = perPerson(function ZonesSection({
             onClick={handleCreateClick}
             className="flex items-center gap-0.5 text-label-sm font-medium text-primary transition-opacity hover:opacity-80 active:opacity-70"
           >
-            <span className="material-symbols-outlined text-label-md">add</span>
+            <Icon name="add" className="text-label-md" />
             {messages.settings.zones.addZone}
           </button>
         </div>
@@ -270,7 +272,7 @@ export const ZonesSection = perPerson(function ZonesSection({
               {messages.settings.zones.emptyDescription}
             </p>
             <Button type="button" size="sm" variant="secondary" className="mt-4 gap-1" onClick={() => setCreateOpen(true)}>
-              <span className="material-symbols-outlined text-label-md">add</span>
+              <Icon name="add" className="text-label-md" />
               {messages.settings.zones.addZone}
             </Button>
           </SettingsGroupCard>
@@ -283,7 +285,7 @@ export const ZonesSection = perPerson(function ZonesSection({
               <SettingsGroupCard key={alert.id} className="flex flex-col gap-3 p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-surface-container">
-                    <span className="material-symbols-outlined text-primary">{alertIcon(alert)}</span>
+                    <Icon name={alertIcon(alert)} className="text-primary" />
                   </div>
                   <ZoneCardMenu
                     alert={alert}

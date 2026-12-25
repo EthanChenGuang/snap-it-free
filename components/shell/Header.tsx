@@ -1,6 +1,7 @@
 'use client';
 
 /** Retired from consumer shell in Phase 9 (D-07). Kept for reference until Settings absorbs manage-post link. */
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
@@ -59,7 +60,7 @@ export function Header() {
             aria-haspopup="dialog"
             onClick={() => setMenuOpen(true)}
           >
-            <span className="material-symbols-outlined text-primary">menu</span>
+            <Icon name="menu" className="text-primary" />
           </button>
           <Link
             href="/"
@@ -76,7 +77,7 @@ export function Header() {
               aria-pressed={pathname === '/' ? searchOpen : undefined}
               onClick={handleSearchClick}
             >
-              <span className="material-symbols-outlined text-primary">search</span>
+              <Icon name="search" className="text-primary" />
             </button>
           </div>
         </div>

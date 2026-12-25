@@ -1,14 +1,15 @@
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import { cn } from '@/lib/utils';
 
-export function SymbolIcon({ name, className }: { name: string; className?: string }) {
+export function SymbolIcon({ name, className }: { name: IconName; className?: string }) {
   return (
-    <span
-      className={cn('material-symbols-outlined', className)}
+    <Icon
+      name={name}
+      className={cn(className)}
       aria-hidden
       style={{ fontVariationSettings: "'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24" }}
-    >
-      {name}
-    </span>
+    />
   );
 }
 

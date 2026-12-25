@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { SourceCard, SourceCardSkeleton } from '@/components/admin/SourceCard';
@@ -21,15 +22,14 @@ function RefreshButton({ loading, onClick }: { loading: boolean; onClick: () => 
       className="sources-refresh-btn"
       aria-label={sourcesMessages.refreshList}
     >
-      <span
+      <Icon
+        name="refresh"
         className={cn(
-          'material-symbols-outlined text-[18px]',
+          'text-[18px]',
           loading && 'animate-spin',
         )}
         aria-hidden
-      >
-        refresh
-      </span>
+      />
       <span>{sourcesMessages.refreshList}</span>
     </button>
   );

@@ -58,8 +58,8 @@ const serwist = new Serwist({
     {
       matcher: has('public-api'),
       handler: new NetworkFirst({
-        cacheName: 'public-apis',
-        plugins: [new ExpirationPlugin({ maxEntries: 16, maxAgeSeconds: DAY, maxAgeFrom: 'last-used' })],
+        cacheName: 'public-answers',
+        plugins: [new ExpirationPlugin({ maxEntries: 16, maxAgeSeconds: DAY })],
         networkTimeoutSeconds: 10,
       }),
     },
@@ -82,14 +82,14 @@ const serwist = new Serwist({
 serwist.addEventListeners();
 
 /**
- * Where `defaultCache` kept /api/ answers, pages and answers of other sites, also those of a signed-in person, and
- * the fonts that came from Google.
+ * Where `defaultCache` kept /api/ answers, pages and answers of other sites, also those of a signed-in person,
+ * fonts that came from Google, and place names stored under the exact point.
  */
 const OLD_CACHES = [
   'apis', 'others', 'pages', 'pages-rsc', 'pages-rsc-prefetch', 'cross-origin', 'next-data', 'static-data-assets',
-  'google-fonts-webfonts', 'google-fonts-stylesheets',
+  'google-fonts-webfonts', 'google-fonts-stylesheets', 'public-apis',
 ];
-const STORED_CACHES = ['public-apis', 'public-pages', 'public-pages-rsc', 'public-pages-rsc-prefetch', 'public-files'];
+const STORED_CACHES = ['public-answers', 'public-pages', 'public-pages-rsc', 'public-pages-rsc-prefetch', 'public-files'];
 
 /** Deletes these caches with the list of addresses kept beside each. */
 const forget = (names: string[]) =>
