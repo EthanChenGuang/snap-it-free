@@ -225,13 +225,8 @@ export const messages: Messages = {
     profileLoading: '加载中…',
     signIn: '登录',
     signOut: '退出',
+    signOutError: '无法退出登录。请检查网络后重试。',
     languageNote: '',
-    sound: {
-      title: '声音提醒',
-      description: '优先区域有新物品时播放提示音',
-      enabledLabel: '声音提醒已开启',
-      disabledLabel: '声音提醒已关闭',
-    },
     dnd: {
       title: '免打扰',
       description: '在安静时段暂停推送通知',
@@ -314,7 +309,7 @@ export const messages: Messages = {
     },
     push: {
       title: '推送通知',
-      description: '实时接收新物品提醒',
+      description: '有新物品符合你的提醒时通知你',
       enabledLabel: '推送通知已开启',
       disabledLabel: '推送通知已关闭',
       iosDisabled: '在 iPhone 上，请先将应用添加到主屏幕以启用推送',
@@ -326,6 +321,7 @@ export const messages: Messages = {
       vapidMissing: '服务器尚未配置推送通知',
       permissionDenied: '通知权限被拒绝 — 请在浏览器设置中开启',
       subscribeError: '无法开启推送 — 请重试',
+      unsubscribeError: '无法关闭推送 — 请重试',
       matchBodySuffix: '新的免费物品',
     },
     messages: {

@@ -7,7 +7,7 @@ const auth = vi.hoisted(() => ({ state: { user: null as { id: string } | null, e
 vi.mock('@/lib/auth/useAuthSession', () => ({ useAuthSession: () => auth.state }));
 
 const signOut = vi.hoisted(() => vi.fn(async () => ({ error: null })));
-vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { signOut, signInWithOAuth: async () => ({ error: null }) } }) }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { signOut, getSession: async () => ({ data: { session: {} }, error: null }), signInWithOAuth: async () => ({ error: null }) } }) }));
 
 class NoopIntersectionObserver {
   observe() {}

@@ -64,8 +64,6 @@ export function AlertCreateSheet({ open, onOpenChange, onCreated }: AlertCreateS
         body: JSON.stringify(body),
       });
 
-      const payload = (await response.json()) as { error?: string };
-
       if (response.status === 401) {
         setError(messages.settings.alerts.signInPrompt);
         return;
@@ -73,9 +71,7 @@ export function AlertCreateSheet({ open, onOpenChange, onCreated }: AlertCreateS
 
       if (!response.ok) {
         setError(
-          typeof payload.error === 'string'
-            ? payload.error
-            : messages.settings.alerts.createError,
+          response.status === 422 ? messages.settings.alerts.limitReached : messages.settings.alerts.createError,
         );
         return;
       }

@@ -236,13 +236,8 @@ export const messages = {
     profileLoading: 'Caricamento…',
     signIn: 'Accedi',
     signOut: 'Esci',
+    signOutError: 'Uscita non riuscita. Controlla la connessione e riprova.',
     languageNote: '',
-    sound: {
-      title: 'Avvisi sonori',
-      description: 'Riproduci un segnale acustico per le zone prioritarie',
-      enabledLabel: 'Avvisi sonori attivi',
-      disabledLabel: 'Avvisi sonori disattivati',
-    },
     dnd: {
       title: 'Non disturbare',
       description: 'Sospendi le notifiche push durante una fascia oraria silenziosa',
@@ -329,7 +324,7 @@ export const messages = {
     },
     push: {
       title: 'Notifiche push',
-      description: 'Ricevi avvisi in tempo reale sui nuovi oggetti',
+      description: 'Ricevi una notifica quando un nuovo oggetto corrisponde ai tuoi avvisi',
       enabledLabel: 'Notifiche push attive',
       disabledLabel: 'Notifiche push disattivate',
       iosDisabled: 'Su iPhone, aggiungi l\'app alla Home per attivare le notifiche push',
@@ -342,6 +337,7 @@ export const messages = {
       vapidMissing: 'Notifiche push non configurate sul server',
       permissionDenied: 'Permesso notifiche negato — abilitalo nelle impostazioni del browser',
       subscribeError: 'Impossibile attivare le notifiche push — riprova',
+      unsubscribeError: 'Impossibile disattivare le notifiche push — riprova',
       matchBodySuffix: 'Nuovo oggetto gratis',
     },
     messages: {

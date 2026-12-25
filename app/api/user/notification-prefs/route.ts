@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/supabase/auth';
+import { withRestRetry } from '@/lib/supabase/rest-retry';
 import { createClient } from '@/lib/supabase/server';
 import {
   isValidQuietHoursPayload,
@@ -36,13 +37,20 @@ export async function GET() {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('user_notification_prefs')
-    .select('dnd_enabled, quiet_start, quiet_end')
-    .eq('user_id', user.id)
-    .maybeSingle();
+  const { data, error } = await withRestRetry(() =>
+    supabase
+      .from('user_notification_prefs')
+      .select('dnd_enabled, quiet_start, quiet_end')
+      .eq('user_id', user.id)
+      .maybeSingle(),
+  );
 
-  if (error || !data) {
+  // Not the defaults: the person would change those and overwrite their own.
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  if (!data) {
     return NextResponse.json(DEFAULT_DND_PREFS);
   }
 

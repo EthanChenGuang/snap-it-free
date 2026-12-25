@@ -3,6 +3,8 @@ import { canOfferPush, canRequestPushPermission, isIOS, isStandalonePwa } from '
 import { urlBase64ToUint8Array } from '@/lib/pwa/vapid';
 import { readAppPreferences } from '@/lib/settings/preferences';
 
+const WORKER_LIMIT_MS = 10_000;
+
 export type PushSubscribeResult =
   | { ok: true }
   | {
@@ -52,24 +54,38 @@ export async function requestPushPermissionAndSubscribe(): Promise<PushSubscribe
   }
 
   try {
-    const registration = await navigator.serviceWorker.ready;
-    // Whoever turned push on here before: a fresh address, so that two people never share one.
-    await (await registration.pushManager.getSubscription())?.unsubscribe();
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+    const registration = await workerReady();
+    const before = await checkDevice();
+    if (before.owner === 'unknown') return { ok: false, reason: 'subscribe_error' };
+    // A fresh address after somebody else, so that two people never share one.
+    if (before.owner === 'other') await before.device?.unsubscribe();
+
+    const subscribe = () =>
+      registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+    const subscription = await subscribe().catch(async (error: unknown) => {
+      if (before.owner !== 'own') throw error;
+      // Made with an earlier key of the server: it gets no pushes any more.
+      await before.device?.unsubscribe();
+      return subscribe();
     });
 
     const { language } = readAppPreferences();
     const subscriptionJson = subscription.toJSON();
-    const response = await fetch('/api/push/subscribe', {
+    const saved = await fetch('/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...subscriptionJson, locale: language }),
-    });
+    }).then(
+      (response) => response.ok,
+      () => false,
+    );
 
-    if (!response.ok) {
-      await subscription.unsubscribe();
+    if (!saved) {
+      // Their own device was saved before and still works.
+      if (subscription.endpoint !== before.device?.endpoint) await subscription.unsubscribe();
       return { ok: false, reason: 'subscribe_error' };
     }
 
@@ -79,7 +95,15 @@ export async function requestPushPermissionAndSubscribe(): Promise<PushSubscribe
   }
 }
 
-/** `serviceWorker.ready` never settles without a worker; this answers null instead. */
+/** `serviceWorker.ready` never settles when the worker does not start. */
+function workerReady(): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('service worker not ready')), WORKER_LIMIT_MS)),
+  ]);
+}
+
+/** Answers null when there is no worker. */
 async function currentDevice(): Promise<PushSubscription | null> {
   const registration = await navigator.serviceWorker.getRegistration();
   return (await registration?.pushManager.getSubscription()) ?? null;
@@ -105,30 +129,35 @@ export async function unsubscribePush(): Promise<boolean> {
   }
 }
 
+/** Whether the device in this browser is stored for the signed-in person. */
+async function checkDevice(): Promise<{ device: PushSubscription | null; owner: 'none' | 'own' | 'other' | 'unknown' }> {
+  const device = await currentDevice();
+  if (!device) return { device, owner: 'none' };
+  const response = await fetch('/api/push/subscribe').catch(() => null);
+  if (!response?.ok) return { device, owner: 'unknown' };
+  const { endpoints } = (await response.json()) as { endpoints: string[] };
+  return { device, owner: endpoints.includes(device.endpoint) ? 'own' : 'other' };
+}
+
 /**
  * After signing in: a push device left in this browser by somebody else is dropped. Its address stops working, so
  * the pushes of that person end here, and the alert job removes the stored row at the next answer 404 or 410.
  */
 export async function releaseOtherPersonsDevice(): Promise<void> {
   try {
-    const device = await currentDevice();
-    if (!device) return;
-    const response = await fetch('/api/push/subscribe');
-    if (!response.ok) return;
-    const { endpoints } = (await response.json()) as { endpoints: string[] };
-    if (!endpoints.includes(device.endpoint)) await device.unsubscribe();
+    const { device, owner } = await checkDevice();
+    if (owner !== 'other') return;
+    // Removing works on the whole browser: leave a device that was turned on while the question was out.
+    const now = await currentDevice();
+    if (now?.endpoint === device?.endpoint) await now?.unsubscribe();
   } catch {
     // Unknown owner: leave the device alone.
   }
 }
 
+/** Whether push is on in this browser for the signed-in person. */
 export async function getPushSubscriptionActive(): Promise<boolean> {
   if (!canOfferPush()) return false;
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    return Boolean(subscription);
-  } catch {
-    return false;
-  }
+  await releaseOtherPersonsDevice();
+  return Boolean(await currentDevice().catch(() => null));
 }

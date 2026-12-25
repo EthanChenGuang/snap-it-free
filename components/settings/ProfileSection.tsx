@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { Button } from '@/components/ui/button';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
+import { toast } from '@/components/ui/toaster';
 import { signOut } from '@/lib/auth/sign-out';
 import { useMessages } from '@/lib/i18n/useMessages';
 
@@ -12,6 +13,10 @@ export function ProfileSection() {
 
   const { email, loading } = useAuthSession();
   const [authOpen, setAuthOpen] = useState(false);
+
+  const handleSignOut = async () => {
+    if (!(await signOut())) toast(messages.settings.signOutError);
+  };
 
   return (
     <>
@@ -43,7 +48,7 @@ export function ProfileSection() {
             ) : email ? (
               <div className="flex flex-col gap-space-md sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-body-md text-on-surface">{email}</p>
-                <Button type="button" variant="secondary" onClick={() => void signOut()}>
+                <Button type="button" variant="secondary" onClick={() => void handleSignOut()}>
                   {messages.settings.signOut}
                 </Button>
               </div>

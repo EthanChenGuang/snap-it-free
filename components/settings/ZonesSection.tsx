@@ -13,6 +13,8 @@ import { cn } from '@/lib/utils';
 
 type ZonesSectionProps = {
   autoOpenCreate?: boolean;
+  /** Whether this browser gets pushes; null while that is not known. */
+  pushActive?: boolean | null;
 };
 
 function alertLocationLabel(
@@ -115,8 +117,9 @@ function ZoneCardMenu({
   );
 }
 
-export function ZonesSection({ autoOpenCreate = false }: ZonesSectionProps) {
-  const { messages, zoneLabel } = useMessages();
+export function ZonesSection({ autoOpenCreate = false, pushActive = null }: ZonesSectionProps) {
+  const { messages, language, zoneLabel } = useMessages();
+  const colon = language === 'zh' ? '：' : ': ';
   const cityLabels = consumerCityFilterLabelsFromMessages(messages);
 
   const { user, loading: authLoading } = useAuthSession();
@@ -129,12 +132,12 @@ export function ZonesSection({ autoOpenCreate = false }: ZonesSectionProps) {
 
   const loadAlerts = useCallback(async () => {
     setError(null);
-    const response = await fetch('/api/alerts');
-    if (response.status === 401) {
+    const response = await fetch('/api/alerts').catch(() => null);
+    if (response?.status === 401) {
       setAlerts([]);
       return;
     }
-    if (!response.ok) {
+    if (!response?.ok) {
       setError(messages.settings.alerts.loadError);
       return;
     }
@@ -170,11 +173,12 @@ export function ZonesSection({ autoOpenCreate = false }: ZonesSectionProps) {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: !alert.enabled }),
-    });
+    }).catch(() => null);
 
-    if (!response.ok) {
-      const payload = (await response.json()) as { error?: string };
-      setError(typeof payload.error === 'string' ? payload.error : messages.settings.alerts.updateError);
+    if (!response?.ok) {
+      setError(
+        response?.status === 422 ? messages.settings.alerts.limitReached : messages.settings.alerts.updateError,
+      );
       return;
     }
 
@@ -184,8 +188,8 @@ export function ZonesSection({ autoOpenCreate = false }: ZonesSectionProps) {
   const handleDelete = async (alert: AlertRow) => {
     if (!window.confirm(messages.settings.alerts.deleteConfirm)) return;
 
-    const response = await fetch(`/api/alerts/${alert.id}`, { method: 'DELETE' });
-    if (!response.ok) {
+    const response = await fetch(`/api/alerts/${alert.id}`, { method: 'DELETE' }).catch(() => null);
+    if (!response?.ok) {
       setError(messages.settings.alerts.deleteError);
       return;
     }
@@ -227,7 +231,7 @@ export function ZonesSection({ autoOpenCreate = false }: ZonesSectionProps) {
           <SettingsGroupCard className="p-4">
             <p className="text-body-md text-on-surface-variant">{messages.settings.profileLoading}</p>
           </SettingsGroupCard>
-        ) : alerts.length === 0 ? (
+        ) : alerts.length === 0 && error ? null : alerts.length === 0 ? (
           <SettingsGroupCard className="p-4">
             <p className="text-body-md font-medium text-on-surface">{messages.settings.zones.emptyTitle}</p>
             <p className="mt-1 text-label-sm text-on-surface-variant">
@@ -240,6 +244,9 @@ export function ZonesSection({ autoOpenCreate = false }: ZonesSectionProps) {
           </SettingsGroupCard>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {pushActive === false && (
+              <p className="px-4 text-label-sm text-secondary md:col-span-2">{messages.settings.push.badgeFallbackNote}</p>
+            )}
             {alerts.map((alert) => (
               <SettingsGroupCard key={alert.id} className="flex flex-col gap-3 p-4">
                 <div className="flex items-start justify-between">
@@ -255,12 +262,12 @@ export function ZonesSection({ autoOpenCreate = false }: ZonesSectionProps) {
                 <div className="space-y-1">
                   {alert.keyword ? (
                     <p className="text-body-md text-on-surface">
-                      <span className="text-on-surface-variant">{messages.settings.zones.keywordField}：</span>
+                      <span className="text-on-surface-variant">{messages.settings.zones.keywordField}{colon}</span>
                       {alert.keyword}
                     </p>
                   ) : null}
                   <p className="text-body-md text-on-surface">
-                    <span className="text-on-surface-variant">{messages.settings.zones.regionField}：</span>
+                    <span className="text-on-surface-variant">{messages.settings.zones.regionField}{colon}</span>
                     {alertRegionLabel(
                       alert,
                       cityLabels,

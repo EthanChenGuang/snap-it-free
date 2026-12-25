@@ -226,13 +226,8 @@ export const messages: Messages = {
     profileLoading: 'Loading…',
     signIn: 'Sign in',
     signOut: 'Sign out',
+    signOutError: 'Could not sign out. Check your connection and try again.',
     languageNote: '',
-    sound: {
-      title: 'Sound alerts',
-      description: 'Play a chime for priority zones',
-      enabledLabel: 'Sound alerts on',
-      disabledLabel: 'Sound alerts off',
-    },
     dnd: {
       title: 'Do Not Disturb',
       description: 'Pause push notifications during a quiet window',
@@ -319,7 +314,7 @@ export const messages: Messages = {
     },
     push: {
       title: 'Push notifications',
-      description: 'Get real-time alerts about new items',
+      description: 'Get notified when a new item matches your alerts',
       enabledLabel: 'Push notifications on',
       disabledLabel: 'Push notifications off',
       iosDisabled: 'On iPhone, add the app to your Home Screen to enable push',
@@ -332,6 +327,7 @@ export const messages: Messages = {
       vapidMissing: 'Push notifications are not configured on the server',
       permissionDenied: 'Notification permission denied — enable it in browser settings',
       subscribeError: 'Could not enable push notifications — try again',
+      unsubscribeError: 'Could not turn off push notifications — try again',
       matchBodySuffix: 'New free item',
     },
     messages: {

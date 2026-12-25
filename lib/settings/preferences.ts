@@ -7,7 +7,6 @@ export type AppearanceMode = 'light' | 'dark';
 export type AppPreferences = {
   language: AppLanguage;
   appearance: AppearanceMode;
-  soundAlerts: boolean;
 };
 
 export const APP_PREFERENCES_KEY = 'shoumanwu_app_preferences';
@@ -16,7 +15,6 @@ export const APP_PREFERENCES_CHANGE_EVENT = 'shoumanwu-app-preferences-change';
 export const DEFAULT_PREFERENCES: AppPreferences = {
   language: 'zh',
   appearance: 'light',
-  soundAlerts: false,
 };
 
 let cachedSnapshot: AppPreferences = DEFAULT_PREFERENCES;
@@ -25,8 +23,7 @@ let seedingFirstVisit = false;
 function preferencesEqual(a: AppPreferences, b: AppPreferences): boolean {
   return (
     a.language === b.language &&
-    a.appearance === b.appearance &&
-    a.soundAlerts === b.soundAlerts
+    a.appearance === b.appearance
   );
 }
 
@@ -40,7 +37,6 @@ function parsePreferences(raw: string | null): AppPreferences {
           ? parsed.language
           : DEFAULT_PREFERENCES.language,
       appearance: normalizeAppearance(parsed.appearance),
-      soundAlerts: Boolean(parsed.soundAlerts),
     };
   } catch {
     return DEFAULT_PREFERENCES;

@@ -31,7 +31,7 @@ describe('readAppPreferences first-visit seeding', () => {
   it('does not call detectBrowserLanguage when preferences key already exists', () => {
     localStorage.setItem(
       APP_PREFERENCES_KEY,
-      JSON.stringify({ language: 'en', appearance: 'light', soundAlerts: false }),
+      JSON.stringify({ language: 'en', appearance: 'light' }),
     );
     const detectSpy = vi.spyOn(detectModule, 'detectBrowserLanguage');
 
@@ -44,7 +44,7 @@ describe('readAppPreferences first-visit seeding', () => {
   it('preserves existing saved language without re-detecting', () => {
     localStorage.setItem(
       APP_PREFERENCES_KEY,
-      JSON.stringify({ language: 'en', appearance: 'dark', soundAlerts: true }),
+      JSON.stringify({ language: 'en', appearance: 'dark' }),
     );
     vi.spyOn(detectModule, 'detectBrowserLanguage').mockReturnValue('it');
 

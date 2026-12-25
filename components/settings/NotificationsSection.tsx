@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePwaOnboarding } from '@/components/providers/PwaOnboardingProvider';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,20 +10,13 @@ import {
   SettingsToggle,
 } from '@/components/settings/SettingsUi';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
-import { canRequestPushPermission } from '@/lib/pwa/ios-detect';
 import { usePushClientEnv } from '@/lib/pwa/usePushClientEnv';
 import {
   getPushSubscriptionActive,
   requestPushPermissionAndSubscribe,
   unsubscribePush,
 } from '@/lib/pwa/usePushSubscribe';
-import {
-  readAppPreferences,
-  subscribeAppPreferences,
-  writeAppPreferences,
-} from '@/lib/settings/preferences';
 import { useMessages } from '@/lib/i18n/useMessages';
-import { useSyncExternalStore } from 'react';
 
 type DndPrefs = {
   dndEnabled: boolean;
@@ -37,40 +30,40 @@ const DEFAULT_DND_PREFS: DndPrefs = {
   quietEnd: '08:00',
 };
 
-export function NotificationsSection() {
+type NotificationsSectionProps = {
+  /** Called once it is known whether this browser gets pushes, and on every change. */
+  onPushActiveChange: (active: boolean) => void;
+};
+
+export function NotificationsSection({ onPushActiveChange }: NotificationsSectionProps) {
   const { messages } = useMessages();
 
-  const { user } = useAuthSession();
+  const { user, loading: authLoading } = useAuthSession();
   const isLoggedIn = Boolean(user);
   const { openInstallGuide } = usePwaOnboarding();
-  const preferences = useSyncExternalStore(
-    subscribeAppPreferences,
-    readAppPreferences,
-    () => readAppPreferences(),
-  );
 
   const [pushEnabled, setPushEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dndPrefs, setDndPrefs] = useState<DndPrefs>(DEFAULT_DND_PREFS);
-  const [dndLoading, setDndLoading] = useState(true);
+  const [dndLoaded, setDndLoaded] = useState(false);
   const [dndError, setDndError] = useState<string | null>(null);
 
+  const dndSaved = useRef(DEFAULT_DND_PREFS);
+  const dndLatest = useRef(DEFAULT_DND_PREFS);
+  const dndQueue = useRef(Promise.resolve());
+
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
-  const { hydrated, pushSupported, iosNonStandalone, iosDismissed } = usePushClientEnv();
-  const canSubscribe =
-    isLoggedIn &&
-    pushSupported &&
-    Boolean(vapidPublicKey) &&
-    canRequestPushPermission(isLoggedIn);
+  const { hydrated, pushSupported, iosNonStandalone } = usePushClientEnv();
+  const canSubscribe = isLoggedIn && pushSupported && !iosNonStandalone && Boolean(vapidPublicKey);
 
   const disabledReason = !pushSupported
     ? messages.settings.push.unsupported
     : !vapidPublicKey
       ? messages.settings.push.vapidMissing
-      : iosNonStandalone && iosDismissed
-        ? messages.settings.push.iosInstallRequired
+      : !authLoading && !isLoggedIn
+        ? messages.settings.alerts.signInPrompt
         : null;
 
   const refreshSubscription = useCallback(async () => {
@@ -99,10 +92,12 @@ export function NotificationsSection() {
   }, [isLoggedIn, refreshSubscription]);
 
   useEffect(() => {
-    if (!isLoggedIn) {
-      setDndLoading(false);
-      return;
-    }
+    if (hydrated && !loading) onPushActiveChange(pushEnabled);
+  }, [hydrated, loading, pushEnabled, onPushActiveChange]);
+
+  useEffect(() => {
+    setDndLoaded(false);
+    if (!isLoggedIn) return;
 
     let cancelled = false;
 
@@ -112,15 +107,14 @@ export function NotificationsSection() {
         if (response.ok) {
           const data = (await response.json()) as DndPrefs;
           if (!cancelled) {
+            dndSaved.current = data;
+            dndLatest.current = data;
             setDndPrefs(data);
+            setDndLoaded(true);
           }
         }
       } catch {
-        // Keep defaults on fetch failure.
-      } finally {
-        if (!cancelled) {
-          setDndLoading(false);
-        }
+        // Not shown: changing the defaults would overwrite what is stored.
       }
     })();
 
@@ -129,36 +123,37 @@ export function NotificationsSection() {
     };
   }, [isLoggedIn]);
 
-  const handleDndChange = async (partial: Partial<DndPrefs>) => {
-    const previous = dndPrefs;
-    const next = { ...previous, ...partial };
+  // One request after the other, so that the last change is the one that stays.
+  const handleDndChange = (partial: Partial<DndPrefs>) => {
+    // A time field is empty while it is being typed.
+    if (partial.quietStart === '' || partial.quietEnd === '') return;
+
+    const next = { ...dndLatest.current, ...partial };
+    dndLatest.current = next;
     setDndPrefs(next);
     setDndError(null);
 
-    try {
-      const response = await fetch('/api/user/notification-prefs', {
+    dndQueue.current = dndQueue.current.then(async () => {
+      const ok = await fetch('/api/user/notification-prefs', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(next),
-      });
-
-      if (!response.ok) {
-        setDndPrefs(previous);
+      }).then(
+        (response) => response.ok,
+        () => false,
+      );
+      if (ok) {
+        dndSaved.current = next;
+      } else if (dndLatest.current === next) {
+        dndLatest.current = dndSaved.current;
+        setDndPrefs(dndSaved.current);
         setDndError(messages.settings.dnd.saveError);
       }
-    } catch {
-      setDndPrefs(previous);
-      setDndError(messages.settings.dnd.saveError);
-    }
+    });
   };
 
   const handlePushToggle = async (nextEnabled: boolean) => {
     if (!isLoggedIn || busy) return;
-
-    if (iosNonStandalone && !iosDismissed) {
-      openInstallGuide();
-      return;
-    }
 
     if (!canSubscribe || disabledReason) return;
 
@@ -184,7 +179,7 @@ export function NotificationsSection() {
       } else {
         const ok = await unsubscribePush();
         if (!ok) {
-          setError(messages.settings.push.subscribeError);
+          setError(messages.settings.push.unsubscribeError);
           return;
         }
         setPushEnabled(false);
@@ -196,7 +191,8 @@ export function NotificationsSection() {
     }
   };
 
-  const showInstallCta = iosNonStandalone && !iosDismissed;
+  // Needs neither an account nor push support: a browser tab on an iPhone never has push.
+  const showInstallCta = iosNonStandalone;
   const pushToggleDisabled =
     !isLoggedIn || Boolean(disabledReason) || loading || busy || showInstallCta;
 
@@ -239,25 +235,7 @@ export function NotificationsSection() {
           )}
         </div>
 
-        <SettingsRowDivider />
-
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-body-md font-medium text-on-surface">{messages.settings.sound.title}</p>
-            <p className="text-label-sm text-secondary">{messages.settings.sound.description}</p>
-          </div>
-          <SettingsToggle
-            checked={preferences.soundAlerts}
-            onChange={(soundAlerts) => writeAppPreferences({ soundAlerts })}
-            ariaLabel={
-              preferences.soundAlerts
-                ? messages.settings.sound.enabledLabel
-                : messages.settings.sound.disabledLabel
-            }
-          />
-        </div>
-
-        {pushEnabled && !dndLoading && (
+        {pushEnabled && dndLoaded && (
           <>
             <SettingsRowDivider />
 
@@ -268,7 +246,7 @@ export function NotificationsSection() {
               </div>
               <SettingsToggle
                 checked={dndPrefs.dndEnabled}
-                onChange={(dndEnabled) => void handleDndChange({ dndEnabled })}
+                onChange={(dndEnabled) => handleDndChange({ dndEnabled })}
                 ariaLabel={
                   dndPrefs.dndEnabled
                     ? messages.settings.dnd.enabledLabel
@@ -284,7 +262,7 @@ export function NotificationsSection() {
                   <input
                     type="time"
                     value={dndPrefs.quietStart}
-                    onChange={(event) => void handleDndChange({ quietStart: event.target.value })}
+                    onChange={(event) => handleDndChange({ quietStart: event.target.value })}
                     className="min-h-11 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface"
                   />
                 </label>
@@ -293,7 +271,7 @@ export function NotificationsSection() {
                   <input
                     type="time"
                     value={dndPrefs.quietEnd}
-                    onChange={(event) => void handleDndChange({ quietEnd: event.target.value })}
+                    onChange={(event) => handleDndChange({ quietEnd: event.target.value })}
                     className="min-h-11 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-body-md text-on-surface"
                   />
                 </label>

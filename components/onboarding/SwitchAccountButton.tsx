@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from '@/components/ui/toaster';
 import { signOut } from '@/lib/auth/sign-out';
 import { useMessages } from '@/lib/i18n/useMessages';
 import { cn } from '@/lib/utils';
@@ -23,12 +24,10 @@ export function SwitchAccountButton({ onSignedOut, className, testId }: SwitchAc
 
   const switchAccount = async () => {
     setBusy(true);
-    try {
-      await signOut({ scope: 'local' });
-    } finally {
-      setBusy(false);
-      onSignedOut?.();
-    }
+    const signedOut = await signOut({ scope: 'local' }).catch(() => false);
+    setBusy(false);
+    if (signedOut) onSignedOut?.();
+    else toast(messages.settings.signOutError);
   };
 
   return (

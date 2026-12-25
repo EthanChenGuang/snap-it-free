@@ -5,6 +5,7 @@ import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { SettingsAccountCard } from '@/components/settings/SettingsUi';
 import { Button } from '@/components/ui/button';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
+import { toast } from '@/components/ui/toaster';
 import { signOut } from '@/lib/auth/sign-out';
 import { useMessages } from '@/lib/i18n/useMessages';
 
@@ -21,6 +22,10 @@ export function AccountHeaderSection() {
   const { messages } = useMessages();
   const { email, loading } = useAuthSession();
   const [authOpen, setAuthOpen] = useState(false);
+
+  const handleSignOut = async () => {
+    if (!(await signOut())) toast(messages.settings.signOutError);
+  };
 
   if (loading) {
     return (
@@ -71,7 +76,7 @@ export function AccountHeaderSection() {
         <p className="truncate text-body-md font-medium text-on-surface">{email}</p>
         <p className="text-label-sm text-secondary">{messages.settings.profileSignedIn}</p>
       </div>
-      <Button type="button" size="sm" className="shrink-0" onClick={() => void signOut()}>
+      <Button type="button" size="sm" className="shrink-0" onClick={() => void handleSignOut()}>
         {messages.settings.signOut}
       </Button>
     </SettingsAccountCard>
