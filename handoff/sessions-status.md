@@ -50,6 +50,6 @@ Queue, in order:
 | Task | Role | Branch | Base | State | Next |
 |---|---|---|---|---|---|
 | Four funnel and consent designs | design | plan/funnel-designs | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | approved by the owner | part D running, part E after exec/privacy-fixes |
-| Privacy page: contact and missing facts | executor | exec/privacy-facts | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | text and script at c562f42681468ee808cde06b06e16030fa83934d | last recheck, then the owner approves both |
+| Privacy page: contact and missing facts | executor | exec/privacy-facts | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | passed at c562f42681468ee808cde06b06e16030fa83934d | owner approves text and script |
 | Admin page for the onboarding numbers (part D) | executor | exec/funnel-admin | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | released with PR 28 and 29 | nothing until counting starts |
 | Marketing email choice (part E) | executor | exec/marketing-choice | 471fa23e7a002b61b554c4d77130e064a5d63c8d | released with PR 31, switched off | lawyer, 049, wording, owner |
