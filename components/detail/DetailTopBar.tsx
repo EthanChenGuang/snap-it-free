@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -52,7 +53,7 @@ export function DetailTopBar({ listing }: DetailTopBarProps) {
             onClick={handleBack}
             aria-label={messages.detail.back}
           >
-            <span className="material-symbols-outlined text-primary">arrow_back</span>
+            <Icon name="arrow_back" className="text-primary" />
           </button>
           <Link href="/" className="text-h3 font-bold text-primary transition-opacity hover:opacity-80">
             {messages.app.title}
@@ -69,7 +70,7 @@ export function DetailTopBar({ listing }: DetailTopBarProps) {
             aria-label={messages.detail.share}
             className="rounded p-space-xs hover:bg-surface-container"
           >
-            <span className="material-symbols-outlined text-primary">share</span>
+            <Icon name="share" className="text-primary" />
           </Button>
           <DetailOverflowMenu onReport={() => setReportOpen(true)} />
         </div>

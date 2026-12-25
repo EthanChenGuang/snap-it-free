@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
@@ -108,9 +109,7 @@ export function FavoritesPageClient() {
         <main className="flex h-full flex-col overflow-hidden px-gutter pb-space-xl pt-space-md">
           <RubberbandScroll className="no-scrollbar flex-1">
           <div className="border border-outline-variant bg-surface-container-lowest p-space-xl text-center">
-            <span className="material-symbols-outlined mb-space-sm text-4xl text-on-surface-variant">
-              favorite
-            </span>
+            <Icon name="favorite" className="mb-space-sm text-4xl text-on-surface-variant" />
             <p className="text-body-md font-semibold text-on-surface">
               {messages.favorites.emptyTitle}
             </p>

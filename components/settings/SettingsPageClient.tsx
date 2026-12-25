@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AccountHeaderSection } from '@/components/settings/AccountHeaderSection';
+import { AboutSection } from '@/components/settings/AboutSection';
 import { AccountSection } from '@/components/settings/AccountSection';
 import { SubscriptionSection } from '@/components/settings/SubscriptionSection';
 import { isPaywallFlagEnabled } from '@/lib/paywall/gate';
@@ -38,6 +39,7 @@ export function SettingsPageClient() {
       {isPaywallFlagEnabled() && <SubscriptionSection />}
       <AccountSection />
       <AdvancedSection />
+      <AboutSection />
     </main>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -116,7 +117,7 @@ export function MessagesInboxClient() {
   if (conversations.length === 0) {
     return (
       <div className="flex flex-col items-center gap-space-md px-gutter py-space-xl text-center">
-        <span className="material-symbols-outlined text-4xl text-on-surface-variant">chat</span>
+        <Icon name="chat" className="text-4xl text-on-surface-variant" />
         <h2 className="text-h3 font-semibold text-on-surface">{messages.inbox.emptyTitle}</h2>
         <p className="max-w-sm text-body-md text-on-surface-variant">
           {messages.inbox.emptyDescription}
@@ -157,7 +158,7 @@ export function MessagesInboxClient() {
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center">
-                    <span className="material-symbols-outlined text-on-surface-variant">image</span>
+                    <Icon name="image" className="text-on-surface-variant" />
                   </div>
                 )}
               </div>

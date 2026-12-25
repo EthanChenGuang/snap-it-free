@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import { useFeedScrollOptional } from '@/components/shell/FeedScrollContext';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
@@ -22,7 +24,7 @@ const UnreadMatchBadge = dynamic(
 
 type NavItem = {
   href: string;
-  icon: string;
+  icon: IconName;
   label: string;
   showBadge?: boolean;
   authGate?: boolean;
@@ -88,14 +90,13 @@ export function BottomNav() {
                 className={cn('feed-glass-nav-item', isActive && 'feed-glass-nav-item-active')}
               >
                 <span className="relative">
-                  <span
-                    className="material-symbols-outlined feed-header-icon"
+                  <Icon
+                    name={item.icon}
+                    className="feed-header-icon"
                     style={{
                       fontVariationSettings: isActive ? ICON_STYLE_ACTIVE : ICON_STYLE_OUTLINE,
                     }}
-                  >
-                    {item.icon}
-                  </span>
+                  />
                   {item.showBadge && (
                     <Suspense fallback={null}>
                       <UnreadMatchBadge />

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -65,9 +66,7 @@ export function IosInstallGuide({ open, onOpenChange, onDismiss, onInstalled }: 
                 {index + 1}
               </span>
               <div className="flex min-w-0 flex-1 items-start gap-space-sm">
-                <span className="material-symbols-outlined shrink-0 text-on-surface" aria-hidden>
-                  {step.icon}
-                </span>
+                <Icon name={step.icon} className="shrink-0 text-on-surface" aria-hidden />
                 <p className="text-body-md text-on-surface">{step.text}</p>
               </div>
             </li>

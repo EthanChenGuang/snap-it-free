@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import { RejectDetailEmptyState, RejectDetailPanel } from '@/components/admin/RejectDetailPanel';
 import {
@@ -180,9 +181,7 @@ export function RejectsClient({ initialRejects, initialRunId }: RejectsClientPro
               title="导出功能即将推出"
               className="runs-toolbar-btn gap-1.5 opacity-60"
             >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden>
-                download
-              </span>
+              <Icon name="download" className="text-[16px]" aria-hidden />
               {rejectsMessages.export}
             </button>
           </div>
@@ -193,9 +192,7 @@ export function RejectsClient({ initialRejects, initialRunId }: RejectsClientPro
         <aside className="rejects-master-panel runs-master-panel shrink-0 border-r border-black/[0.08] bg-[#f5f5f7]">
           {isEmpty && !loading ? (
             <div className="flex h-full flex-col items-center justify-center px-6 py-16 text-center">
-              <span className="material-symbols-outlined mb-3 text-[40px] text-[#86868b]" aria-hidden>
-                block
-              </span>
+              <Icon name="block" className="mb-3 text-[40px] text-[#86868b]" aria-hidden />
               <p className="text-[15px] font-medium text-[#1d1d1f]">{rejectsMessages.emptyHeading}</p>
               <p className="mt-2 text-[13px] text-[#86868b]">{rejectsMessages.emptyBody}</p>
             </div>

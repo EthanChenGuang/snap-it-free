@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { MapRef } from 'react-map-gl/maplibre';
@@ -15,6 +16,7 @@ import {
 } from '@/lib/filter-prefs/storage';
 import { readBrowseCenter } from '@/lib/browse-center/storage';
 import { geocodeFallbackLabel, VENICE_CENTER } from '@/lib/geo/pickup-label';
+import { roundPoint } from '@/lib/geo/round-point';
 import { usePlaceLabel } from '@/lib/geo/use-place-label';
 import { readPostDraft, writePostDraft } from '@/lib/post-draft/storage';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -214,11 +216,7 @@ export function SelectLocationClient() {
         return;
       }
       const label = placeLabel;
-      writePostDraft({
-        lat: markerPosition.lat,
-        lng: markerPosition.lng,
-        label,
-      });
+      writePostDraft({ ...roundPoint(markerPosition), label });
       router.push('/post');
       return;
     }
@@ -244,7 +242,7 @@ export function SelectLocationClient() {
             className="absolute left-gutter flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-lg text-on-surface transition-opacity active:opacity-70"
             aria-label={messages.selectLocation.back}
           >
-            <span className="material-symbols-outlined text-[24px]">arrow_back</span>
+            <Icon name="arrow_back" className="text-[24px]" />
           </button>
           <h1 className="text-label-md font-semibold text-on-surface">
             {context === 'post'
@@ -298,12 +296,7 @@ export function SelectLocationClient() {
               className="mb-space-md flex items-center gap-space-sm rounded-lg border border-outline-variant bg-surface-container-low px-space-md py-space-sm"
               aria-live="polite"
             >
-              <span
-                className="material-symbols-outlined shrink-0 text-[20px] text-on-surface-variant"
-                aria-hidden
-              >
-                location_on
-              </span>
+              <Icon name="location_on" className="shrink-0 text-[20px] text-on-surface-variant" aria-hidden />
               <span className="text-body-md text-on-surface-variant">
                 {ready ? locationPreviewLabel : null}
               </span>

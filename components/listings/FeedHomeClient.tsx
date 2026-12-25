@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FeedSearching } from '@/components/listings/FeedSearching';
@@ -44,12 +45,7 @@ const EMPTY_STATE_CLASS = 'feed-empty-state p-space-xl text-center';
 function FeedNotice({ title, description }: { title: string; description: string }) {
   return (
     <>
-      <span
-        className="material-symbols-outlined mb-space-md text-h1 font-light text-on-surface-variant/60"
-        aria-hidden
-      >
-        inventory_2
-      </span>
+      <Icon name="inventory_2" className="mb-space-md text-h1 font-light text-on-surface-variant/60" aria-hidden />
       <p className="text-h3 font-semibold tracking-[-0.03em] text-on-surface">{title}</p>
       <p className="mx-auto mt-2 max-w-[28ch] text-body-md leading-relaxed text-on-surface-variant">
         {description}
@@ -294,13 +290,12 @@ export function FeedHomeClient({
             <motion.div key={`grid-${filterKey}`} {...contentMotion}>
               {isRefreshing && !(firstLoadPending && hasActiveFilter) && (
                 <div className="feed-refresh-hint" aria-live="polite">
-                  <span
-                    className="material-symbols-outlined feed-refresh-icon"
+                  <Icon
+                    name="sync"
+                    className="feed-refresh-icon"
                     aria-hidden
                     style={{ fontVariationSettings: "'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24" }}
-                  >
-                    sync
-                  </span>
+                  />
                   {messages.list.refreshing}
                 </div>
               )}

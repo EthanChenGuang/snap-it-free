@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { normalizeSubitoThumbnailUrl } from '@/lib/listings/subito-photo-url';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -48,7 +49,7 @@ export function SimilarListings({ listings }: SimilarListingsProps) {
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-on-surface-variant">
-                    <span className="material-symbols-outlined text-sm">image</span>
+                    <Icon name="image" className="text-sm" />
                   </div>
                 )}
               </div>

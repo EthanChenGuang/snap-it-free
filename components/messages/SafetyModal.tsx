@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -23,7 +24,7 @@ export function SafetyModal({ open, onOpenChange, onAcknowledge }: SafetyModalPr
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-space-sm">
-            <span className="material-symbols-outlined text-on-surface">shield</span>
+            <Icon name="shield" className="text-on-surface" />
             {messages.safety.modalTitle}
           </DialogTitle>
         </DialogHeader>

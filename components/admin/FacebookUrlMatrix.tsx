@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import {
   buildDefaultFacebookUrl,
@@ -86,9 +87,7 @@ function SelectionChip({
       )}
     >
       {selected ? (
-        <span className="material-symbols-outlined text-[14px]" aria-hidden>
-          check
-        </span>
+        <Icon name="check" className="text-[14px]" aria-hidden />
       ) : null}
       {children}
     </button>

@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import Link from 'next/link';
 import { sourcesMessages } from '@/components/admin/admin-messages';
@@ -37,7 +39,7 @@ function phaseLabel(phase: RunNowPhase): string {
   }
 }
 
-function phaseIcon(phase: RunNowPhase): string {
+function phaseIcon(phase: RunNowPhase): IconName {
   switch (phase) {
     case 'done':
       return 'check_circle';
@@ -70,12 +72,7 @@ function RunNowActivityPanel({
       role="status"
       aria-live="polite"
     >
-      <span
-        className="material-symbols-outlined mt-0.5 shrink-0 animate-spin text-[20px] text-on-surface"
-        aria-hidden
-      >
-        progress_activity
-      </span>
+      <Icon name="progress_activity" className="mt-0.5 shrink-0 animate-spin text-[20px] text-on-surface" aria-hidden />
       <div className="min-w-0 flex-1 space-y-2">
         <p className="text-[14px] font-semibold text-on-surface">{phaseLabel(phase)}</p>
         {message ? <p className="text-[13px] text-secondary">{message}</p> : null}
@@ -176,19 +173,13 @@ export function RunNowButton({
         <span className="pointer-events-none absolute inset-0 run-now-shimmer" aria-hidden />
       ) : null}
       {showSpinner ? (
-        <span className={cn('material-symbols-outlined animate-spin', iconSize)} aria-hidden>
-          progress_activity
-        </span>
+        <Icon name="progress_activity" className={cn('animate-spin', iconSize)} aria-hidden />
       ) : (
-        <span className={cn('material-symbols-outlined', iconSize)} aria-hidden>
-          {phaseIcon(phase)}
-        </span>
+        <Icon name={phaseIcon(phase)} className={cn(iconSize)} aria-hidden />
       )}
       <span className="whitespace-nowrap">{phaseLabel(phase)}</span>
       {!menuDisabled && !useSplitTrigger ? (
-        <span className={cn('material-symbols-outlined', iconSize, 'opacity-70')} aria-hidden>
-          expand_more
-        </span>
+        <Icon name="expand_more" className={cn(iconSize, 'opacity-70')} aria-hidden />
       ) : null}
     </>
   );
@@ -219,9 +210,7 @@ export function RunNowButton({
               isMacos ? 'rounded-r-lg rounded-l-none' : 'rounded-r rounded-l-none',
             )}
           >
-            <span className={cn('material-symbols-outlined', iconSize, 'opacity-70')} aria-hidden>
-              expand_more
-            </span>
+            <Icon name="expand_more" className={cn(iconSize, 'opacity-70')} aria-hidden />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>

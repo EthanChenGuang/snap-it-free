@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useCallback, useEffect, useRef } from 'react';
 import {
   Drawer,
@@ -102,7 +103,7 @@ export function DmDrawer({
                 className="flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container"
                 aria-label={messages.dm.close}
               >
-                <span className="material-symbols-outlined text-lg">close</span>
+                <Icon name="close" className="text-lg" />
               </button>
             </DrawerClose>
           </div>

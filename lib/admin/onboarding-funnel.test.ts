@@ -134,6 +134,18 @@ describe('arithmetic', () => {
     expect(report.starts).toEqual(exact(30));
   });
 
+  it('counts the days that have numbers and are not left out', () => {
+    const rows = [
+      ...rowsOn('2026-12-20', [['start', 'hook', 20], ['hook', 'how', 10]]),
+      ...rowsOn('2026-12-21', [['start', 'hook', 20]], 'paid'),
+      ...rowsOn('2026-12-22', [['start', 'hook', 20]], 'free', 2),
+      ...rowsOn(DAY, [['start', 'hook', 20], ['hook', 'how', FUNNEL_DAILY_CAP]]),
+    ];
+    expect(build(rows, { version: 1 }).daysWithCounts).toBe(1);
+    expect(build(rows, { version: 1, includeDays: [DAY] }).daysWithCounts).toBe(2);
+    expect(build([]).daysWithCounts).toBe(0);
+  });
+
   it('says when there is no data', () => {
     const report = buildFunnelReport([], { now: NOW, days: 7, mode: 'free' }, null);
     expect(report).toMatchObject({ empty: true, version: FUNNEL_VERSION, versions: [], starts: exact(0), flaggedDays: [] });
@@ -171,7 +183,7 @@ describe('percentages and margins', () => {
     expect(step(report, 'how')).toMatchObject({ reached: exact(99), left: exact(49), leftPercent: null, marginPoints: null });
   });
 
-  it.each([[99, null], [100, 10], [120, 9], [400, 5]])('gives the plan\'s margin for %i runs', (runs, margin) => {
+  it.each([[99, null], [100, 10], [120, 9], [400, 5], [535, 4], [1120, 3]])('gives the margin of the plan and the design for %i runs', (runs, margin) => {
     expect(marginPoints(runs)).toBe(margin);
   });
 });
@@ -183,15 +195,15 @@ describe('the 400-run target', () => {
 
   it('is met at 400 runs', () => {
     expect(target(at(399))).toEqual({
-      step: 'account', version: FUNNEL_VERSION, needed: 400, reached: exact(399), met: false, startedOn: '2026-12-01', timeUp: false,
+      step: 'account', version: FUNNEL_VERSION, needed: 400, reached: exact(399), marginPoints: 5, met: false, startedOn: '2026-12-01', timeUp: false,
     });
     expect(target(at(400)).met).toBe(true);
-    expect(target(at(5))).toMatchObject({ reached: few, met: false });
+    expect(target(at(5))).toMatchObject({ reached: few, marginPoints: null, met: false });
   });
 
   it.each([7, 28] as const)('counts 56 days back whatever the report shows (%i days)', (days) => {
     const rows = [...at(100, '2026-10-28'), ...at(150, '2026-10-29'), ...at(250)];
-    expect(target(rows, { days })).toMatchObject({ reached: exact(400), met: true });
+    expect(target(rows, { days })).toMatchObject({ reached: exact(400), marginPoints: 5, met: true });
   });
 
   it('counts the current version and the mode of the report only', () => {
@@ -244,7 +256,7 @@ describe('warnings and days left out', () => {
     ];
     const report = build(rows);
     expect(report.flaggedDays).toEqual([
-      { day: DAY, reasons: ['cap'], starts: exact(60), included: false },
+      { day: DAY, reasons: ['cap'], starts: exact(60), medianBefore: exact(1000), included: false },
     ]);
     expect(report.starts).toEqual(exact(50));
     expect(report.target).toMatchObject({ reached: exact(0), met: false });
@@ -311,6 +323,12 @@ describe('warnings and days left out', () => {
   it('compares starts of both modes and all versions, so a release that changes them is not a jump', () => {
     const rows = [...quiet(100), ...rowsOn(DAY, [['start', 'hook', 100]], 'paid', 2)];
     expect(buildFunnelReport(rows, { now: NOW, days: 7, mode: 'paid' }, null).flaggedDays).toEqual([]);
+  });
+
+  it('names the median it compared with, and hides a small one', () => {
+    const jump = (perDay: number) => flagged([...quiet(perDay), ...rowsOn(DAY, [['start', 'hook', 500]])])[0]?.medianBefore;
+    expect(jump(41)).toEqual(exact(41));
+    expect(jump(9)).toEqual(few);
   });
 
   it('gives both reasons at once', () => {

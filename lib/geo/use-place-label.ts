@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { roundPoint } from '@/lib/geo/round-point';
 import type { AppLanguage } from '@/lib/settings/preferences';
 
 const DEBOUNCE_MS = 350;
@@ -10,13 +11,15 @@ type UsePlaceLabelResult = {
   loading: boolean;
 };
 
+/** The label of the place around a point. Only the rounded point leaves the browser. */
 export function usePlaceLabel(
-  lat: number,
-  lng: number,
+  exactLat: number,
+  exactLng: number,
   language: AppLanguage,
   fallbackLabel: string,
   enabled = true,
 ): UsePlaceLabelResult {
+  const { lat, lng } = roundPoint({ lat: exactLat, lng: exactLng });
   const [label, setLabel] = useState(fallbackLabel);
   const [loading, setLoading] = useState(false);
 

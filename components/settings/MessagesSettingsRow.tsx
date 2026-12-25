@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SettingsChevron } from '@/components/settings/SettingsUi';
@@ -37,7 +38,7 @@ export function MessagesSettingsRow() {
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <span className="material-symbols-outlined text-label-md text-on-surface-variant">chat_bubble</span>
+          <Icon name="chat_bubble" className="text-label-md text-on-surface-variant" />
           <span className="text-body-md text-on-surface">{messages.settings.myMessages}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">

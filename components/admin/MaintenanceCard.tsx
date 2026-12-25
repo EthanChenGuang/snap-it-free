@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CleanupPreview, CleanupResult } from '@/lib/admin/cleanup';
@@ -104,9 +105,7 @@ export function MaintenanceMetric({
     <div className="dashboard-metric-card">
       <div className="dashboard-metric-card-head">
         <span className="dashboard-metric-card-label">数据库维护</span>
-        <span className="material-symbols-outlined dashboard-metric-card-icon" aria-hidden>
-          cleaning_services
-        </span>
+        <Icon name="cleaning_services" className="dashboard-metric-card-icon" aria-hidden />
       </div>
 
       {preview ? (
@@ -155,7 +154,7 @@ export function MaintenancePanel({
           </p>
         </div>
         <span className="dashboard-service-card-icon-wrap" aria-hidden>
-          <span className="material-symbols-outlined text-[20px] text-[#ff9500]">delete_sweep</span>
+          <Icon name="delete_sweep" className="text-[20px] text-[#ff9500]" />
         </span>
       </div>
 

@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import type { AdminAlert } from '@/lib/admin/types';
 import type { MaintenanceState } from '@/components/admin/MaintenanceCard';
@@ -31,7 +33,7 @@ function CompactTile({
   ariaLabel,
 }: {
   label: string;
-  icon: string;
+  icon: IconName;
   children: React.ReactNode;
   href?: string;
   ariaLabel?: string;
@@ -39,9 +41,7 @@ function CompactTile({
   const head = (
     <div className="dashboard-compact-tile-head">
       <span className="dashboard-control-tile-label">{label}</span>
-      <span className="material-symbols-outlined dashboard-control-tile-icon" aria-hidden>
-        {icon}
-      </span>
+      <Icon name={icon} className="dashboard-control-tile-icon" aria-hidden />
     </div>
   );
 
@@ -118,9 +118,7 @@ function AlertsPanel({ alerts }: { alerts: AdminAlert[] }) {
           {alerts.map((alert) => (
             <li key={alert.id}>
               <Link href={adminRunHref(alert.id)} className="dashboard-alert-item">
-                <span className="material-symbols-outlined dashboard-alert-icon" aria-hidden>
-                  warning
-                </span>
+                <Icon name="warning" className="dashboard-alert-icon" aria-hidden />
                 <div className="dashboard-alert-body">
                   <span className="dashboard-alert-source">{alert.source}</span>
                   <span className="dashboard-alert-message">{alert.message}</span>

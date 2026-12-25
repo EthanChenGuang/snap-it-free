@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -252,9 +253,7 @@ export function SourceDetailClient({ initialSource }: SourceDetailClientProps) {
     <div className="source-detail-page mx-auto max-w-6xl px-1 pb-8">
       <nav className="source-detail-breadcrumb">
         <Link href="/admin/sources" className="source-detail-breadcrumb-link">
-          <span className="material-symbols-outlined text-[18px]" aria-hidden>
-            chevron_left
-          </span>
+          <Icon name="chevron_left" className="text-[18px]" aria-hidden />
           {sourcesMessages.breadcrumbSources}
         </Link>
         <span aria-hidden>/</span>
@@ -383,9 +382,7 @@ export function SourceDetailClient({ initialSource }: SourceDetailClientProps) {
                   className="absolute right-2 top-2 text-secondary hover:text-on-surface"
                   aria-label={showSessionJson ? 'Hide session JSON' : 'Show session JSON'}
                 >
-                  <span className="material-symbols-outlined text-[20px]" aria-hidden>
-                    {showSessionJson ? 'visibility_off' : 'visibility'}
-                  </span>
+                  <Icon name={showSessionJson ? 'visibility_off' : 'visibility'} className="text-[20px]" aria-hidden />
                 </button>
               </div>
 
@@ -469,9 +466,7 @@ export function SourceDetailClient({ initialSource }: SourceDetailClientProps) {
                 </div>
                 {useProxyUrl && !initialSource.proxyConfigured ? (
                   <p className="source-detail-inline-banner source-detail-inline-banner-warning mt-3">
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                      warning
-                    </span>
+                    <Icon name="warning" className="text-[18px]" aria-hidden />
                     <span>
                       {sourcesMessages.sourceProxyMissingHelp}{' '}
                       <Link href="/admin/settings" className="underline underline-offset-2">
@@ -504,9 +499,7 @@ export function SourceDetailClient({ initialSource }: SourceDetailClientProps) {
                   </div>
                   {!initialSource.proxyConfigured ? (
                     <p className="source-detail-inline-banner source-detail-inline-banner-warning mt-3">
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                        warning
-                      </span>
+                      <Icon name="warning" className="text-[18px]" aria-hidden />
                       <span>
                         {sourcesMessages.facebookProxyHelp}{' '}
                         <Link href="/admin/settings" className="underline underline-offset-2">
@@ -575,9 +568,7 @@ export function SourceDetailClient({ initialSource }: SourceDetailClientProps) {
                     <div className="source-detail-preset-card-head">
                       <span className="source-detail-preset-title">{preset.title}</span>
                       {selected ? (
-                        <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                          check_circle
-                        </span>
+                        <Icon name="check_circle" className="text-[18px]" aria-hidden />
                       ) : null}
                     </div>
                     <p className="source-detail-preset-description">{preset.description}</p>
@@ -596,21 +587,15 @@ export function SourceDetailClient({ initialSource }: SourceDetailClientProps) {
             </header>
             <div className="source-detail-threshold-tags">
               <span className="source-detail-threshold-tag tabular-nums">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                  check_circle
-                </span>
+                <Icon name="check_circle" className="text-[18px]" aria-hidden />
                 {sourcesMessages.thresholdSelector} ≥{formatThresholdPercent(SCRAPE_MIN_SELECTOR_RATE)}
               </span>
               <span className="source-detail-threshold-tag tabular-nums">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                  check_circle
-                </span>
+                <Icon name="check_circle" className="text-[18px]" aria-hidden />
                 {sourcesMessages.thresholdCount} ≥{formatThresholdPercent(SCRAPE_MIN_COUNT_RATIO)}
               </span>
               <span className="source-detail-threshold-tag tabular-nums">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden>
-                  check_circle
-                </span>
+                <Icon name="check_circle" className="text-[18px]" aria-hidden />
                 {sourcesMessages.thresholdGeo} ≥
                 {formatThresholdPercent(SCRAPE_MIN_GEO_RESOLUTION_RATE)}
               </span>

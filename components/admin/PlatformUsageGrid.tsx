@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconName } from '@/lib/icons/names';
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { DashboardSectionHeader } from '@/components/admin/DashboardSectionHeader';
@@ -100,7 +102,7 @@ function PlatformCard({
 }: {
   title: string;
   subtitle: string;
-  icon: string;
+  icon: IconName;
   iconTint: string;
   href: string;
   children: React.ReactNode;
@@ -117,7 +119,7 @@ function PlatformCard({
           style={{ background: iconTint }}
           aria-hidden
         >
-          <span className="material-symbols-outlined text-[18px] text-[#1d1d1f]">{icon}</span>
+          <Icon name={icon} className="text-[18px] text-[#1d1d1f]" />
         </span>
       </div>
       <div className="dashboard-platform-card-body">{children}</div>

@@ -41,7 +41,7 @@ export type FunnelDailyRow = {
   runs: number;
 };
 
-/** `few` stands for 1 to 9. The number itself never leaves this module. */
+/** `few` stands for 1 to 9. The number itself is not sent, but it can sometimes be worked out from the others. */
 export type ShownCount = { kind: 'exact'; value: number } | { kind: 'few' };
 
 export type FunnelStepReport = {
@@ -65,6 +65,8 @@ export type FlaggedDay = {
   reasons: ('cap' | 'jump')[];
   /** Starts that day in both modes and all versions, which is what the jump check compares. */
   starts: ShownCount;
+  /** Median starts a day in the 14 days before. */
+  medianBefore: ShownCount;
   /** False: left out of every number in the report. */
   included: boolean;
 };
@@ -78,6 +80,8 @@ export type FunnelReport = {
   to: string;
   /** No data at all for this mode and version, as opposed to days left out. */
   empty: boolean;
+  /** Days shown that have numbers of this mode and version and are not left out. */
+  daysWithCounts: number;
   starts: ShownCount;
   steps: FunnelStepReport[];
   /** Runs that ended without leaving. `paywall_closed` is not here: it is in `left` at `paywall`. */
@@ -88,6 +92,8 @@ export type FunnelReport = {
     version: number;
     needed: number;
     reached: ShownCount;
+    /** 95% margin over these 56 days in points; null below 100 runs, where no judgement is possible. */
+    marginPoints: number | null;
     met: boolean;
     /** First day with a count of this version and mode; null before the first one. */
     startedOn: string | null;
@@ -139,9 +145,9 @@ export function funnelWindow(now: Date, days: number): { loadFrom: string; targe
   return { loadFrom: addDays(targetFrom, -JUMP_HISTORY_DAYS), targetFrom, from: addDays(to, 1 - days), to };
 }
 
-/** Half the width of a 95% interval at 50%, in points, rounded up: 10 at 100 runs, 5 at 400. */
+/** Half the width of a 95% interval at 50%, in points: 10 at 100 runs, 5 at 400. */
 export function marginPoints(runs: number): number | null {
-  return runs < MIN_RUNS_FOR_PERCENT ? null : Math.ceil(98 / Math.sqrt(runs));
+  return runs < MIN_RUNS_FOR_PERCENT ? null : Math.round(98 / Math.sqrt(runs));
 }
 
 const shown = (count: number): ShownCount => (count > 0 && count < MIN_SHOWN ? { kind: 'few' } : { kind: 'exact', value: count });
@@ -176,11 +182,12 @@ function flagDays(
     const before = Array.from({ length: JUMP_HISTORY_DAYS }, (_, i) => startsOn.get(addDays(day, -1 - i)) ?? 0);
     jumpCheck.active = before.filter((count) => count > 0).length >= JUMP_MIN_DAYS_WITH_DATA;
     if (!jumpCheck.active && starts > 0) jumpCheck.uncheckedDays.push(day);
+    const medianBefore = median(before);
     const reasons: FlaggedDay['reasons'] = [];
     if (capped.has(day)) reasons.push('cap');
-    if (jumpCheck.active && starts >= JUMP_MIN_STARTS && starts > JUMP_FACTOR * median(before)) reasons.push('jump');
+    if (jumpCheck.active && starts >= JUMP_MIN_STARTS && starts > JUMP_FACTOR * medianBefore) reasons.push('jump');
     if (reasons.length === 0) continue;
-    flaggedDays.push({ day, reasons, starts: shown(starts), included: includeDays.includes(day) });
+    flaggedDays.push({ day, reasons, starts: shown(starts), medianBefore: shown(medianBefore), included: includeDays.includes(day) });
   }
   return { flaggedDays, jumpCheck };
 }
@@ -241,6 +248,7 @@ export function buildFunnelReport(
     from,
     to,
     empty: all.length === 0,
+    daysWithCounts: new Set(counted.map((row) => row.day)).size,
     starts: shown(sumRuns(counted, (row) => row.to_step === 'hook')),
     steps: steps.map((step) => reportStep(step, counted)),
     ends: ends.map((end) => ({ end, runs: shown(sumRuns(counted, (row) => row.to_step === end)) })),
@@ -249,6 +257,7 @@ export function buildFunnelReport(
       version: FUNNEL_VERSION,
       needed: TARGET_RUNS,
       reached: shown(atAccount),
+      marginPoints: marginPoints(atAccount),
       met: atAccount >= TARGET_RUNS,
       startedOn,
       timeUp: startedOn !== null && startedOn <= targetFrom,

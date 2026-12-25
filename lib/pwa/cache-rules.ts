@@ -12,9 +12,12 @@ export type StorageRule =
   | 'if-signed-out'
   /** Photos and map data of other sites. */
   | 'public-file'
-  /** The app's own files and fonts: left to the default rules. */
+  /** The app's own files: left to the default rules. */
   | 'static'
   | 'never';
+
+/** Sent by the app to the worker when an account is deleted: forget stored pages, place names, photos and maps. */
+export const FORGET_STORED_MESSAGE = 'forget-stored';
 
 export const PUBLIC_API_PATHS: readonly string[] = ['/api/geo/reverse', '/api/onboarding/summary'];
 
@@ -34,13 +37,11 @@ const LISTING_PAGE = /^\/listing\/[0-9a-f-]{36}$/i;
 const SIGN_IN_SECRETS: readonly string[] = ['code', 'token', 'token_hash', 'access_token', 'refresh_token'];
 
 const STATIC_PATHS = /^\/(_next|icons|images|maplibre)\/|^\/manifest\.webmanifest$/;
-const FONT_HOSTS: readonly string[] = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const PUBLIC_FILE_HOSTS = /(^|\.)(sbito\.it|subito\.it|vinted\.net|wallapop\.com|tiles\.openfreemap\.org|fbcdn\.net)$/;
 
 export function storageRule(url: URL, sameOrigin: boolean): StorageRule {
   const { hostname, pathname, searchParams } = url;
   if (!sameOrigin) {
-    if (FONT_HOSTS.includes(hostname)) return 'static';
     const isPublicPhoto = hostname.endsWith('.supabase.co') && pathname.startsWith('/storage/v1/object/public/');
     return isPublicPhoto || PUBLIC_FILE_HOSTS.test(hostname) ? 'public-file' : 'never';
   }

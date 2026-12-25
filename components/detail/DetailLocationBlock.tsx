@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import dynamic from 'next/dynamic';
 import type { ListingRow } from '@/lib/listings/types';
 import { useMessages } from '@/lib/i18n/useMessages';
@@ -27,7 +28,7 @@ export function DetailLocationBlock({ listing }: DetailLocationBlockProps) {
     <div className="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low">
       <div className="flex items-center gap-space-md p-space-md">
         <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-space-sm">
-          <span className="material-symbols-outlined text-primary">map</span>
+          <Icon name="map" className="text-primary" />
         </div>
         <div>
           <p className="text-label-sm uppercase tracking-tighter text-secondary">

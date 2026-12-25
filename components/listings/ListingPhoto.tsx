@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useInView } from '@/hooks/useInView';
 import {
@@ -75,7 +76,7 @@ export function ListingPhoto({
           fallbackClassName,
         )}
       >
-        <span className="material-symbols-outlined">image</span>
+        <Icon name="image" />
       </div>
     );
   }

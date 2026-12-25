@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -110,9 +111,7 @@ export function ConversationThread({
               <p className="truncate text-label-md font-semibold text-on-surface">{listing.title}</p>
               <p className="text-label-sm text-on-surface-variant">{messages.detail.costFreeLabel}</p>
             </div>
-            <span className="material-symbols-outlined shrink-0 text-on-surface-variant">
-              chevron_right
-            </span>
+            <Icon name="chevron_right" className="shrink-0 text-on-surface-variant" />
           </Link>
         ) : null}
 
@@ -219,7 +218,7 @@ export function ConversationThread({
                   : 'bg-surface-container text-on-surface-variant',
               )}
             >
-              <span className="material-symbols-outlined text-lg">arrow_upward</span>
+              <Icon name="arrow_upward" className="text-lg" />
             </button>
           </div>
         </div>

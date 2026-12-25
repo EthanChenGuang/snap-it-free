@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import {
@@ -24,9 +25,7 @@ function RejectDetailEmptyState() {
   return (
     <div className="runs-detail-panel flex h-full flex-col items-center justify-center px-8 text-center">
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-black/[0.04] text-[#86868b]">
-        <span className="material-symbols-outlined text-[24px]" aria-hidden>
-          block
-        </span>
+        <Icon name="block" className="text-[24px]" aria-hidden />
       </div>
       <p className="text-[15px] font-medium text-[#1d1d1f]">{rejectsMessages.selectRejectTitle}</p>
       <p className="mt-1 max-w-sm text-[13px] text-[#86868b]">{rejectsMessages.selectRejectBody}</p>
@@ -109,12 +108,11 @@ export function RejectDetailPanel({ item, onRescrape }: RejectDetailPanelProps) 
                 onClick={() => void handleRescrape()}
                 className="runs-primary-btn gap-1.5 disabled:opacity-60"
               >
-                <span
-                  className={`material-symbols-outlined text-[16px] ${rescrapeState === 'loading' ? 'animate-spin' : ''}`}
+                <Icon
+                  name={rescrapeState === 'loading' ? 'progress_activity' : 'refresh'}
+                  className={`text-[16px] ${rescrapeState === 'loading' ? 'animate-spin' : ''}`}
                   aria-hidden
-                >
-                  {rescrapeState === 'loading' ? 'progress_activity' : 'refresh'}
-                </span>
+                />
                 {rescrapeState === 'loading'
                   ? rejectsMessages.rescraping
                   : rejectsMessages.rescrapeOne}
@@ -126,9 +124,7 @@ export function RejectDetailPanel({ item, onRescrape }: RejectDetailPanelProps) 
               className="runs-toolbar-btn gap-1.5"
               aria-label={rejectsMessages.copyListingId}
             >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden>
-                {copied ? 'check' : 'content_copy'}
-              </span>
+              <Icon name={copied ? 'check' : 'content_copy'} className="text-[16px]" aria-hidden />
               {copied ? rejectsMessages.copiedListingId : rejectsMessages.copyListingId}
             </button>
           </div>
@@ -221,9 +217,7 @@ export function RejectDetailPanel({ item, onRescrape }: RejectDetailPanelProps) 
               className="inline-flex items-center gap-1 text-[13px] font-medium text-[#007aff] hover:underline"
             >
               {rejectsMessages.linkedRun}
-              <span className="material-symbols-outlined text-[16px]" aria-hidden>
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" className="text-[16px]" aria-hidden />
             </Link>
           </div>
         ) : null}

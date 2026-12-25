@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icons/Icon';
 import Image from 'next/image';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -28,6 +29,7 @@ import {
   SUBITO_CATEGORY_SLUGS,
 } from '@/lib/listings/subito-categories';
 import { preparePhotoForUpload } from '@/lib/ugc/prepare-upload';
+import { roundPoint } from '@/lib/geo/round-point';
 import { isWithinUgcPickupBounds } from '@/lib/ugc/schemas';
 import { cn } from '@/lib/utils';
 
@@ -449,8 +451,7 @@ export function PostForm() {
           title: title.trim(),
           photoUrl: photoUrls[0],
           photoUrls,
-          lat,
-          lng,
+          ...roundPoint({ lat, lng }),
           postCategory: categorySlug,
           description: buildDescription(description, categorySlug, condition, messages, language),
         }),
@@ -524,7 +525,7 @@ export function PostForm() {
                     : 'text-on-surface-variant hover:text-on-surface',
                 )}
               >
-                <span className="material-symbols-outlined text-h3">view_carousel</span>
+                <Icon name="view_carousel" className="text-h3" />
               </button>
               <button
                 type="button"
@@ -538,7 +539,7 @@ export function PostForm() {
                     : 'text-on-surface-variant hover:text-on-surface',
                 )}
               >
-                <span className="material-symbols-outlined text-h3">grid_view</span>
+                <Icon name="grid_view" className="text-h3" />
               </button>
             </div>
           </div>
@@ -737,12 +738,12 @@ export function PostForm() {
             className="flex w-full items-center justify-between rounded-2xl border border-outline-variant/50 bg-surface-container/70 p-4 transition-all duration-150 hover:bg-surface-container-high/60 active:scale-[0.99]"
           >
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-on-surface-variant">location_on</span>
+              <Icon name="location_on" className="text-on-surface-variant" />
               <p className="text-sm font-medium text-on-surface">
                 {locationConfirmed ? cityLabel : messages.post.locationRowPending}
               </p>
             </div>
-            <span className="material-symbols-outlined text-on-surface-variant">chevron_right</span>
+            <Icon name="chevron_right" className="text-on-surface-variant" />
           </button>
         </section>
 
