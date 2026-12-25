@@ -44,3 +44,10 @@ Queue, in order:
 11. Tighten the authorization of the scheduled routes under app/api/cron.
 12. Admin translation retry: refuse listings posted by users (one-line source check).
 13. Privacy page: name OpenStreetMap Nominatim, which gets coordinates from /api/geo/reverse (with funnel part F and the lawyer).
+
+2026-12-25, 13:09Z
+
+| Task | Role | Branch | Base | State | Next |
+|---|---|---|---|---|---|
+| Four funnel and consent designs | design | plan/funnel-designs | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | started | its report, then the owner looks |
+| Privacy page: contact and missing facts | executor | exec/privacy-facts | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | started | its report, review, owner approves the text |

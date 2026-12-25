@@ -28,3 +28,5 @@ OPEN, evening of 2026-12-24
 - Try a real phone notification once (Settings, push on, alert with a common keyword)
 
 OPEN, 2026-12-25: the four items above. Everything older in this file is done or superseded.
+
+2026-12-25, 13:09Z: favourites, Stitch key and mailbox are done. OPEN: legal name for the privacy page; send the email to the lawyer; say whether a phone notification arrived.
