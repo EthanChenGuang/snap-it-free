@@ -191,10 +191,10 @@ try {
   });
   const page = await open('/admin/onboarding');
   check('hook as in the design', (await step(page, 'hook')).includes('离开 210 次（19%，±3） 继续 910 次'), await step(page, 'hook'));
-  check('account as in the design, but "not now" is hidden', (await step(page, 'account')).includes('离开 90 次（14%，±4） 继续 565 次（含「稍后再说」） 选「稍后再说」 不显示'), await step(page, 'account'));
-  check('the hidden exit at alerts, and the next smallest', (await step(page, 'alerts')).endsWith('离开 少于 10 次') && (await step(page, 'mobility')).endsWith('离开 不显示'));
+  check('account as in the design', (await step(page, 'account')).includes('离开 90 次（14%，±4） 继续 425 次 选「稍后再说」 140 次'), await step(page, 'account'));
+  check('the small exit at alerts is not shown directly', (await step(page, 'alerts')).endsWith('离开 少于 10 次') && (await step(page, 'mobility')).includes('离开 10 次'));
   const html = await page.content() + (await (await page.request.get(`${BASE}/admin/onboarding`)).text());
-  check('no hidden number in what the browser gets', !/"value":(8|10|140|138)[,}]/.test(html.replaceAll('\\', '')));
+  check('no count of 1 to 9 in what the browser gets', !/"value":[1-9][,}]/.test(html.replaceAll('\\', '')));
 
   table.delay = 700;
   await page.getByRole('button', { name: `计入 ${Number(JUMP_DAY.slice(5, 7))}月${Number(JUMP_DAY.slice(8))}日` }).click();
@@ -230,6 +230,13 @@ try {
   check('paid: not wider than the screen', (await overflow(paid)) <= 0);
   await shot(paid, 'paid-360');
   await paid.context().close();
+
+  sql(`truncate onboarding_funnel_daily; insert into onboarding_funnel_daily (day, flow_version, mode, from_step, to_step, runs)
+    values ${[...row(daysAgo(50), 1, 'free', 'start', 'hook', 300), ...row(daysAgo(50), 1, 'free', 'preview', 'account', 300)].join(',')};`);
+  await everySize('old-data', '/admin/onboarding', async (p) => {
+    const all = await text(p);
+    return all.includes('这段时间没有数据') && !all.includes('还没有数据') && all.includes('到达「账号」300 次');
+  });
 
   // --- Who may see it ----------------------------------------------------------------------------
   table.reads = 0;

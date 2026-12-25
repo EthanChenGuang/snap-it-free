@@ -18,8 +18,7 @@ const number = (value: number) => value.toLocaleString('en-US');
 
 function count(value: ShownCount | null): string {
   if (!value) return copy.unknown;
-  if (value.kind === 'exact') return copy.times(number(value.value));
-  return value.kind === 'few' ? copy.few : copy.withheld;
+  return value.kind === 'exact' ? copy.times(number(value.value)) : copy.few;
 }
 
 /** 2026-12-09 → 12月9日 */
@@ -28,11 +27,7 @@ function dayLabel(day: string): string {
   return `${month}月${date}日`;
 }
 
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-}
-
-/** Share of the starts, in percent. A hidden count is drawn as 10, so that its bar does not show it. */
+/** Share of the starts, in percent. A count of 1 to 9 is drawn as 10, so that its bar does not show it. */
 function barWidth(reached: ShownCount, starts: ShownCount): number {
   if (starts.kind !== 'exact' || starts.value === 0) return 0;
   return Math.min(100, (100 * (reached.kind === 'exact' ? reached.value : 10)) / starts.value);
@@ -111,11 +106,26 @@ function FlaggedDays({ report, onToggle }: { report: FunnelReport; onToggle: (da
   );
 }
 
-function Summary({ report }: { report: FunnelReport }) {
+/** The target looks at 56 days of its own, so its precision is not that of the steps below. */
+function Target({ report }: { report: FunnelReport }) {
   const { target } = report;
-  const leftOut = report.flaggedDays.filter((flag) => !flag.included && flag.day >= report.from).length;
+  const account = report.steps.find((step) => step.step === target.step);
+  return (
+    <div className={cn('space-y-1 rounded-lg bg-[var(--funnel-soft)] px-3 py-2.5 text-[13px] leading-normal', MUTED)}>
+      <p>
+        {copy.target(target.version, count(target.reached), target.needed)}
+        <strong className="font-semibold text-[var(--funnel-text)]">
+          {target.met ? copy.targetMet : target.timeUp ? copy.targetTimeUp : copy.targetNotMet}
+        </strong>
+      </p>
+      {report.empty ? null : <p>{copy.periodMargin(account?.marginPoints ?? null)}</p>}
+    </div>
+  );
+}
+
+function Summary({ report }: { report: FunnelReport }) {
   const rows = [
-    [copy.countedDays, copy.days(daysBetween(report.from, report.to) - leftOut)],
+    [copy.countedDays, copy.days(report.daysWithCounts)],
     [copy.starts, count(report.starts)],
     ...report.ends.map(({ end, runs }) => [copy.ends[end], count(runs)]),
   ];
@@ -130,12 +140,9 @@ function Summary({ report }: { report: FunnelReport }) {
           </div>
         ))}
       </dl>
-      <p className={cn('mt-2 rounded-lg bg-[var(--funnel-soft)] px-3 py-2.5 text-[13px] leading-normal', MUTED)}>
-        {copy.target(target.version, count(target.reached), target.needed)}
-        <strong className="font-semibold text-[var(--funnel-text)]">
-          {target.met ? copy.targetMet : target.timeUp ? copy.targetTimeUp : copy.targetNotMet}
-        </strong>
-      </p>
+      <div className="mt-2">
+        <Target report={report} />
+      </div>
     </section>
   );
 }
@@ -147,7 +154,7 @@ function StepRow({ step, index, starts, guest }: {
   /** Only at the account step of the free flow. */
   guest: ShownCount | undefined;
 }) {
-  // "Not now" has its own number, so it is taken out of "went on". A hidden one stays in, or the difference would show it.
+  // "Not now" has its own number, so it is taken out of "went on". A hidden one is not known here and stays in.
   let wentOn = step.wentOn;
   let withGuests = guest !== undefined;
   if (guest?.kind === 'exact' && wentOn?.kind === 'exact') {
@@ -226,6 +233,21 @@ function Report({ report, onToggle }: { report: FunnelReport; onToggle: (day: st
   );
 }
 
+function EmptyReport({ report, onToggle }: { report: FunnelReport; onToggle: (day: string) => void }) {
+  const { startedOn } = report.target;
+  // Counting that began today has no full day to show yet.
+  if (startedOn === null || startedOn > report.to) return <StatusCard title={copy.emptyTitle} body={copy.emptyBody} />;
+  return (
+    <>
+      <FlaggedDays report={report} onToggle={onToggle} />
+      <StatusCard title={copy.emptyPeriodTitle} body={copy.emptyPeriodBody} />
+      <section className={PANEL}>
+        <Target report={report} />
+      </section>
+    </>
+  );
+}
+
 type OnboardingFunnelClientProps = {
   query: FunnelQuery;
   period: { from: string; to: string };
@@ -270,7 +292,7 @@ export function OnboardingFunnelClient({ query, period, result }: OnboardingFunn
     );
   } else if (result.status === 'ok') {
     body = result.report.empty ? (
-      <StatusCard title={copy.emptyTitle} body={copy.emptyBody} />
+      <EmptyReport report={result.report} onToggle={toggleDay} />
     ) : (
       <Report report={result.report} onToggle={toggleDay} />
     );

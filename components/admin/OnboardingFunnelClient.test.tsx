@@ -50,7 +50,7 @@ describe('the numbers', () => {
     expect(page.row('hook')).toContain('离开 100 次（8%，±3）');
     expect(page.row('hook')).toContain('继续 1,200 次');
     expect(page.text()).toContain('走完引导980 次');
-    expect(page.text()).toContain('计入的日子28 天');
+    expect(page.text()).toContain('有数据且已计入的日子1 天');
     expect(page.text()).not.toContain('示例');
   });
 
@@ -62,19 +62,19 @@ describe('the numbers', () => {
     expect(page.row('alerts')).not.toContain('稍后再说');
   });
 
-  it('gives no hidden number away, not in a sum and not in the width of a bar', async () => {
-    // 5 leave at alerts and 60 at account, so 60 and "not now" are withheld.
-    const rows = rowsOn(DAY, FREE.map(([from, to, runs]) => [from, to, from === 'alerts' ? 795 : runs]));
-    const page = await showRows(rows);
-    expect(page.row('alerts')).toContain('离开 少于 10 次');
-    expect(page.row('account')).toContain('离开 不显示');
-    for (const step of ['account', 'alerts']) expect(page.row(step)).not.toContain('继续');
-    expect(page.text()).toContain('走完引导995 次');
-
-    const tiny = await showRows([...rowsOn(DAY, FREE), ...rowsOn(DAY, [['hook', 'how', 3]])]);
-    expect(tiny.row('how')).toContain('到达 少于 10 次');
-    const width = tiny.container.querySelector<HTMLElement>('[data-step="how"] [style]')!.style.width;
+  it('shows a small number neither directly nor in the width of a bar, and promises no more than that', async () => {
+    const page = await showRows([...rowsOn(DAY, FREE), ...rowsOn(DAY, [['hook', 'how', 3]])]);
+    expect(page.row('how')).toContain('到达 少于 10 次');
+    const width = page.container.querySelector<HTMLElement>('[data-step="how"] [style]')!.style.width;
     expect(parseFloat(width)).toBeCloseTo((100 * 10) / 1300, 1);
+    expect(page.text()).toContain('有些小数字仍可能从其他数字推算出来');
+  });
+
+  it('hides a small rest of "went on" beside "not now"', async () => {
+    const page = await showRows(rowsOn(DAY, [
+      ['start', 'hook', 200], ['hook', 'preview', 200], ['preview', 'account', 200], ['account', 'finished_guest', 100], ['account', 'finished', 7],
+    ]));
+    expect(page.row('account')).toContain('继续 少于 10 次');
   });
 
   it('adds "not now" to "went on" and says so when it is hidden itself', async () => {
@@ -113,12 +113,24 @@ describe('the numbers', () => {
 describe('the target', () => {
   const account = (runs: number): Move[] => [['start', 'hook', runs], ['hook', 'preview', runs], ['preview', 'account', runs]];
   it.each([
-    [450, DAY, copy.targetMet],
-    [150, DAY, copy.targetNotMet],
-    [150, '2026-01-01', copy.targetTimeUp],
+    [450, DAY, '已达到，这 56 天合计的误差约 ±5 个百分点或更小。'],
+    [450, '2026-01-01', '已达到，这 56 天合计的误差约 ±5 个百分点或更小。'],
+    [399, DAY, '还不够，先不要下结论。'],
+    [399, '2026-01-01', '已满 56 天仍不够，不能下结论。'],
+    [20, '2026-01-01', '已满 56 天仍不够，不能下结论。'],
   ])('at %i runs, counted since %s', async (runs, startedOn, sentence) => {
     const page = await showRows(rowsOn(DAY, account(runs)), {}, startedOn);
-    expect(page.text()).toContain(`到达「账号」${runs} 次，目标 400 次。${sentence}`);
+    expect(page.text()).toContain(`最近 56 天（流程版本 1）到达「账号」${runs} 次，目标 400 次。${sentence}`);
+    expect(page.text()).not.toContain('可以按现有次数判断');
+  });
+
+  it('gives the margin of the period shown separately', async () => {
+    const rows = [...rowsOn('2026-11-10', account(224)), ...rowsOn(DAY, account(224))];
+    const page = await showRows(rows);
+    expect(page.text()).toContain('到达「账号」448 次');
+    expect(page.text()).toContain('下面所选时间范围内，「账号」这一步的误差约 ±7 个百分点。');
+    const small = await showRows([...rowsOn('2026-11-10', account(400)), ...rowsOn(DAY, account(99))]);
+    expect(small.text()).toContain('下面所选时间范围内，到达「账号」不足 100 次，没有百分比。');
   });
 });
 
@@ -131,7 +143,7 @@ describe('days left out', () => {
     expect(page.text()).toContain('有 2 天没有计入');
     expect(page.text()).toContain('开始 214 次，超过前 14 天中位数（41 次）的 3 倍');
     expect(page.text()).toContain(`11月1日${copy.reasonCap}${copy.outsidePeriod}`);
-    expect(page.text()).toContain('计入的日子27 天');
+    expect(page.text()).toContain('有数据且已计入的日子14 天');
     await click(page.container.querySelector('[aria-label="计入 12月23日"]'));
     expect(router.replace).toHaveBeenCalledWith('/admin/onboarding?include=2026-12-23', { scroll: false });
   });
@@ -139,7 +151,7 @@ describe('days left out', () => {
   it('can leave it out again', async () => {
     const page = await showRows(rows, { include: '2026-12-23' });
     expect(page.text()).toContain('有 1 天没有计入');
-    expect(page.text()).toContain('计入的日子28 天');
+    expect(page.text()).toContain('有数据且已计入的日子15 天');
     await click(page.container.querySelector('[aria-label="排除 12月23日"]'));
     expect(router.replace).toHaveBeenCalledWith('/admin/onboarding', { scroll: false });
   });
@@ -158,7 +170,23 @@ describe('without numbers', () => {
   });
 
   it('says that there is no data yet', async () => {
-    expect((await showRows([])).text()).toContain(copy.emptyTitle);
+    expect((await showRows([], {}, null)).text()).toContain(copy.emptyTitle);
+  });
+
+  it('tells no data in this period from no data at all, and keeps the target', async () => {
+    const old = '2026-11-04';
+    const rows = rowsOn(old, [['start', 'hook', 300], ['hook', 'preview', 300], ['preview', 'account', 300]]);
+    const page = await showRows(rows, {}, old);
+    expect(page.text()).toContain('这段时间没有数据');
+    expect(page.text()).not.toContain('还没有数据');
+    expect(page.text()).toContain('到达「账号」300 次');
+    // Today is not a full day yet: nothing can be shown, and nothing was there before.
+    expect((await showRows([], {}, '2026-12-24')).text()).toContain('还没有数据');
+  });
+
+  it('says how many days of the period could not be checked for a jump', async () => {
+    const rows = ['2026-11-10', '2026-12-10', '2026-12-20', DAY].flatMap((day) => rowsOn(day, [['start', 'hook', 20]]));
+    expect((await showRows(rows)).text()).toContain('有 3 天之前的数据太少');
   });
 
   it('offers to try again after a failure, and not to people without access', async () => {
@@ -186,6 +214,20 @@ describe('controls', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/admin/onboarding?mode=paid', { scroll: false });
   });
 
+  it('hides the old dates and numbers until the new ones are here', async () => {
+    let arrived = () => {};
+    router.replace.mockReturnValue(new Promise<void>((resolve) => (arrived = resolve)));
+    const page = await showRows(rowsOn(DAY, FREE));
+    const dates = byText(page.container, 'span', '11月26日 – 12月23日（罗马时间）')!;
+    expect(dates.className).not.toContain('invisible');
+    await click(byText(page.container, 'button', '最近 7 天'));
+    expect(dates.className).toContain('invisible');
+    expect(page.container.querySelector('[role="status"]')).not.toBeNull();
+    expect(page.row('hook')).toBe('');
+    await act(async () => arrived());
+    expect(dates.className).not.toContain('invisible');
+  });
+
   it('offers the versions only when there are several', async () => {
     expect((await showRows(rowsOn(DAY, FREE))).container.querySelector('select')).toBeNull();
     const { container } = await showRows([...rowsOn(DAY, FREE), ...rowsOn(DAY, FREE, 'free', 2)]);
@@ -199,7 +241,7 @@ describe('controls', () => {
   });
 
   it('is in the admin navigation', () => {
-    expect(adminNavItems.map((item) => item.key).slice(2, 4)).toEqual(['billing', 'onboarding']);
+    expect(adminNavItems.slice(2, 4)).toMatchObject([{ key: 'billing' }, { key: 'onboarding', href: '/admin/onboarding' }]);
   });
 });
 

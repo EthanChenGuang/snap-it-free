@@ -41,11 +41,8 @@ export type FunnelDailyRow = {
   runs: number;
 };
 
-/**
- * `few` stands for 1 to 9. `withheld` can be any number: showing it would give a hidden one away by subtraction.
- * Neither number ever leaves this module.
- */
-export type ShownCount = { kind: 'exact'; value: number } | { kind: 'few' } | { kind: 'withheld' };
+/** `few` stands for 1 to 9. The number itself is not sent, but it can sometimes be worked out from the others. */
+export type ShownCount = { kind: 'exact'; value: number } | { kind: 'few' };
 
 export type FunnelStepReport = {
   step: FunnelStep;
@@ -83,6 +80,8 @@ export type FunnelReport = {
   to: string;
   /** No data at all for this mode and version, as opposed to days left out. */
   empty: boolean;
+  /** Days shown that have numbers of this mode and version and are not left out. */
+  daysWithCounts: number;
   starts: ShownCount;
   steps: FunnelStepReport[];
   /** Runs that ended without leaving. `paywall_closed` is not here: it is in `left` at `paywall`. */
@@ -209,31 +208,6 @@ function reportStep(step: FunnelStep, rows: readonly FunnelDailyRow[]): FunnelSt
   };
 }
 
-const isHidden = (count: ShownCount | null | undefined) => count?.kind === 'few' || count?.kind === 'withheld';
-
-/**
- * Starts minus ends is the sum of all exits, so a single hidden one could be worked out. Withholds the next smallest too:
- * the smallest of at least 10, or a zero when there is no other.
- */
-function withholdSecondLeft(steps: FunnelStepReport[]): FunnelStepReport[] {
-  if (steps.filter((s) => isHidden(s.left)).length !== 1) return steps;
-  const size = ({ left }: FunnelStepReport) => (left?.kind === 'exact' ? left.value || Number.MAX_VALUE : Infinity);
-  const smallest = Math.min(...steps.map(size));
-  const second = smallest < Infinity ? steps.find((s) => size(s) === smallest) : null;
-  return steps.map((s) => (s === second ? { ...s, left: { kind: 'withheld' }, wentOn: null, leftPercent: null } : s));
-}
-
-/**
- * The last steps have a balance of their own: runs reaching `account` (paid: `paywall`) minus the ends are the exits from there
- * on. With one of those hidden, the smaller end is withheld.
- */
-function withholdEnd(ends: FunnelReport['ends'], steps: readonly FunnelStepReport[], mode: FunnelMode): FunnelReport['ends'] {
-  const last: FunnelStep[] = mode === 'free' ? ['account', 'alerts'] : ['paywall'];
-  if (steps.filter((s) => last.includes(s.step) && isHidden(s.left)).length !== 1) return ends;
-  const extra: FunnelEnd = mode === 'free' ? 'finished_guest' : 'already_subscribed';
-  return ends.map((end) => (end.end === extra ? { end: extra, runs: { kind: 'withheld' } } : end));
-}
-
 /** `rows` must cover `funnelWindow`; anything outside it is ignored. `startedOn` is the first day of the current version and mode. */
 export function buildFunnelReport(
   rows: readonly FunnelDailyRow[],
@@ -250,9 +224,7 @@ export function buildFunnelReport(
   const leftOut = new Set(flaggedDays.filter((flag) => !flag.included).map((flag) => flag.day));
   const counted = all.filter((row) => !leftOut.has(row.day));
 
-  const steps = withholdSecondLeft(
-    FUNNEL_STEPS.filter((step) => mode === 'paid' || step !== 'paywall').map((step) => reportStep(step, counted)),
-  );
+  const steps = FUNNEL_STEPS.filter((step) => mode === 'paid' || step !== 'paywall');
   const ends = FUNNEL_ENDS.filter(
     (end) => end !== 'paywall_closed' && (mode === 'free') === (end === 'finished' || end === 'finished_guest'),
   );
@@ -274,9 +246,10 @@ export function buildFunnelReport(
     from,
     to,
     empty: all.length === 0,
+    daysWithCounts: new Set(counted.map((row) => row.day)).size,
     starts: shown(sumRuns(counted, (row) => row.to_step === 'hook')),
-    steps,
-    ends: withholdEnd(ends.map((end) => ({ end, runs: shown(sumRuns(counted, (row) => row.to_step === end)) })), steps, mode),
+    steps: steps.map((step) => reportStep(step, counted)),
+    ends: ends.map((end) => ({ end, runs: shown(sumRuns(counted, (row) => row.to_step === end)) })),
     target: {
       step: 'account',
       version: FUNNEL_VERSION,

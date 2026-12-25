@@ -483,6 +483,8 @@ export const onboardingFunnelMessages = {
   notReadyBody: '数据库里还没有存放统计的表，所以现在没有数字。这不是故障，其他管理页面不受影响。',
   emptyTitle: '还没有数据',
   emptyBody: '这里只显示到昨天为止的完整日子。统计开启后，第二天就能看到第一批数字。',
+  emptyPeriodTitle: '这段时间没有数据',
+  emptyPeriodBody: '以前有过数据，但所选的时间范围内没有。',
   moreOutThanIn: (step: string) => `「${step}」的离开次数算不出来：走出这一步的次数比到达的还多。可能有数据丢失或重复。`,
   daysLeftOut: (count: number) => `有 ${count} 天没有计入`,
   daysAllIncluded: '有异常的日子，已全部计入',
@@ -492,7 +494,7 @@ export const onboardingFunnelMessages = {
   include: '计入',
   exclude: '排除',
   summaryTitle: '概况',
-  countedDays: '计入的日子',
+  countedDays: '有数据且已计入的日子',
   days: (count: number) => `${count} 天`,
   starts: '开始',
   ends: {
@@ -504,9 +506,13 @@ export const onboardingFunnelMessages = {
   },
   target: (version: number, reached: string, needed: number) =>
     `最近 56 天（流程版本 ${version}）到达「账号」${reached}，目标 ${needed} 次。`,
-  targetMet: '已达到，误差约 ±5 个百分点或更小。',
+  targetMet: '已达到，这 56 天合计的误差约 ±5 个百分点或更小。',
   targetNotMet: '还不够，先不要下结论。',
-  targetTimeUp: '已统计满 56 天，可以按现有次数判断，但误差更大。',
+  targetTimeUp: '已满 56 天仍不够，不能下结论。',
+  periodMargin: (margin: number | null) =>
+    margin === null
+      ? '下面所选时间范围内，到达「账号」不足 100 次，没有百分比。'
+      : `下面所选时间范围内，「账号」这一步的误差约 ±${margin} 个百分点。`,
   stepsTitle: '每一步',
   stepsUnit: '单位是「次打开」，不是人数。横条是占开始次数的比例。',
   steps: {
@@ -533,12 +539,11 @@ export const onboardingFunnelMessages = {
   guest: '选「稍后再说」',
   times: (value: string) => `${value} 次`,
   few: '少于 10 次',
-  withheld: '不显示',
   unknown: '—',
   limitsTitle: '怎么看这些数字',
   limits: [
     '± 只是抽样误差，单位是百分点，不包括下面这些情况。到达不足 100 次时不显示百分比；1 到 9 次显示为「少于 10 次」。',
-    '只有一步的离开「少于 10 次」时，会再隐藏一步，必要时再隐藏一项结果，写作「不显示」，以免相减算出那个小数字。',
+    '小数字不直接显示，但有些小数字仍可能从其他数字推算出来。',
     '数的是「次打开」，不是人数。同一个人重新打开或刷新，会再算一次。',
     '「离开」可能偏高：切到邮箱看验证码、网络中断，都可能看起来像离开。',
     '自动程序也会打开引导，所以「开场」的离开率只能当作上限。',

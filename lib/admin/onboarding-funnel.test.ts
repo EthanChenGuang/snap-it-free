@@ -134,6 +134,18 @@ describe('arithmetic', () => {
     expect(report.starts).toEqual(exact(30));
   });
 
+  it('counts the days that have numbers and are not left out', () => {
+    const rows = [
+      ...rowsOn('2026-12-20', [['start', 'hook', 20], ['hook', 'how', 10]]),
+      ...rowsOn('2026-12-21', [['start', 'hook', 20]], 'paid'),
+      ...rowsOn('2026-12-22', [['start', 'hook', 20]], 'free', 2),
+      ...rowsOn(DAY, [['start', 'hook', 20], ['hook', 'how', FUNNEL_DAILY_CAP]]),
+    ];
+    expect(build(rows, { version: 1 }).daysWithCounts).toBe(1);
+    expect(build(rows, { version: 1, includeDays: [DAY] }).daysWithCounts).toBe(2);
+    expect(build([]).daysWithCounts).toBe(0);
+  });
+
   it('says when there is no data', () => {
     const report = buildFunnelReport([], { now: NOW, days: 7, mode: 'free' }, null);
     expect(report).toMatchObject({ empty: true, version: FUNNEL_VERSION, versions: [], starts: exact(0), flaggedDays: [] });
@@ -164,64 +176,9 @@ describe('small counts', () => {
   });
 });
 
-describe('one hidden "left" count', () => {
-  const withheld = { kind: 'withheld' };
-  /** Reached 655 at the account step: 90 left, 140 chose "not now", 95 finished there, 330 went to alerts, where 8 left. */
-  const tail: Move[] = [
-    ['preview', 'account', 655], ['account', 'alerts', 330], ['account', 'finished', 95], ['account', 'finished_guest', 140], ['alerts', 'finished', 322],
-  ];
-  const lefts = (report: FunnelReport) => report.steps.flatMap((s) => (s.left?.kind === 'exact' && s.left.value === 0 ? [] : [[s.step, s.left]]));
-
-  it('withholds the next smallest one, and what would give it back', () => {
-    const report = build(rowsOn(DAY, [['start', 'hook', 1000], ['hook', 'how', 300], ['hook', 'preview', 400], ['how', 'preview', 285], ...tail]));
-    // Left: hook 300, how 15, preview 30, account 90, alerts 8.
-    expect(lefts(report)).toEqual([
-      ['hook', exact(300)], ['how', withheld], ['preview', exact(30)], ['account', exact(90)], ['alerts', few],
-    ]);
-    expect(step(report, 'how')).toMatchObject({ reached: exact(300), wentOn: null, leftPercent: null });
-  });
-
-  it('takes the first of two equal ones, and never a zero while there is another', () => {
-    const report = build(rowsOn(DAY, [['start', 'hook', 115], ['hook', 'how', 110], ['how', 'weekly', 90], ['weekly', 'map', 70], ['map', 'preview', 70], ['preview', 'account', 70], ['account', 'finished', 70]]));
-    expect(lefts(report)).toEqual([['hook', few], ['how', withheld], ['weekly', exact(20)]]);
-  });
-
-  it('withholds a zero when nothing else is left', () => {
-    const report = build(rowsOn(DAY, [['start', 'hook', 105], ['hook', 'preview', 100], ['preview', 'account', 100], ['account', 'finished', 100]]));
-    expect(lefts(report)).toEqual([['hook', few], ['how', withheld]]);
-  });
-
-  it('withholds nothing when none or several are hidden', () => {
-    const none = build(rowsOn(DAY, [['start', 'hook', 100], ['hook', 'how', 80]]));
-    const two = build(rowsOn(DAY, [['start', 'hook', 100], ['hook', 'how', 95], ['how', 'weekly', 90], ['weekly', 'map', 70]]));
-    expect(JSON.stringify([none, two])).not.toContain('withheld');
-  });
-
-  it('withholds "not now" when the ends would give away the exits at account or alerts', () => {
-    const report = build(rowsOn(DAY, [['start', 'hook', 700], ['hook', 'preview', 680], ...tail]));
-    // 655 reached - 90 left - 417 finished - 140 not now = the 8 hidden at alerts.
-    expect(report.ends).toEqual([{ end: 'finished', runs: exact(417) }, { end: 'finished_guest', runs: withheld }]);
-  });
-
-  it('keeps "not now" when both account and alerts are hidden, or neither', () => {
-    const both = build(rowsOn(DAY, [['preview', 'account', 100], ['account', 'alerts', 60], ['account', 'finished_guest', 35], ['alerts', 'finished', 55]]));
-    expect(both.ends[1]).toEqual({ end: 'finished_guest', runs: exact(35) });
-    const neither = build(rowsOn(DAY, [['preview', 'account', 100], ['account', 'alerts', 50], ['account', 'finished_guest', 30], ['alerts', 'finished', 30]]));
-    expect(neither.ends[1]).toEqual({ end: 'finished_guest', runs: exact(30) });
-  });
-
-  it('withholds the existing subscribers when the ends would give away the exits at the paywall', () => {
-    const paid = (closed: number) => build(rowsOn(DAY, [
-      ['alerts', 'paywall', 200], ['paywall', 'paywall_closed', closed], ['paywall', 'checkout', 180 - closed], ['paywall', 'already_subscribed', 20],
-    ], 'paid'), { mode: 'paid' }).ends;
-    expect(paid(5)).toEqual([{ end: 'checkout', runs: exact(175) }, { end: 'already_subscribed', runs: withheld }]);
-    expect(paid(50)[1]).toEqual({ end: 'already_subscribed', runs: exact(20) });
-  });
-});
-
 describe('percentages and margins', () => {
   it('needs 100 runs at that step', () => {
-    const report = build(rowsOn(DAY, [['start', 'hook', 100], ['hook', 'how', 99], ['hook', 'weekly', 1], ['how', 'weekly', 50]]));
+    const report = build(rowsOn(DAY, [['start', 'hook', 100], ['hook', 'how', 99], ['how', 'weekly', 50]]));
     expect(step(report, 'hook').marginPoints).toBe(10);
     expect(step(report, 'how')).toMatchObject({ reached: exact(99), left: exact(49), leftPercent: null, marginPoints: null });
   });
