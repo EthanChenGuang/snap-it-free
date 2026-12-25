@@ -8,6 +8,7 @@ import { isPaywallFlagEnabled } from '@/lib/paywall/gate';
 import { AdvancedSection } from '@/components/settings/AdvancedSection';
 import { GeneralSection } from '@/components/settings/GeneralSection';
 import { LanguageSection } from '@/components/settings/LanguageSection';
+import { MatchesSection } from '@/components/settings/MatchesSection';
 import { NotificationsSection } from '@/components/settings/NotificationsSection';
 import { ZonesSection } from '@/components/settings/ZonesSection';
 import { SETTINGS_FEATURES } from '@/lib/features/settings';
@@ -30,6 +31,7 @@ export function SettingsPageClient() {
       <AccountHeaderSection />
       <GeneralSection />
       {SETTINGS_FEATURES.notifications && <NotificationsSection />}
+      <MatchesSection />
       {SETTINGS_FEATURES.pushManagement && <ZonesSection autoOpenCreate={autoOpenCreate} />}
       <LanguageSection />
       {isPaywallFlagEnabled() && <SubscriptionSection />}

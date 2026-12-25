@@ -8,6 +8,9 @@ export const ALERT_SELECT_WITH_CITY =
   'id, keyword, zone, city, enabled, created_at' as const;
 export const ALERT_SELECT_LEGACY = 'id, keyword, zone, enabled, created_at' as const;
 
+/** The hosted API returns at most this many rows per request. */
+const MAX_ROWS = 1000;
+
 export function isMissingAlertsCityColumn(error: { message?: string } | null): boolean {
   if (!error?.message) return false;
   const message = error.message.toLowerCase();
@@ -68,35 +71,22 @@ export async function selectUserAlerts(
   };
 }
 
+/** `*` reads the table with and without the city column in one request. */
 export async function selectEnabledAlerts(
   supabase: SupabaseClient,
 ): Promise<{ data: Array<Record<string, unknown>> | null; error: string | null }> {
-  const withCity = await supabase
-    .from('alerts')
-    .select('id, user_id, keyword, zone, city')
-    .eq('enabled', true);
-
-  if (!withCity.error) {
-    return { data: withCity.data, error: null };
+  const rows: Array<Record<string, unknown>> = [];
+  while (true) {
+    const { data, error } = await supabase
+      .from('alerts')
+      .select('*')
+      .eq('enabled', true)
+      .order('id', { ascending: true })
+      .range(rows.length, rows.length + MAX_ROWS - 1);
+    if (error) return { data: null, error: error.message };
+    rows.push(...(data ?? []).map((row) => ({ ...row, city: row.city ?? null })));
+    if ((data ?? []).length < MAX_ROWS) return { data: rows, error: null };
   }
-
-  if (!isMissingAlertsCityColumn(withCity.error)) {
-    return { data: null, error: withCity.error.message };
-  }
-
-  const legacy = await supabase
-    .from('alerts')
-    .select('id, user_id, keyword, zone')
-    .eq('enabled', true);
-
-  if (legacy.error) {
-    return { data: null, error: legacy.error.message };
-  }
-
-  return {
-    data: (legacy.data ?? []).map((row) => ({ ...row, city: null })),
-    error: null,
-  };
 }
 
 type AlertInsert = {
@@ -125,7 +115,7 @@ export async function insertAlert(
     };
   }
 
-  if (!row.city || !isMissingAlertsCityColumn(withCity.error)) {
+  if (!isMissingAlertsCityColumn(withCity.error)) {
     return { data: null, error: withCity.error.message, cityDropped: false };
   }
 
@@ -170,7 +160,10 @@ export async function updateAlertRow(
     return { data: null, error: withCity.error.message };
   }
 
-  const { city: _city, ...legacyPatch } = patch;
+  const { city, ...legacyPatch } = patch;
+  if ('keyword' in legacyPatch) {
+    legacyPatch.keyword = encodeAlertKeyword(legacyPatch.keyword as string | null, city as ConsumerCityKey | null);
+  }
   const legacy = await supabase
     .from('alerts')
     .update(legacyPatch)
@@ -186,6 +179,7 @@ export async function updateAlertRow(
   return { data: normalizeAlertRow(legacy.data as Record<string, unknown>), error: null };
 }
 
+/** The city is a field of its own here, wherever it is stored, so an edit can pass it on to updateAlertRow. */
 export async function selectAlertById(
   supabase: SupabaseClient,
   id: string,
@@ -193,13 +187,13 @@ export async function selectAlertById(
 ): Promise<{ data: Record<string, unknown> | null; error: string | null }> {
   const withCity = await supabase
     .from('alerts')
-    .select('id, keyword, zone, city, enabled')
+    .select(ALERT_SELECT_WITH_CITY)
     .eq('id', id)
     .eq('user_id', userId)
     .maybeSingle();
 
   if (!withCity.error) {
-    return { data: withCity.data, error: null };
+    return { data: withCity.data ? normalizeAlertRow(withCity.data) : null, error: null };
   }
 
   if (!isMissingAlertsCityColumn(withCity.error)) {
@@ -208,7 +202,7 @@ export async function selectAlertById(
 
   const legacy = await supabase
     .from('alerts')
-    .select('id, keyword, zone, enabled')
+    .select(ALERT_SELECT_LEGACY)
     .eq('id', id)
     .eq('user_id', userId)
     .maybeSingle();
@@ -218,7 +212,7 @@ export async function selectAlertById(
   }
 
   return {
-    data: legacy.data ? { ...legacy.data, city: null } : null,
+    data: legacy.data ? normalizeAlertRow(legacy.data) : null,
     error: null,
   };
 }

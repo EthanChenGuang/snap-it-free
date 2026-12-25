@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { Button } from '@/components/ui/button';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
-import { createClient } from '@/lib/supabase/client';
+import { signOut } from '@/lib/auth/sign-out';
 import { useMessages } from '@/lib/i18n/useMessages';
 
 export function ProfileSection() {
@@ -12,11 +12,6 @@ export function ProfileSection() {
 
   const { email, loading } = useAuthSession();
   const [authOpen, setAuthOpen] = useState(false);
-
-  const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-  };
 
   return (
     <>
@@ -48,7 +43,7 @@ export function ProfileSection() {
             ) : email ? (
               <div className="flex flex-col gap-space-md sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-body-md text-on-surface">{email}</p>
-                <Button type="button" variant="secondary" onClick={handleSignOut}>
+                <Button type="button" variant="secondary" onClick={() => void signOut()}>
                   {messages.settings.signOut}
                 </Button>
               </div>

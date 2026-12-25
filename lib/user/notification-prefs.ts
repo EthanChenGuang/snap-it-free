@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { selectForUsers } from '@/lib/supabase/select-for-users';
 
 export const ROME_TIMEZONE = 'Europe/Rome';
 
@@ -53,21 +54,19 @@ export function isQuietHoursActive(
   return nowMinutes >= start || nowMinutes < end;
 }
 
+/** Throws when the read fails: "no quiet hours" would wake people up. */
 export async function loadUserQuietHours(
   supabase: SupabaseClient,
   userIds: string[],
 ): Promise<Map<string, QuietHoursPrefs>> {
   const quietHoursByUser = new Map<string, QuietHoursPrefs>();
-  if (userIds.length === 0) return quietHoursByUser;
+  const rows = await selectForUsers<{ user_id: string; dnd_enabled: boolean; quiet_start: string; quiet_end: string }>(
+    userIds,
+    (group) =>
+      supabase.from('user_notification_prefs').select('user_id, dnd_enabled, quiet_start, quiet_end').in('user_id', group),
+  );
 
-  const { data, error } = await supabase
-    .from('user_notification_prefs')
-    .select('user_id, dnd_enabled, quiet_start, quiet_end')
-    .in('user_id', userIds);
-
-  if (error) return quietHoursByUser;
-
-  for (const row of data ?? []) {
+  for (const row of rows) {
     quietHoursByUser.set(row.user_id, {
       dndEnabled: row.dnd_enabled,
       quietStart: row.quiet_start,

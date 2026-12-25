@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { selectForUsers } from '@/lib/supabase/select-for-users';
 import type { VeniceZone } from '@/lib/listings/types';
 import type { AppLanguage } from '@/lib/settings/preferences';
 import { resolveListingTitle } from '@/lib/i18n/listing-fields';
@@ -30,6 +31,18 @@ export function buildMatchPushContent(
   };
 }
 
+/** One push for several matches: the newest listing, and how many there are. */
+export function buildMatchSummaryPushContent(
+  newest: Parameters<typeof resolveListingTitle>[0],
+  count: number,
+  locale: AppLanguage,
+): { title: string; body: string } {
+  return {
+    title: resolveListingTitle(newest, locale),
+    body: getMessages(locale).settings.matches.badgeLabel(count),
+  };
+}
+
 export async function resolveUserLocale(
   supabase: SupabaseClient,
   userId: string,
@@ -47,21 +60,17 @@ export async function resolveUserLocale(
   return data.language;
 }
 
+/** Throws when the read fails: matching with the wrong language would lose matches for good. */
 export async function loadUserLocales(
   supabase: SupabaseClient,
   userIds: string[],
 ): Promise<Map<string, AppLanguage>> {
   const localeByUser = new Map<string, AppLanguage>();
-  if (userIds.length === 0) return localeByUser;
+  const rows = await selectForUsers<{ user_id: string; language: unknown }>(userIds, (group) =>
+    supabase.from('profiles').select('user_id, language').in('user_id', group),
+  );
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('user_id, language')
-    .in('user_id', userIds);
-
-  if (error) return localeByUser;
-
-  for (const row of data ?? []) {
+  for (const row of rows) {
     if (isValidAppLanguage(row.language)) {
       localeByUser.set(row.user_id, row.language);
     }

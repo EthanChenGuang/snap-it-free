@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { MATCHES_CHANGED_EVENT } from '@/lib/alerts/open-match';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
 
 const POLL_INTERVAL_MS = 60_000;
@@ -43,12 +44,19 @@ export function useUnreadMatchCount() {
     };
     window.addEventListener('focus', onFocus);
 
+    const onMatchesChanged = (event: Event) => {
+      if ((event as CustomEvent).detail === 'opened') setCount((current) => Math.max(0, current - 1));
+      else void refresh();
+    };
+    window.addEventListener(MATCHES_CHANGED_EVENT, onMatchesChanged);
+
     const timer = window.setInterval(() => {
       void refresh();
     }, POLL_INTERVAL_MS);
 
     return () => {
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener(MATCHES_CHANGED_EVENT, onMatchesChanged);
       window.clearInterval(timer);
     };
   }, [refresh]);

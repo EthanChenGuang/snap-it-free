@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * User-Agent as the primary check).
  */
 
-const processPendingListingEvents = vi.fn().mockResolvedValue(0);
+const summary = { processed: 3, matches: 1, pushes: 1, stoppedEarly: false };
+const processPendingListingEvents = vi.fn().mockResolvedValue(summary);
 const createServiceClient = vi.fn().mockReturnValue({});
 
 vi.mock('@/lib/alerts/process-events', () => ({
@@ -31,7 +32,6 @@ describe('GET /api/cron/match-alerts — Bearer auth (D-07-32)', () => {
 
   it('returns 200 with processed count when Bearer matches CRON_SECRET', async () => {
     process.env.CRON_SECRET = 'test-secret-123';
-    processPendingListingEvents.mockResolvedValueOnce(3);
 
     const { GET } = await import('./route');
     const request = new Request('http://localhost/api/cron/match-alerts', {
@@ -42,7 +42,7 @@ describe('GET /api/cron/match-alerts — Bearer auth (D-07-32)', () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body).toEqual({ processed: 3 });
+    expect(body).toEqual(summary);
     expect(processPendingListingEvents).toHaveBeenCalledTimes(1);
   });
 

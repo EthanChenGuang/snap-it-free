@@ -135,4 +135,35 @@ describe('alertMatchesListing', () => {
       ),
     ).toBe(false);
   });
+
+  describe('keyword', () => {
+    const matches = (keyword: string, title: string, translated: object = {}, language?: 'zh' | 'en' | 'it') =>
+      alertMatchesListing(
+        { keyword, zone: null, city: null },
+        { title, ...translated, zone: null, city: null, lat: null, lng: null },
+        language,
+      );
+    const translated = { title_en: 'Free sofa, mobility aid', title_zh: '免费沙发' };
+
+    it('ignores accents and letter case on both sides', () => {
+      expect(matches('como', 'COMÒ antico')).toBe(true);
+      expect(matches('comò', 'Como antico')).toBe(true);
+    });
+
+    it.each(['\u0301', '´', ' ', '!', '-'])('finds nothing for a keyword without a letter or digit (%j)', (keyword) => {
+      expect(matches(keyword, "Divano letto - e' gratis!")).toBe(false);
+      expect(matches(`@city:venice@${keyword}`, 'Divano letto')).toBe(false);
+    });
+
+    it('looks in the original title and in the title the person sees', () => {
+      expect(matches('沙发', 'Divano', translated, 'zh')).toBe(true);
+      expect(matches('sofa', 'Divano', translated, 'en')).toBe(true);
+      expect(matches('divano', 'Divano', translated, 'zh')).toBe(true);
+    });
+
+    it('does not look in a translation the person does not see', () => {
+      expect(matches('mobili', 'Divano', translated, 'it')).toBe(false);
+      expect(matches('sofa', 'Divano', translated, 'zh')).toBe(false);
+    });
+  });
 });
