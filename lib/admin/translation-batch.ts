@@ -17,17 +17,25 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const MIN_REQUEST_MS = 5_000;
 /** This many failures in a row mean the provider is down, whatever the single reasons are. */
 const FAILURES_IN_A_ROW = 8;
-/** After this many unusable answers for the same listing the automatic runs leave it alone. */
-const MAX_UNUSABLE_ANSWERS = 3;
-/** Marks queue rows that count unusable answers. Older rows count crawls without any provider instead. */
-const UNUSABLE_PREFIX = 'Unusable translation: ';
+/** An unusable answer is mostly the fault of the listing, so only a long row of them says something about the provider. */
+const UNUSABLE_IN_A_ROW = 20;
+/** The wait after "too many requests" when the provider names none; it grows with every further one. */
+const RATE_LIMIT_PAUSE_MS = 5_000;
+/** Asked to wait longer than this, or limited this often without a success in between, we give up on the provider. */
+const MAX_RATE_LIMIT_PAUSE_MS = 20_000;
+const RATE_LIMITS_IN_A_ROW = 3;
+/** Requests for one listing that may end in "too many requests". */
+const RATE_LIMITS_PER_LISTING = 3;
+/** After this many failed runs for the same listing the automatic runs leave it alone. */
+const MAX_FAILED_RUNS = 3;
+/** Marks queue rows written here. Older rows count crawls without any provider instead. */
+const FAILED_PREFIX = 'Not translated: ';
 
 /** The same request would fail for every listing. */
 const HOPELESS: ReadonlySet<TranslationFailure> = new Set([
   'no_key',
   'key_rejected',
   'no_credit',
-  'rate_limited',
   'model_unavailable',
 ]);
 /** The provider may have worked, and charged, for these; they stay counted under the daily cap. */
@@ -59,9 +67,26 @@ export type TranslationProviders = {
   /** Providers with a key, names only. */
   configured: TranslationProviderId[];
   usable: (preferred: TranslationProviderId) => TranslationProviderId[];
-  succeeded: (provider: TranslationProviderId) => void;
-  failed: (provider: TranslationProviderId, failure: TranslationFailure) => void;
+  /** Waits until the provider takes another request. False when that would be after `deadline`, or never. */
+  begin: (provider: TranslationProviderId, deadline: number) => Promise<boolean>;
+  /** Must follow every `begin` that gave true. `unknown`: the request says nothing about the provider. */
+  end: (
+    provider: TranslationProviderId,
+    outcome: { result: 'ok' | 'unknown' | TranslationFailure; startedAt: number; retryAfterMs?: number },
+  ) => void;
 };
+
+type ProviderState = {
+  dropped: boolean;
+  failuresInARow: number;
+  rateLimitsInARow: number;
+  pausedAt: number;
+  pausedUntil: number;
+  active: number;
+  maxActive: number;
+};
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Remembers which providers are worth asking. Share one per process or run. */
 export function openTranslationProviders(): TranslationProviders {
@@ -69,21 +94,66 @@ export function openTranslationProviders(): TranslationProviders {
   if (process.env.GEMINI_API_KEY?.trim()) configured.push('gemini');
   if (process.env.OPENROUTER_API_KEY?.trim()) configured.push('openrouter');
 
-  const dropped = new Set<TranslationProviderId>();
-  const inARow = new Map<TranslationProviderId, number>();
+  const newState = (): ProviderState => ({
+    dropped: false,
+    failuresInARow: 0,
+    rateLimitsInARow: 0,
+    pausedAt: -Infinity,
+    pausedUntil: 0,
+    active: 0,
+    maxActive: Infinity,
+  });
+  const states: Record<TranslationProviderId, ProviderState> = { gemini: newState(), openrouter: newState() };
+
   return {
     configured,
     usable: (preferred) =>
       configured
-        .filter((provider) => !dropped.has(provider))
+        .filter((provider) => !states[provider].dropped)
         .sort((a, b) => Number(b === preferred) - Number(a === preferred)),
-    succeeded: (provider) => {
-      inARow.set(provider, 0);
+
+    begin: async (provider, deadline) => {
+      const state = states[provider];
+      while (!state.dropped) {
+        const pause = state.pausedUntil - Date.now();
+        if (pause <= 0 && state.active < state.maxActive) {
+          state.active += 1;
+          return true;
+        }
+        const wait = Math.max(pause, 50);
+        if (Date.now() + wait + MIN_REQUEST_MS > deadline) return false;
+        await sleep(wait);
+      }
+      return false;
     },
-    failed: (provider, failure) => {
-      const count = (inARow.get(provider) ?? 0) + 1;
-      inARow.set(provider, count);
-      if (HOPELESS.has(failure) || count >= FAILURES_IN_A_ROW) dropped.add(provider);
+
+    end: (provider, { result, startedAt, retryAfterMs }) => {
+      const state = states[provider];
+      const wereActive = state.active;
+      state.active -= 1;
+      if (result === 'unknown') return;
+      if (result === 'ok') {
+        state.failuresInARow = 0;
+        state.rateLimitsInARow = 0;
+        return;
+      }
+      if (result === 'rate_limited') {
+        // Requests that were under way together are refused together; that is one limit, not eight.
+        if (startedAt <= state.pausedAt) return;
+        state.rateLimitsInARow += 1;
+        const pause = Math.max(retryAfterMs ?? RATE_LIMIT_PAUSE_MS * state.rateLimitsInARow, 1_000);
+        if (state.rateLimitsInARow >= RATE_LIMITS_IN_A_ROW || pause > MAX_RATE_LIMIT_PAUSE_MS) {
+          state.dropped = true;
+          return;
+        }
+        state.pausedAt = Date.now();
+        state.pausedUntil = state.pausedAt + pause;
+        state.maxActive = Math.max(2, Math.floor(wereActive / 2));
+        return;
+      }
+      state.failuresInARow += 1;
+      const limit = result === 'unusable_answer' ? UNUSABLE_IN_A_ROW : FAILURES_IN_A_ROW;
+      if (HOPELESS.has(result) || state.failuresInARow >= limit) state.dropped = true;
     },
   };
 }
@@ -104,33 +174,48 @@ export async function loadTranslationSettings(supabase: SupabaseClient): Promise
   };
 }
 
-export type TranslationQueueEntry = { attempts: number; last_error: string | null };
+export type TranslationQueueEntry = { attempts: number; last_error: string | null; updated_at: string };
 
-/** True when the providers repeatedly gave no usable answer for this listing. */
-export function isGivenUp(entry: TranslationQueueEntry | null | undefined): boolean {
-  return Boolean(entry?.last_error?.startsWith(UNUSABLE_PREFIX) && entry.attempts >= MAX_UNUSABLE_ANSWERS);
+/** When an automatic run last failed for this listing (ms since epoch), or null. */
+export function lastFailedAt(entry: TranslationQueueEntry | null | undefined): number | null {
+  return entry?.last_error?.startsWith(FAILED_PREFIX) ? Date.parse(entry.updated_at) : null;
 }
 
-/** Only failures that belong to the listing itself go to the queue; an outage would fill it with every listing. */
-async function noteUnusableAnswer(supabase: SupabaseClient, listingId: string, reasons: string[]): Promise<void> {
+/** True when several runs failed for this listing while the provider answered others. */
+export function isGivenUp(entry: TranslationQueueEntry | null | undefined): boolean {
+  return lastFailedAt(entry) !== null && entry!.attempts >= MAX_FAILED_RUNS;
+}
+
+type FailedListing = { listingId: string; reasons: string[]; counts: boolean };
+
+/**
+ * Keeps a failed listing in the queue, so that later runs take it last. `counts` is false when the provider may have
+ * been down: such a failure must not lead to giving the listing up.
+ */
+async function noteFailure(supabase: SupabaseClient, { listingId, reasons, counts }: FailedListing): Promise<void> {
   const { data } = await supabase
     .from('translation_queue')
-    .select('attempts, last_error')
+    .select('attempts, last_error, updated_at')
     .eq('listing_id', listingId)
     .maybeSingle();
   const entry = data as TranslationQueueEntry | null;
-  const before = entry?.last_error?.startsWith(UNUSABLE_PREFIX) ? entry.attempts : 0;
+  const before = lastFailedAt(entry) === null ? 0 : entry!.attempts;
   const { error } = await supabase.from('translation_queue').upsert(
     {
       listing_id: listingId,
       status: 'failed',
-      attempts: before + 1,
-      last_error: `${UNUSABLE_PREFIX}${reasons.join(', ')}`,
+      attempts: before + (counts ? 1 : 0),
+      last_error: `${FAILED_PREFIX}${reasons.join(', ')}`,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'listing_id' },
   );
   if (error) console.warn('[translate] queue row not written:', error.message);
+}
+
+/** The database refused these values (SQLSTATE class 22 or 23, or a body PostgREST cannot read), not the connection. */
+function isRefusedData(error: { code?: string }): boolean {
+  return /^2[23]/.test(error.code ?? '') || error.code === 'PGRST102';
 }
 
 function categoryLabel(slug: string | null | undefined): string | null {
@@ -169,6 +254,8 @@ export async function translateListings(
   };
   const slots = openTranslationSlots(supabase, options.keepFree);
   const timeLeft = () => deadline - Date.now();
+  const worked = new Set<TranslationProviderId>();
+  const failedListings: { listingId: string; failures: { provider: TranslationProviderId; failure: TranslationFailure }[] }[] = [];
 
   const translateOne = async (item: TranslationItem): Promise<void> => {
     if (summary.stopped) return;
@@ -187,40 +274,24 @@ export async function translateListings(
     }
 
     let charged = false;
-    const failures: { provider: TranslationProviderId; failure: TranslationFailure }[] = [];
+    const failures: { provider: TranslationProviderId; failure: TranslationFailure; cutShort?: boolean }[] = [];
+    const noteReason = (provider: TranslationProviderId, failure: TranslationFailure) => {
+      const reason = `${provider} ${failure}`;
+      summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1;
+    };
     try {
       for (const provider of providers.usable(preferred)) {
-        // Time may have passed since the first provider was asked, or another request may have dropped this one.
-        if (timeLeft() < MIN_REQUEST_MS) {
-          summary.stopped ??= 'time';
-          break;
-        }
-        if (!providers.usable(preferred).includes(provider)) continue;
-
-        const timeoutMs = Math.min(REQUEST_TIMEOUT_MS, timeLeft());
-        const { result, failure = 'provider_error' } = await translateWithProvider(
-          provider,
-          { title: item.title, description: item.description, category: categoryLabel(item.category) },
-          {
-            geminiApiKey: process.env.GEMINI_API_KEY?.trim(),
-            openRouterApiKey: process.env.OPENROUTER_API_KEY?.trim(),
-            fetchFn: options.fetchFn,
-            timeoutMs,
-          },
-        );
-
+        const attempt = await ask(provider, item, noteReason);
+        if (!attempt) continue;
+        const { result, failure = 'provider_error', cutShort } = attempt;
         if (!result) {
           charged ||= MAYBE_CHARGED.has(failure);
-          failures.push({ provider, failure });
-          const reason = `${provider} ${failure}`;
-          summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1;
-          // A request cut short by our own deadline says nothing about the provider.
-          if (failure !== 'timeout' || timeoutMs === REQUEST_TIMEOUT_MS) providers.failed(provider, failure);
+          failures.push({ provider, failure, cutShort });
           continue;
         }
 
         charged = true;
-        providers.succeeded(provider);
+        worked.add(provider);
         summary.costUsd += result.usage.costUsd;
         if (!result.usage.priceKnown) summary.unpriced += 1;
         const { title_en, title_zh, description_en, description_zh, category_en, category_zh } = result.translations;
@@ -229,6 +300,11 @@ export async function translateListings(
           .update({ title_en, title_zh, description_en, description_zh, category_en, category_zh })
           .eq('id', item.listingId);
         await recordTranslationSuccess(supabase, item.listingId, result, options.logSource);
+        if (error && isRefusedData(error)) {
+          noteReason(provider, 'unusable_answer');
+          failures.push({ provider, failure: 'unusable_answer' });
+          continue;
+        }
         if (error) {
           // Paid for and lost. Going on would pay for the next ones as well.
           console.error('[translate] saving a translation failed:', error.message);
@@ -241,20 +317,69 @@ export async function translateListings(
         return;
       }
 
-      if (failures.length === 0) return;
-      summary.failed += 1;
-      if (failures.some(({ failure }) => failure === 'unusable_answer')) {
-        await noteUnusableAnswer(supabase, item.listingId, failures.map((f) => `${f.provider} ${f.failure}`));
+      if (failures.length === 0) {
+        // Nobody could be asked in time.
+        summary.stopped ??= providers.usable(preferred).length === 0 ? 'no_provider' : 'time';
+        return;
       }
+      summary.failed += 1;
+      // A wrong key, a limit or our own deadline is not about this listing.
+      const own = failures.filter(({ failure, cutShort }) => !HOPELESS.has(failure) && failure !== 'rate_limited' && !cutShort);
+      if (own.length > 0) failedListings.push({ listingId: item.listingId, failures: own });
     } finally {
       if (!charged) slots.giveBack();
     }
   };
+
+  /** Asks one provider, again after a pause when it is limiting us. Null when it could not be asked. */
+  async function ask(
+    provider: TranslationProviderId,
+    item: TranslationItem,
+    noteReason: (provider: TranslationProviderId, failure: TranslationFailure) => void,
+  ) {
+    let last: (Awaited<ReturnType<typeof translateWithProvider>> & { cutShort: boolean }) | null = null;
+    for (let tries = 0; tries < RATE_LIMITS_PER_LISTING; tries += 1) {
+      if (!(await providers.begin(provider, deadline))) return last;
+      const startedAt = Date.now();
+      const timeoutMs = Math.min(REQUEST_TIMEOUT_MS, timeLeft());
+      const outcome = await translateWithProvider(
+        provider,
+        { title: item.title, description: item.description, category: categoryLabel(item.category) },
+        {
+          geminiApiKey: process.env.GEMINI_API_KEY?.trim(),
+          openRouterApiKey: process.env.OPENROUTER_API_KEY?.trim(),
+          fetchFn: options.fetchFn,
+          timeoutMs,
+        },
+      );
+      const failure = outcome.failure ?? 'provider_error';
+      // A request cut short by our own deadline says nothing about the provider.
+      const cutShort = !outcome.result && failure === 'timeout' && timeoutMs < REQUEST_TIMEOUT_MS;
+      providers.end(provider, {
+        result: outcome.result ? 'ok' : cutShort ? 'unknown' : failure,
+        startedAt,
+        retryAfterMs: outcome.retryAfterMs,
+      });
+      last = { ...outcome, cutShort };
+      if (outcome.result) return last;
+      noteReason(provider, failure);
+      if (failure !== 'rate_limited') return last;
+    }
+    return last;
+  }
 
   try {
     await runWithConcurrencyLimit(wanted, options.concurrency ?? TRANSLATION_CONCURRENCY, translateOne);
   } finally {
     await slots.settle();
   }
+  // Only now is it known whether a provider that failed here worked for others.
+  await runWithConcurrencyLimit(failedListings, TRANSLATION_CONCURRENCY, ({ listingId, failures }) =>
+    noteFailure(supabase, {
+      listingId,
+      reasons: failures.map(({ provider, failure }) => `${provider} ${failure}`),
+      counts: failures.some(({ provider, failure }) => failure === 'unusable_answer' || worked.has(provider)),
+    }),
+  );
   return summary;
 }

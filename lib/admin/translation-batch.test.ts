@@ -101,7 +101,6 @@ describe('translateListings', () => {
   it.each([
     [401, 'User not found: or-key', 'key_rejected'],
     [402, 'Insufficient credits', 'no_credit'],
-    [429, 'Rate limit exceeded', 'rate_limited'],
     [404, 'No endpoints found', 'model_unavailable'],
   ])('stops at once on %i, uses nothing of the cap and writes no failure rows', async (status, message, reason) => {
     const db = fakeTranslationDb({ listings: rows(300) });
@@ -136,7 +135,9 @@ describe('translateListings', () => {
       expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(16);
       expect(summary).toMatchObject({ stopped: 'no_provider', translated: 0 });
       expect(Object.keys(summary.reasons)).toEqual(['openrouter provider_error']);
-      expect(db.tables.translation_queue).toEqual([]);
+      // The few that were tried go last next time, but an outage does not count against them.
+      expect(db.tables.translation_queue).toHaveLength(summary.failed);
+      expect(new Set(db.tables.translation_queue.map((row) => row.attempts))).toEqual(new Set([0]));
     }
   });
 
@@ -160,10 +161,112 @@ describe('translateListings', () => {
     for (const attempts of [1, 2]) {
       expect(await run(db, items(20), fetchFn)).toMatchObject({ translated: 19, failed: 1, stopped: null });
       expect(db.tables.translation_queue).toMatchObject([
-        { listing_id: 'l0', attempts, status: 'failed', last_error: 'Unusable translation: openrouter unusable_answer' },
+        { listing_id: 'l0', attempts, status: 'failed', last_error: 'Not translated: openrouter unusable_answer' },
       ]);
     }
     expect(db.counter()).toBe(40);
+  });
+
+  it.each([
+    ['text the database refuses', '22P05'],
+    ['a constraint', '23514'],
+    ['a body PostgREST cannot read', 'PGRST102'],
+  ])('blames the listing, not the database, for %s', async (_name, code) => {
+    let updates = 0;
+    const db = fakeTranslationDb({ listings: rows(40) }, (call) =>
+      call.table === 'listings' && call.op === 'update' && (updates += 1) === 1 ? { code, message: 'refused' } : undefined,
+    );
+    const summary = await run(db, items(40), vi.fn(async () => openRouterAnswer()));
+    expect(summary).toMatchObject({ translated: 39, failed: 1, reasons: { 'openrouter unusable_answer': 1 }, stopped: null });
+    expect(db.tables.translation_queue).toMatchObject([{ attempts: 1 }]);
+    expect(db.counter()).toBe(40);
+  });
+
+  describe('when the provider answers "too many requests"', () => {
+    const limited = (retryAfter?: string) =>
+      new Response('{"error":{"code":429,"message":"slow down"}}', { status: 429, headers: retryAfter ? { 'retry-after': retryAfter } : {} });
+    const settle = async <T,>(promise: Promise<T>): Promise<T> => {
+      await vi.runAllTimersAsync();
+      return promise;
+    };
+    beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-26T07:00:00Z') }));
+
+    it('waits as long as asked, goes on with fewer requests and translates everything', async () => {
+      let calls = 0;
+      let open = 0;
+      let mostAfter = 0;
+      const times: number[] = [];
+      const fetchFn = vi.fn(async () => {
+        const call = (calls += 1);
+        times.push(Date.now());
+        open += 1;
+        if (call > 17) mostAfter = Math.max(mostAfter, open);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        open -= 1;
+        return call === 10 ? limited('7') : openRouterAnswer();
+      });
+      const db = fakeTranslationDb({ listings: rows(60) });
+      expect(await settle(run(db, items(60), fetchFn))).toMatchObject({
+        translated: 60, failed: 0, reasons: { 'openrouter rate_limited': 1 }, stopped: null,
+      });
+      expect(Math.max(...times.slice(1).map((time, index) => time - times[index]))).toBeGreaterThanOrEqual(6_900);
+      expect(mostAfter).toBeLessThanOrEqual(4);
+      expect(db.counter()).toBe(60);
+    });
+
+    it('takes requests refused together as one limit', async () => {
+      let calls = 0;
+      const fetchFn = vi.fn(async () => {
+        const call = (calls += 1);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return call <= 8 ? limited() : openRouterAnswer();
+      });
+      expect(await settle(run(fakeTranslationDb({ listings: rows(30) }), items(30), fetchFn))).toMatchObject({ translated: 30, stopped: null });
+    });
+
+    it('gives up after three limits in a row, uses nothing of the cap and blames no listing', async () => {
+      const db = fakeTranslationDb({ listings: rows(300) });
+      const fetchFn = vi.fn(async () => limited());
+      const startedAt = Date.now();
+      expect(await settle(run(db, items(300), fetchFn))).toMatchObject({ translated: 0, stopped: 'no_provider' });
+      expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(8 + 4 + 2);
+      expect(Date.now() - startedAt).toBeLessThan(20_000);
+      expect(db.counter()).toBe(0);
+      expect(db.tables.translation_queue).toEqual([]);
+    });
+
+    it('does not wait for a long limit', async () => {
+      const fetchFn = vi.fn(async () => limited('3600'));
+      expect(await settle(run(fakeTranslationDb(), items(50), fetchFn))).toMatchObject({ stopped: 'no_provider' });
+      expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(8);
+    });
+
+    it('does not wait past the deadline', async () => {
+      const deadline = Date.now() + 15_000;
+      const fetchFn = vi.fn(async () => limited('12'));
+      expect(await settle(run(fakeTranslationDb(), items(50), fetchFn, { deadline }))).toMatchObject({ translated: 0, stopped: 'time' });
+      expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(8);
+      expect(Date.now()).toBeLessThan(deadline);
+    });
+  });
+
+  it('counts a listing that fails while others work, so that it is given up', async () => {
+    const db = fakeTranslationDb({ listings: rows(10) });
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) => {
+      if (String(init.body).includes('Computer 0')) throw new DOMException('timed out', 'TimeoutError');
+      return openRouterAnswer();
+    });
+    await run(db, items(10), fetchFn);
+    expect(db.tables.translation_queue).toMatchObject([
+      { listing_id: 'l0', attempts: 1, last_error: 'Not translated: openrouter timeout' },
+    ]);
+  });
+
+  it('goes on after ten bad listings in a row', async () => {
+    const db = fakeTranslationDb({ listings: rows(30) });
+    let calls = 0;
+    const fetchFn = vi.fn(async () => openRouterAnswer((calls += 1) <= 10 ? 'no JSON' : undefined));
+    expect(await run(db, items(30), fetchFn)).toMatchObject({ translated: 20, failed: 10, stopped: null });
   });
 
   it('stops when translations cannot be saved', async () => {
@@ -238,6 +341,7 @@ describe('translateListings', () => {
     expect(summary).toMatchObject({ translated: 0, failed: 8, reasons: { 'openrouter timeout': 8 }, stopped: 'time' });
     expect(hanging).toHaveBeenCalledTimes(8);
     expect(providers.usable('openrouter')).toEqual(['openrouter']);
+    expect(db.tables.translation_queue).toEqual([]);
   });
 
   it('starts nothing without enough time', async () => {
