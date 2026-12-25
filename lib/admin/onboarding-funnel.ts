@@ -41,8 +41,11 @@ export type FunnelDailyRow = {
   runs: number;
 };
 
-/** `few` stands for 1 to 9. The number itself never leaves this module. */
-export type ShownCount = { kind: 'exact'; value: number } | { kind: 'few' };
+/**
+ * `few` stands for 1 to 9. `withheld` can be any number: showing it would give a hidden one away by subtraction.
+ * Neither number ever leaves this module.
+ */
+export type ShownCount = { kind: 'exact'; value: number } | { kind: 'few' } | { kind: 'withheld' };
 
 export type FunnelStepReport = {
   step: FunnelStep;
@@ -65,6 +68,8 @@ export type FlaggedDay = {
   reasons: ('cap' | 'jump')[];
   /** Starts that day in both modes and all versions, which is what the jump check compares. */
   starts: ShownCount;
+  /** Median starts a day in the 14 days before. */
+  medianBefore: ShownCount;
   /** False: left out of every number in the report. */
   included: boolean;
 };
@@ -139,9 +144,9 @@ export function funnelWindow(now: Date, days: number): { loadFrom: string; targe
   return { loadFrom: addDays(targetFrom, -JUMP_HISTORY_DAYS), targetFrom, from: addDays(to, 1 - days), to };
 }
 
-/** Half the width of a 95% interval at 50%, in points, rounded up: 10 at 100 runs, 5 at 400. */
+/** Half the width of a 95% interval at 50%, in points: 10 at 100 runs, 5 at 400. */
 export function marginPoints(runs: number): number | null {
-  return runs < MIN_RUNS_FOR_PERCENT ? null : Math.ceil(98 / Math.sqrt(runs));
+  return runs < MIN_RUNS_FOR_PERCENT ? null : Math.round(98 / Math.sqrt(runs));
 }
 
 const shown = (count: number): ShownCount => (count > 0 && count < MIN_SHOWN ? { kind: 'few' } : { kind: 'exact', value: count });
@@ -176,11 +181,12 @@ function flagDays(
     const before = Array.from({ length: JUMP_HISTORY_DAYS }, (_, i) => startsOn.get(addDays(day, -1 - i)) ?? 0);
     jumpCheck.active = before.filter((count) => count > 0).length >= JUMP_MIN_DAYS_WITH_DATA;
     if (!jumpCheck.active && starts > 0) jumpCheck.uncheckedDays.push(day);
+    const medianBefore = median(before);
     const reasons: FlaggedDay['reasons'] = [];
     if (capped.has(day)) reasons.push('cap');
-    if (jumpCheck.active && starts >= JUMP_MIN_STARTS && starts > JUMP_FACTOR * median(before)) reasons.push('jump');
+    if (jumpCheck.active && starts >= JUMP_MIN_STARTS && starts > JUMP_FACTOR * medianBefore) reasons.push('jump');
     if (reasons.length === 0) continue;
-    flaggedDays.push({ day, reasons, starts: shown(starts), included: includeDays.includes(day) });
+    flaggedDays.push({ day, reasons, starts: shown(starts), medianBefore: shown(medianBefore), included: includeDays.includes(day) });
   }
   return { flaggedDays, jumpCheck };
 }
@@ -203,6 +209,31 @@ function reportStep(step: FunnelStep, rows: readonly FunnelDailyRow[]): FunnelSt
   };
 }
 
+const isHidden = (count: ShownCount | null | undefined) => count?.kind === 'few' || count?.kind === 'withheld';
+
+/**
+ * Starts minus ends is the sum of all exits, so a single hidden one could be worked out. Withholds the next smallest too:
+ * the smallest of at least 10, or a zero when there is no other.
+ */
+function withholdSecondLeft(steps: FunnelStepReport[]): FunnelStepReport[] {
+  if (steps.filter((s) => isHidden(s.left)).length !== 1) return steps;
+  const size = ({ left }: FunnelStepReport) => (left?.kind === 'exact' ? left.value || Number.MAX_VALUE : Infinity);
+  const smallest = Math.min(...steps.map(size));
+  const second = smallest < Infinity ? steps.find((s) => size(s) === smallest) : null;
+  return steps.map((s) => (s === second ? { ...s, left: { kind: 'withheld' }, wentOn: null, leftPercent: null } : s));
+}
+
+/**
+ * The last steps have a balance of their own: runs reaching `account` (paid: `paywall`) minus the ends are the exits from there
+ * on. With one of those hidden, the smaller end is withheld.
+ */
+function withholdEnd(ends: FunnelReport['ends'], steps: readonly FunnelStepReport[], mode: FunnelMode): FunnelReport['ends'] {
+  const last: FunnelStep[] = mode === 'free' ? ['account', 'alerts'] : ['paywall'];
+  if (steps.filter((s) => last.includes(s.step) && isHidden(s.left)).length !== 1) return ends;
+  const extra: FunnelEnd = mode === 'free' ? 'finished_guest' : 'already_subscribed';
+  return ends.map((end) => (end.end === extra ? { end: extra, runs: { kind: 'withheld' } } : end));
+}
+
 /** `rows` must cover `funnelWindow`; anything outside it is ignored. `startedOn` is the first day of the current version and mode. */
 export function buildFunnelReport(
   rows: readonly FunnelDailyRow[],
@@ -219,7 +250,9 @@ export function buildFunnelReport(
   const leftOut = new Set(flaggedDays.filter((flag) => !flag.included).map((flag) => flag.day));
   const counted = all.filter((row) => !leftOut.has(row.day));
 
-  const steps = FUNNEL_STEPS.filter((step) => mode === 'paid' || step !== 'paywall');
+  const steps = withholdSecondLeft(
+    FUNNEL_STEPS.filter((step) => mode === 'paid' || step !== 'paywall').map((step) => reportStep(step, counted)),
+  );
   const ends = FUNNEL_ENDS.filter(
     (end) => end !== 'paywall_closed' && (mode === 'free') === (end === 'finished' || end === 'finished_guest'),
   );
@@ -242,8 +275,8 @@ export function buildFunnelReport(
     to,
     empty: all.length === 0,
     starts: shown(sumRuns(counted, (row) => row.to_step === 'hook')),
-    steps: steps.map((step) => reportStep(step, counted)),
-    ends: ends.map((end) => ({ end, runs: shown(sumRuns(counted, (row) => row.to_step === end)) })),
+    steps,
+    ends: withholdEnd(ends.map((end) => ({ end, runs: shown(sumRuns(counted, (row) => row.to_step === end)) })), steps, mode),
     target: {
       step: 'account',
       version: FUNNEL_VERSION,
