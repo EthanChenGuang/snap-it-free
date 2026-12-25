@@ -50,6 +50,6 @@ Queue, in order:
 | Task | Role | Branch | Base | State | Next |
 |---|---|---|---|---|---|
 | Four funnel and consent designs | design | plan/funnel-designs | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | approved by the owner | part D running, part E after exec/privacy-fixes |
-| Privacy page: contact and missing facts | executor | exec/privacy-facts | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | both reviewed, pass with small edits | executor makes the edits, then recheck |
+| Privacy page: contact and missing facts | executor | exec/privacy-facts | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | fixes ce78a144ca47bfbe15a2e709b60834e2c55de978, text 7f8ec3297e35a1974d856614a0a557ded696fe91 | recheck running |
 | Admin page for the onboarding numbers (part D) | executor | exec/funnel-admin | 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000 | released with PR 28 and 29 | nothing until counting starts |
 | Marketing email choice (part E) | executor | exec/marketing-choice | 471fa23e7a002b61b554c4d77130e064a5d63c8d | review passed with small edits | executor makes the edits; merge of the final exec/privacy-fixes; recheck |
