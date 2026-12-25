@@ -350,11 +350,10 @@ export const messages = {
     title: 'Informativa sulla privacy',
     lastUpdated: (date: string) => `Ultimo aggiornamento: ${date}`,
     intro:
-      'ZeroDollar («noi») aiuta le persone a trovare e condividere oggetti gratis in Italia. Questa informativa descrive quali dati personali usiamo, quali servizi li ricevono e che cosa puoi chiederci.',
+      'ZeroEuro («noi») aiuta le persone a trovare e condividere oggetti gratis in Italia. Questa informativa descrive quali dati personali usiamo, quali servizi li ricevono e che cosa puoi chiederci.',
     collectTitle: 'Dati che conserviamo',
     collectBody: [
-      'Account: il tuo indirizzo email, la lingua e, se accedi con Google, il nome e la foto profilo che Google condivide.',
-      'Ogni accesso: il tuo indirizzo IP e il nome del browser e del sistema, finché non esci da lì o elimini l’account.',
+      'Account: il tuo indirizzo email, la lingua e, se accedi con Google, il nome e la foto profilo che Google condivide. Per ogni accesso conserviamo anche il tuo indirizzo IP e il nome e la versione del browser e del sistema. Li eliminiamo quando esci da lì o elimini l’account.',
       'Annunci che pubblichi: titolo, descrizione, categoria, foto, data e il punto di ritiro che segni sulla mappa, arrotondato a circa 100 metri. Le altre persone possono vedere tutto questo. Dalle foto togliamo i dati nascosti, come il luogo dello scatto. Chi ha l’indirizzo di una foto può aprirla anche dopo la fine dell’annuncio. L’indirizzo contiene l’ID del tuo account.',
       'Messaggi, preferiti e segnalazioni di annunci che invii.',
       'Avvisi: le parole chiave, le zone e le città che scegli, gli annunci corrispondenti e se li hai aperti.',
@@ -422,10 +421,10 @@ export const messages = {
     title: 'Termini di servizio',
     lastUpdated: (date: string) => `Ultimo aggiornamento: ${date}`,
     intro:
-      'Questi termini regolano l\'uso di ZeroDollar, un marketplace comunitario per oggetti gratis. Accedendo o usando il servizio, accetti questi termini.',
+      'Questi termini regolano l\'uso di ZeroEuro, un marketplace comunitario per oggetti gratis. Accedendo o usando il servizio, accetti questi termini.',
     serviceTitle: 'Il servizio',
     serviceBody:
-      'ZeroDollar aiuta a scoprire e condividere oggetti gratis in locale. Gli annunci possono provenire da membri della community o da fonti esterne. Non garantiamo disponibilità, condizioni o accordi di ritiro.',
+      'ZeroEuro aiuta a scoprire e condividere oggetti gratis in locale. Gli annunci possono provenire da membri della community o da fonti esterne. Non garantiamo disponibilità, condizioni o accordi di ritiro.',
     accountTitle: 'Account',
     accountBody:
       'Puoi accedere con Google o email. Sei responsabile dell\'attività sul tuo account. Puoi eliminare l\'account in qualsiasi momento in Impostazioni.',
@@ -434,7 +433,7 @@ export const messages = {
       'Devi pubblicare informazioni accurate e trattare gli altri utenti con rispetto. Possiamo rimuovere contenuti che violano questi termini o la legge applicabile.',
     liabilityTitle: 'Esclusione di responsabilità',
     liabilityBody:
-      'ZeroDollar è fornito così com\'è. Ritiro e consegna avvengono direttamente tra utenti. Non siamo responsabili per dispute, danni o perdite derivanti da scambi di persona.',
+      'ZeroEuro è fornito così com\'è. Ritiro e consegna avvengono direttamente tra utenti. Non siamo responsabili per dispute, danni o perdite derivanti da scambi di persona.',
     subscriptionTitle: 'Abbonamenti',
     subscriptionBody:
       'Per vedere gli annunci serve un abbonamento ZeroEuro Plus. I piani costano 1,99 € a settimana, 4,99 € al mese o 19,99 € all’anno. Prezzo e periodo di fatturazione sono indicati prima del pagamento. L’abbonamento si rinnova automaticamente alla fine di ogni periodo e viene addebitato sul tuo metodo di pagamento finché non lo annulli.',

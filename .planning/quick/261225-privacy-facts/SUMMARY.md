@@ -1,7 +1,7 @@
 # Privacy page: what the app does today
 
 Draft. Release only after the owner has approved the exact text (`OWNER-TEXT.md`). Base: `main` 3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000.
-The page describes the app **with** branch `exec/privacy-fixes` (aa5c97e2063829f0713116c2ef08f32335470961) **and** after the points of earlier posts have been rounded once in the database (`round-own-posts.sql` there; needs the owner's approval). Release that branch first. Rows marked "fixed" below describe `main` before it.
+The page describes the app **with** branch `exec/privacy-fixes` (in `main` since PR 30, e40d4c8) **and** after the points of earlier posts have been rounded once in the database (`.planning/quick/261225-privacy-fixes/round-own-posts.sql` **as on this branch**, which also replaces `content_hash`; the version in `main` from PR 30 lacks that. Needs the owner's approval). Release that branch first. Rows marked "fixed" below describe `main` before it.
 Evidence is the code, except where marked. No hosted data or service settings were read.
 
 ## 1. Stored on the server (Supabase)
@@ -119,6 +119,8 @@ If 6 or 7 is fixed, the sentences on photos and retention change too.
 B1: corrected with the reviewer's text. B2: written for the state after the rounding; alternative sentence in section 7. B3 and B4: fixed in the code of `exec/privacy-fixes`. B5, B6, B8: added. B7: added, also the chosen plan (30 minutes) in the paid text; the counting choice is left out because the counting is off. B9: one line.
 Sign-in sessions: the orchestrator read on the live database that each row of `auth.sessions` holds an IP address and a browser name, and that the audit log table is empty. The page now says so. Signing out removes the row (https://supabase.com/docs/guides/auth/sessions: "removed from the database entirely"); signing out in Settings does this on all devices, switching the account in the introduction only in that browser. Deleting the account removes the rows by cascade (auth server migration `20220811173540_add_sessions_table`, read in the public image v2.180.0; the version of the hosted project was not checked). Without either, a session has no end by default.
 
+Recheck (same file at 915b67f2ff03024964257390f950177cb7c544b3): C1 fixed in the script and its test. B10: the reviewer's sentence in the account paragraph, with the end that is proved above. B12: the message files name the app ZeroEuro in Italian and 零元购 in Chinese (`app.title`), so Privacy and Terms now do too. One Italian text outside these pages still says ZeroDollar: the install hint in `messages/it.ts` ("apri ZeroDollar dalla nuova icona").
+
 ## 9. Implementation
 
 `LegalDocumentPage` accepts several paragraphs and makes web and email addresses clickable. Texts are in `messages/en.ts`, `it.ts`, `zh.ts`; the paid page adds the Stripe line, the payments section and the paid deletion text. No text on onboarding statistics, marketing emails or an EU withdrawal clause.
@@ -128,7 +130,7 @@ Sign-in sessions: the orchestrator read on the live database that each row of `a
 | Gate | Result |
 |---|---|
 | lint (`tsc --noEmit`) | clean |
-| `npm test` | 1723 passed in 192 files, none failed |
+| `npm test` | 1790 passed in 202 files, none failed (with `main` e40d4c8 merged) |
 | build with placeholder values | ok, `public/sw.js` restored |
 | Page at 390 px, en/it/zh, paywall off | `privacy-*-390.png`; no overflow, 3 links each |
 
