@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
+import { selectForUsers } from '@/lib/supabase/select-for-users';
 
 export type MatchNotificationPayload = {
   title: string;
@@ -39,7 +40,7 @@ export function isVapidConfigured(): boolean {
   return configureVapid();
 }
 
-/** D-107/D-108: send match push; delete stale subscription on 410 Gone. */
+/** D-107/D-108: send match push; delete a subscription that no longer exists (404 or 410). */
 export async function sendMatchNotification(
   supabase: SupabaseClient,
   row: PushSubscriptionRow,
@@ -65,7 +66,7 @@ export async function sendMatchNotification(
         ? (error as { statusCode?: number }).statusCode
         : undefined;
 
-    if (statusCode === 410) {
+    if (statusCode === 404 || statusCode === 410) {
       const { error: deleteError } = await supabase
         .from('push_subscriptions')
         .delete()
@@ -87,15 +88,11 @@ export async function loadPushSubscriptions(
   userIds: string[],
 ): Promise<Map<string, PushSubscriptionRow[]>> {
   const byUser = new Map<string, PushSubscriptionRow[]>();
-  if (userIds.length === 0) return byUser;
+  const rows = await selectForUsers<PushSubscriptionRow & { user_id: string }>(userIds, (group) =>
+    supabase.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth').in('user_id', group),
+  );
 
-  const { data, error } = await supabase
-    .from('push_subscriptions')
-    .select('id, user_id, endpoint, p256dh, auth')
-    .in('user_id', userIds);
-  if (error) throw new Error(error.message);
-
-  for (const row of (data ?? []) as (PushSubscriptionRow & { user_id: string })[]) {
+  for (const row of rows) {
     byUser.set(row.user_id, [...(byUser.get(row.user_id) ?? []), row]);
   }
   return byUser;

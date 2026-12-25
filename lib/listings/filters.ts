@@ -67,6 +67,11 @@ export function excludeReportedIds(listings: ListingRow[], reportedIds: string[]
   return listings.filter((listing) => !reported.has(listing.id));
 }
 
+/** The place rule of the view `listings_public` (migration 036): without it a listing is nowhere in the app. */
+export function hasPublicPlace(listing: Pick<ListingRow, 'source' | 'zone' | 'city' | 'lat' | 'lng'>): boolean {
+  return listing.zone != null || (listing.lat != null && listing.lng != null && (listing.city != null || listing.source === 'ugc'));
+}
+
 /** Map DB zone/city fields to consumer city filter (D-02, D-34). */
 export function listingConsumerCity(listing: ListingRow): ConsumerCityKey | null {
   if (

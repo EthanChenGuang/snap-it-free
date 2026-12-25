@@ -5,7 +5,7 @@ import { AuthPromptModal } from '@/components/ugc/AuthPromptModal';
 import { SettingsAccountCard } from '@/components/settings/SettingsUi';
 import { Button } from '@/components/ui/button';
 import { useAuthSession } from '@/lib/auth/useAuthSession';
-import { createClient } from '@/lib/supabase/client';
+import { signOut } from '@/lib/auth/sign-out';
 import { useMessages } from '@/lib/i18n/useMessages';
 
 function emailInitials(email: string): string {
@@ -59,11 +59,6 @@ export function AccountHeaderSection() {
     );
   }
 
-  const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-  };
-
   return (
     <SettingsAccountCard>
       <div
@@ -76,7 +71,7 @@ export function AccountHeaderSection() {
         <p className="truncate text-body-md font-medium text-on-surface">{email}</p>
         <p className="text-label-sm text-secondary">{messages.settings.profileSignedIn}</p>
       </div>
-      <Button type="button" size="sm" className="shrink-0" onClick={() => void handleSignOut()}>
+      <Button type="button" size="sm" className="shrink-0" onClick={() => void signOut()}>
         {messages.settings.signOut}
       </Button>
     </SettingsAccountCard>

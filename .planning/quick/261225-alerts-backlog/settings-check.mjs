@@ -75,9 +75,14 @@ const check = (name, ok, detail = '') => {
 const shots = path.dirname(new URL(import.meta.url).pathname);
 const browser = await chromium.launch();
 
-async function open(at, language, { signedIn = true } = {}) {
+async function open(at, language, { signedIn = true, device = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce', serviceWorkers: 'block' });
   await context.addInitScript((l) => localStorage.setItem('shoumanwu_app_preferences', JSON.stringify({ language: l, appearance: 'light', soundAlerts: false })), language);
+  // Headless Chromium has no push service: a stand-in for the device this browser holds.
+  if (device) await context.addInitScript((endpoint) => {
+    window.device = { endpoint, unsubscribe: async () => ((window.device = null), true) };
+    Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => {}, addEventListener() {}, ready: new Promise(() => {}), getRegistration: async () => ({ pushManager: { getSubscription: async () => window.device } }) } });
+  }, device);
   const session = { access_token: token, token_type: 'bearer', expires_in: 36_000, expires_at: expires, refresh_token: 'none', user };
   if (signedIn) await context.addCookies([{ name: 'sb-127-auth-token', value: `base64-${b64(session)}`, url: BASE }]);
   const page = await context.newPage();
@@ -151,6 +156,31 @@ try {
 
   const html = await (await page.context().request.get(`${BASE}/settings`)).text();
   check('the page a worker may store holds no match, also for the signed-in person', !/sofa|divano|沙发|nobody@/i.test(html));
+
+  const DEVICE = 'https://push.example.invalid/device';
+  const register = (owner) => sql(`delete from push_subscriptions; insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ('${owner}', '${DEVICE}', 'p', 'a');`);
+  const holdsDevice = (p) => p.evaluate(() => Boolean(window.device));
+  sql(`insert into auth.users (id) values ('${id(2)}');`);
+
+  register(id(2));
+  page = await open('/settings', 'en', { device: DEVICE });
+  check('signing in drops a device of somebody else', await until(async () => !(await holdsDevice(page))));
+
+  register(USER);
+  page = await open('/settings', 'en', { device: DEVICE });
+  await page.waitForTimeout(500);
+  check('the own device stays while signed in', await holdsDevice(page));
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await until(async () => !(await page.evaluate(() => document.cookie.includes('auth-token'))));
+  check('signing out removes the device from the browser and the database',
+    !(await holdsDevice(page)) && sql('select count(*) from push_subscriptions') === '0' && !(await page.evaluate(() => document.cookie.includes('auth-token'))));
+
+  page = await open('/settings', 'en');
+  const patch = (body) => page.evaluate(([alert, b]) => fetch(`/api/alerts/${alert}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json()), [id(202), body]);
+  const edited = await patch({ keyword: 'letto' });
+  check('editing the keyword of a city alert keeps the city', edited.alert?.city === 'padova' && edited.alert?.keyword === 'letto' && sql(`select keyword from alerts where id = '${id(202)}'`) === '@city:padova@letto', edited);
+  await patch({ enabled: false });
+  check('pausing it changes nothing else', sql(`select keyword, enabled from alerts where id = '${id(202)}'`) === '@city:padova@letto|f');
 
   page = await open('/settings', 'en', { signedIn: false });
   check('visitor: no section, no badge', (await section(page).count()) === 0 && (await badge(page)) === '0');

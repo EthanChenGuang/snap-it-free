@@ -1,3 +1,4 @@
+import { selectForUsers } from '@/lib/supabase/select-for-users';
 import { createServiceClient } from '@/lib/supabase/service';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEntitled, type SubscriptionRow } from './entitlement';
@@ -30,21 +31,14 @@ export async function applySubscriptionState(state: SubscriptionState): Promise<
   return data === true;
 }
 
-/** Users among `userIds` whose subscription unlocks listings right now. Fails closed on a read error. */
+/** Users among `userIds` whose subscription unlocks listings right now. Throws when the read fails. */
 export async function entitledUserIds(
   supabase: SupabaseClient,
   userIds: string[],
   now: Date = new Date(),
 ): Promise<Set<string>> {
-  if (userIds.length === 0) return new Set();
-  const { data, error } = await supabase.from('subscriptions').select('*').in('user_id', userIds);
-  if (error) {
-    console.error('[paywall] entitlement lookup failed:', error.message);
-    return new Set();
-  }
-  return new Set(
-    ((data ?? []) as (SubscriptionRow & { user_id: string })[])
-      .filter((row) => isEntitled(row, now))
-      .map((row) => row.user_id),
+  const rows = await selectForUsers<SubscriptionRow & { user_id: string }>(userIds, (group) =>
+    supabase.from('subscriptions').select('*').in('user_id', group),
   );
+  return new Set(rows.filter((row) => isEntitled(row, now)).map((row) => row.user_id));
 }

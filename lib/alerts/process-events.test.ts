@@ -26,6 +26,7 @@ function fakeSupabase(seed: Tables, hook: Hook = () => {}) {
     ...seed,
   };
   const calls: Call[] = [];
+  let longest = 0;
 
   function query(table: string, op: Call['op'], payload?: Row | Row[]) {
     const filters: ((row: Row) => boolean)[] = [];
@@ -48,7 +49,7 @@ function fakeSupabase(seed: Tables, hook: Hook = () => {}) {
     const builder = {
       select: () => ((returning = true), builder),
       eq: (column: string, value: unknown) => (filters.push((row) => row[column] === value), builder),
-      in: (column: string, values: unknown[]) => (filters.push((row) => values.includes(row[column])), builder),
+      in: (column: string, values: unknown[]) => ((longest = Math.max(longest, values.length)), filters.push((row) => values.includes(row[column])), builder),
       order: () => builder,
       range: (from: number, to: number) => ((window = [from, Math.min(to, from + 999)]), builder),
       then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
@@ -62,7 +63,7 @@ function fakeSupabase(seed: Tables, hook: Hook = () => {}) {
     update: (payload: Row) => query(table, 'update', payload),
     upsert: (payload: Row[]) => query(table, 'upsert', payload),
   });
-  return { client: { from } as never, tables, calls };
+  return { client: { from } as never, tables, calls, longestList: () => longest };
 }
 
 let nextId = 0;
@@ -74,7 +75,7 @@ function event(listing: Row = {}): Row {
     listing_id: id,
     status: 'pending',
     listings: {
-      id, title: 'Divano gratis', title_en: null, title_zh: null, zone: 'mestre_marghera', city: 'venezia',
+      id, title: 'Divano gratis', title_en: null, title_zh: null, source: 'subito', zone: 'mestre_marghera', city: 'venezia',
       lat: null, lng: null, status: 'active', posted_at: ago(5), expires_at: ago(-1000), ...listing,
     },
   };
@@ -127,7 +128,7 @@ describe('a single match', () => {
 
   it('is found by an alert whose city is kept in the keyword', async () => {
     const { client, tables } = fakeSupabase({
-      listing_events: [event(), event({ zone: null, city: 'padova' })],
+      listing_events: [event(), event({ zone: null, city: 'padova', lat: 45.41, lng: 11.88 })],
       alerts: [alert({ keyword: '@city:venice@divano' })],
     });
     await processPendingListingEvents(client);
@@ -202,11 +203,38 @@ describe('no flood', () => {
     ['claimed', { status: 'claimed' }],
     ['hidden', { status: 'hidden' }],
     ['past its end date', { expires_at: ago(1) }],
+    ['without a place', { zone: null, city: null }],
+    ['in a city but without coordinates', { zone: null, lat: null, lng: null }],
   ])('drops a listing that is %s', async (_name, listing) => {
     const { client, tables } = fakeSupabase({ listing_events: [event(listing)], alerts: [alert()] });
     expect(await processPendingListingEvents(client)).toEqual({ processed: 1, matches: 0, pushes: 0, stoppedEarly: false });
     expect(tables.alert_matches).toEqual([]);
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('many people or matches', () => {
+  it('reads people in groups, so that no address gets too long', async () => {
+    const people = Array.from({ length: 400 }, (_, index) => `person-${index}`);
+    const { client, longestList } = fakeSupabase({
+      listing_events: [event()],
+      alerts: people.map((user_id) => alert({ id: `alert-${user_id}`, user_id })),
+      push_subscriptions: people.map((user_id) => ({ id: user_id, user_id })),
+    });
+    expect(await processPendingListingEvents(client)).toMatchObject({ matches: 400, pushes: 400 });
+    expect(longestList()).toBeLessThanOrEqual(150);
+  });
+
+  it('reads more alerts than fit in one answer', async () => {
+    const alerts = Array.from({ length: 1001 }, (_, index) => alert({ id: `alert-${index}`, keyword: index === 1000 ? 'divano' : 'x' }));
+    const { client } = fakeSupabase({ listing_events: [event()], alerts });
+    expect(await processPendingListingEvents(client)).toMatchObject({ matches: 1, pushes: 1 });
+  });
+
+  it('goes on past a full page of events that wait for their push', async () => {
+    const { client, tables } = fakeSupabase({ listing_events: Array.from({ length: 1100 }, () => event()), alerts: [alert()] });
+    expect(await processPendingListingEvents(client)).toEqual({ processed: 1100, matches: 1100, pushes: 1, stoppedEarly: false });
+    expect(new Set(statuses(tables))).toEqual(new Set(['processed']));
   });
 });
 
@@ -276,10 +304,10 @@ describe('an interrupted or repeated run', () => {
     }
   });
 
-  it('leaves the matched events pending when the devices cannot be read', async () => {
-    const { client, tables } = fakeSupabase(seed(), (call) =>
-      call.table === 'push_subscriptions' ? 'connection lost' : undefined,
-    );
+  it.each(['push_subscriptions', 'user_notification_prefs', 'subscriptions'])('leaves the matched events pending when %s cannot be read', async (table) => {
+    vi.stubEnv('NEXT_PUBLIC_PAYWALL_ENABLED', 'true');
+    const subscriptions = [{ user_id: 'user-1', status: 'active', current_period_end: '2099-01-01T00:00:00.000Z' }];
+    const { client, tables } = fakeSupabase({ ...seed(), subscriptions }, (call) => (call.table === table ? 'connection lost' : undefined));
     await expect(processPendingListingEvents(client)).rejects.toThrow('connection lost');
     expect(statuses(tables)).toEqual(['pending', 'processed']);
   });

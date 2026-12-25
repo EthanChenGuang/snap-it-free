@@ -3,6 +3,7 @@ import type { ConsumerCityKey } from '@/lib/geo/italian-cities';
 import { OPENED_FROM_PUSH_HASH } from '@/lib/alerts/open-match';
 import { selectEnabledAlerts } from '@/lib/alerts/db';
 import { alertMatchesListing } from './matcher';
+import { hasPublicPlace } from '@/lib/listings/filters';
 import type { ListingRow, VeniceZone } from '@/lib/listings/types';
 import { loadPushSubscriptions, sendMatchNotification } from '@/lib/notifications/web-push';
 import { isPaywallFlagEnabled } from '@/lib/paywall/gate';
@@ -21,7 +22,7 @@ const MAX_PUSH_AGE_MS = 48 * 60 * 60 * 1000;
 
 type MatchedListing = Pick<
   ListingRow,
-  'id' | 'title' | 'title_en' | 'title_zh' | 'zone' | 'city' | 'lat' | 'lng' | 'status' | 'posted_at' | 'expires_at'
+  'id' | 'source' | 'title' | 'title_en' | 'title_zh' | 'zone' | 'city' | 'lat' | 'lng' | 'status' | 'posted_at' | 'expires_at'
 >;
 
 type PendingEvent = { id: string; listings: MatchedListing | null };
@@ -128,7 +129,7 @@ export async function processPendingListingEvents(supabase: SupabaseClient): Pro
     const unmarked = seen.size - summary.processed;
     const { data, error } = await supabase
       .from('listing_events')
-      .select('id, listings(id, title, title_en, title_zh, zone, city, lat, lng, status, posted_at, expires_at)')
+      .select('id, listings(id, source, title, title_en, title_zh, zone, city, lat, lng, status, posted_at, expires_at)')
       .eq('status', 'pending')
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
@@ -150,7 +151,8 @@ export async function processPendingListingEvents(supabase: SupabaseClient): Pro
     const rows: { user_id: string; alert_id: string; listing_id: string }[] = [];
 
     for (const { id: eventId, listings: listing } of events) {
-      const available = listing?.status === 'active' && Date.parse(listing.expires_at) > startedAt;
+      const available =
+        listing?.status === 'active' && Date.parse(listing.expires_at) > startedAt && hasPublicPlace(listing);
       const matches = available
         ? alerts.filter((alert) => alertMatchesListing(alert, listing, localeByUser.get(alert.user_id)))
         : [];

@@ -89,15 +89,13 @@ describe('loadUserQuietHours', () => {
     });
   });
 
-  it('returns an empty Map on query error (fail-open)', async () => {
+  it('throws on a query error, so that nobody is pushed in their quiet hours', async () => {
     const inFn = vi.fn().mockResolvedValue({ data: null, error: { message: 'db error' } });
     const select = vi.fn().mockReturnValue({ in: inFn });
     const from = vi.fn().mockReturnValue({ select });
 
     const supabase = { from } as never;
-    const result = await loadUserQuietHours(supabase, ['u1']);
-
-    expect(result.size).toBe(0);
+    await expect(loadUserQuietHours(supabase, ['u1'])).rejects.toThrow('db error');
   });
 });
 

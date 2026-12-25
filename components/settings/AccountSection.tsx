@@ -8,7 +8,7 @@ import { FAVORITES_CHANGE_EVENT } from '@/lib/favorites/storage';
 import { useMessages } from '@/lib/i18n/useMessages';
 import { resetLocalAppData } from '@/lib/settings/preferences';
 import { REPORTS_CHANGE_EVENT } from '@/lib/reports/storage';
-import { createClient } from '@/lib/supabase/client';
+import { signOut } from '@/lib/auth/sign-out';
 
 export function AccountSection() {
   const { messages } = useMessages();
@@ -59,7 +59,7 @@ export function AccountSection() {
       resetLocalAppData();
       window.dispatchEvent(new CustomEvent(FAVORITES_CHANGE_EVENT, { detail: [] }));
       window.dispatchEvent(new CustomEvent(REPORTS_CHANGE_EVENT, { detail: [] }));
-      await createClient().auth.signOut();
+      await signOut();
       router.push('/');
     } catch {
       setError(messages.settings.account.deleteError);

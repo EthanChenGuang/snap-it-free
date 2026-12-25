@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { signOut } from '@/lib/auth/sign-out';
 import { useMessages } from '@/lib/i18n/useMessages';
 import { cn } from '@/lib/utils';
 
@@ -24,7 +24,7 @@ export function SwitchAccountButton({ onSignedOut, className, testId }: SwitchAc
   const switchAccount = async () => {
     setBusy(true);
     try {
-      await createClient().auth.signOut({ scope: 'local' });
+      await signOut({ scope: 'local' });
     } finally {
       setBusy(false);
       onSignedOut?.();

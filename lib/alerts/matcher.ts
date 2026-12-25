@@ -30,8 +30,11 @@ export function alertMatchesListing(
   const resolved = resolveAlertFields({ keyword: alert.keyword, city: alert.city });
 
   const keyword = fold(resolved.keyword ?? '');
+  // An accent or a dash alone would be in almost every title.
+  const searchable = !resolved.keyword || /[\p{L}\p{N}]/u.test(keyword);
   const keywordOk =
-    fold(listing.title).includes(keyword) || fold(resolveListingTitle(listing, language)).includes(keyword);
+    searchable &&
+    (fold(listing.title).includes(keyword) || fold(resolveListingTitle(listing, language)).includes(keyword));
 
   let locationOk = true;
   if (resolved.city) {

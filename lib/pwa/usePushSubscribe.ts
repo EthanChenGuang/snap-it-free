@@ -53,6 +53,8 @@ export async function requestPushPermissionAndSubscribe(): Promise<PushSubscribe
 
   try {
     const registration = await navigator.serviceWorker.ready;
+    // Whoever turned push on here before: a fresh address, so that two people never share one.
+    await (await registration.pushManager.getSubscription())?.unsubscribe();
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
@@ -77,22 +79,46 @@ export async function requestPushPermissionAndSubscribe(): Promise<PushSubscribe
   }
 }
 
+/** `serviceWorker.ready` never settles without a worker; this answers null instead. */
+async function currentDevice(): Promise<PushSubscription | null> {
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager.getSubscription()) ?? null;
+}
+
 export async function unsubscribePush(): Promise<boolean> {
   try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    if (subscription) {
-      const endpoint = subscription.endpoint;
-      await subscription.unsubscribe();
-      await fetch('/api/push/subscribe', {
+    const device = await currentDevice();
+    if (!device) return true;
+    // Each half is enough to stop the pushes, so neither waits for the other.
+    const [removed] = await Promise.allSettled([
+      device.unsubscribe(),
+      fetch('/api/push/subscribe', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint }),
-      });
-    }
-    return true;
+        body: JSON.stringify({ endpoint: device.endpoint }),
+        keepalive: true,
+      }),
+    ]);
+    return removed.status === 'fulfilled';
   } catch {
     return false;
+  }
+}
+
+/**
+ * After signing in: a push device left in this browser by somebody else is dropped. Its address stops working, so
+ * the pushes of that person end here, and the alert job removes the stored row at the next answer 404 or 410.
+ */
+export async function releaseOtherPersonsDevice(): Promise<void> {
+  try {
+    const device = await currentDevice();
+    if (!device) return;
+    const response = await fetch('/api/push/subscribe');
+    if (!response.ok) return;
+    const { endpoints } = (await response.json()) as { endpoints: string[] };
+    if (!endpoints.includes(device.endpoint)) await device.unsubscribe();
+  } catch {
+    // Unknown owner: leave the device alone.
   }
 }
 

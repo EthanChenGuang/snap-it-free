@@ -150,6 +150,11 @@ describe('alertMatchesListing', () => {
       expect(matches('comò', 'Como antico')).toBe(true);
     });
 
+    it.each(['\u0301', '´', ' ', '!', '-'])('finds nothing for a keyword without a letter or digit (%j)', (keyword) => {
+      expect(matches(keyword, "Divano letto - e' gratis!")).toBe(false);
+      expect(matches(`@city:venice@${keyword}`, 'Divano letto')).toBe(false);
+    });
+
     it('looks in the original title and in the title the person sees', () => {
       expect(matches('沙发', 'Divano', translated, 'zh')).toBe(true);
       expect(matches('sofa', 'Divano', translated, 'en')).toBe(true);

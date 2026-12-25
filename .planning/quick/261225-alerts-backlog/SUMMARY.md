@@ -76,9 +76,25 @@ Not needed. It adds an empty `city` column, an index, and allows alerts with onl
 - Matches are loaded in the browser through `/api/`, which the service worker never stores.
 - With migration 048, a person without a subscription cannot read listings, so they see neither list nor badge.
 
-Browser check (`settings-check.mjs`): 23 checks passed at 390 px in zh, en and it. Production build, real API routes, local database without 040, 048 and 049; only signing in is a stand-in. Screenshots beside this file.
+Browser check (`settings-check.mjs`): 28 checks passed at 390 px in zh, en and it, including the shared browser and editing a city alert (the push device is a stand-in). Production build, real API routes, local database without 040, 048 and 049; only signing in is a stand-in. Screenshots beside this file.
+
+## After the review (`REVIEW.md` on `review/alerts-backlog`)
+
+| # | Result |
+|---|---|
+| 1 | A failed read of quiet hours ends the run before anything is marked; the matched events stay pending. The same now holds for the subscription read under the paywall |
+| 2 | `lib/auth/sign-out.ts` is the only way to sign out (guarded by a test). It removes this browser's device first, for at most 3 s, and signs out in any case. After signing in, a device in this browser that is not the person's own is dropped; turning push on always takes a new address. A dropped address stops working at the push service, so the service role is not needed; the old row goes at the next 404 or 410 |
+| 3 | People are read in groups of 150 (`lib/supabase/select-for-users.ts`), alerts in pages of 1000 |
+| 4 | A listing without a public place (rule of `listings_public`) gives no match |
+| 5 | Without 040, editing a city alert keeps its city |
+| 6 | Devices that answer 404 are removed, like 410 |
+| 7 | A keyword without a letter or digit finds nothing |
+| 8 | Test with 1100 matching events; it fails when the offset is undone |
+| 9 | Left, see below |
 
 ## Open
 
 - `lib/features/settings.ts` has `notifications` and `pushManagement` set to `false`, in every environment. Nobody can see, change, pause or delete their alerts, turn push on or off, or set quiet hours in Settings. The only way left to create an alert or turn on push is the onboarding step, when onboarding is on.
-- More than 1000 enabled alerts would need reading in pages.
+- A broad alert can be cleared from the badge only one listing at a time (review finding 9). "Mark all as read" needs a design first.
+- Signing out now removes push from that browser. After signing in again it has to be turned on again, and with `notifications: false` Settings offers no way to do so.
+- Signing out in Settings ends the session on all devices, but removes the push device only from the browser in use.
