@@ -123,3 +123,26 @@ Every changed sentence in English, Italian and Chinese agrees with the code and 
 No failed or skipped test. The first build of A with `main` failed because it overlapped my own trial with an unknown icon; the repeat on the unchanged code passed.
 
 Not tested: real devices, Safari, an installed app, what a phone does with the email row; real map tiles; a real post or deletion; C against the live database; icons in admin dialogs and error states on the page (compared in the code only); the paid privacy page in a browser; the scraper tests, because `scraper/` is unchanged. Still not provable here: Resend, OpenRouter and Gemini settings, and that mail to support@laoxiang.app arrives.
+
+## Last recheck (2026-12-25)
+
+Reviewed: `exec/privacy-facts` c562f42681468ee808cde06b06e16030fa83934d, merged locally with `main` 109bf3e8eac6bcdd704d1184272a8669b62a4e46. No conflicts.
+
+| | Verdict |
+|---|---|
+| Text | **Pass.** Before release only the date (B11), and the script must have run. |
+| Script `round-own-posts.sql`, as on this branch | **Pass.** Nothing blocks it except the owner's approval. |
+
+- **C1 settled.** `content_hash` of the changed posts is now made from the id alone; all other rows keep theirs. Its test: 19 of 19 on a throwaway database with all migrations. The version in `main` from PR 30 still lacks this: run the one from this branch. On production, step 1 must show `to_change` = 2.
+- **B10 settled.** The sentence is in the account paragraph and means the same in three languages. The second sentence, on deletion, fits the code: signing out in Settings ends all sessions, switching the account in the introduction ends the one in that browser, deleting the account removes the user. That Supabase then removes the row, and that the audit log table is empty, rests on the author's sources and the orchestrator's reading of the live database; I did not check either.
+- **B12 settled.** Privacy and Terms use the name of the app in each language: ZeroDollar, ZeroEuro, 零元购. The text for the owner has the same changes.
+- **With PR 31.** The text stays true while `NEXT_PUBLIC_MARKETING_CHOICE_ENABLED` is empty: Settings shows no email choice and sends no request about it.
+
+| # | Severity | Blocks | Point |
+|---|---|---|---|
+| B13 | medium | turning the marketing flag on, not this release | The text says nothing about marketing emails. Before the flag is set, add that the choice, its time, language and wording are stored, and what the emails are sent for. |
+| B14 | low | no | If the sign-out request fails (`lib/auth/sign-out.ts:26`), the browser is signed out but the session row can stay on the server. "We delete this when you sign out there" is then not true for that case. Acceptable; a retry would close it. |
+| B15 | low | no | `messages/it.ts:737`: the install hint still says ZeroDollar. The author noted it too. |
+
+Run on the merge: lint clean; `npm test` 1854 passed in 204 files, none failed or skipped; build with placeholder values ok; privacy, terms and settings at 390 px in three languages, nothing cut off.
+Not tested: the script and the deletion of session rows on the live database; the paid pages in a browser; the marketing choice with its flag on, which is not part of this review; real devices.
