@@ -98,3 +98,71 @@ Local Postgres 17 with all migrations except 040, 048 and 049, PostgREST 13, pro
 - A real push, a real iPhone, Safari and Firefox.
 - Whether production has `NEXT_PUBLIC_VAPID_PUBLIC_KEY`. Without it Settings says that push is not configured on the server.
 - Anything on a hosted environment.
+
+# Recheck
+
+Reviewed `9e0054dd144d1208519485f646c1a848996c28ed`, the change since `d90c4ec0a612c2c9200144ac52070e18fdc0d252`, 2026-12-25.
+
+**Verdict: pass.** Nothing blocks the release. F1 to F7 are fixed. F8 is unchanged and listed. Five new findings can follow; N1 first.
+
+| # | Severity | Before release | Finding |
+|---|---|---|---|
+| N1 | medium | no | A quiet-hours change that waits for an earlier one is lost when the person leaves Settings |
+| N2 | low | no | An alert paused while the list is being read is shown as active again |
+| N3 | low | no | Quiet hours saved, but the answer is lost or late: the page shows the old time |
+| N4 | low | no | Sign-out stays on "Loading…" when the sign-in service never answers |
+| N5 | low | no | Pause or delete done, but the answer is lost: the page says it failed |
+
+## New findings
+
+### N1 (medium): the second quiet-hours change is lost
+`components/settings/NotificationsSection.tsx:149`. New in this change: `if (!mounted.current) return` drops waiting changes when the section goes away. It is meant for sign-out, but leaving Settings does the same.
+Reproduced with 0.8 s per save: set Start to 21:00, End to 09:30, tap Home. The page showed 09:30; stored are 21:00 and the old 06:00. There is no message.
+Fix: drop the change only when the person changed, not when the page did. For example, compare the user id of the current session with the id the section was made for. Add a test for each of the two.
+
+### N2 (low): an old list overwrites a newer change
+`components/settings/ZonesSection.tsx:151-152`. After creating an alert the list is read again. An alert paused during that read is shown as paused, then as active when the older answer arrives; the database has it paused. Reproduced with a 2.5 s read. By the code, a deleted alert comes back in the same way.
+Fix: ignore a list answer that started before the last local change, or add the created alert from the POST answer and do not read the list again.
+
+### N3 (low): quiet hours saved after the limit
+`components/settings/NotificationsSection.tsx:151-171`. The server saved 21:00 but the answer did not come within 10 s: the page goes back to 23:00 with "Could not save quiet hours". A reload shows 21:00.
+Fix: after a request without an answer, read the stored values again.
+
+### N4 (low): sign-out without an answer from the sign-in service
+`lib/auth/sign-out.ts:26`. The 5 s limit covers only reading the session. When `/logout` never answers, the button was still disabled with "Loading…" after 20 s. The push device was already removed, while the push switch still showed "on". A refused connection or an error 500 does sign out.
+Fix: limit this wait too, then sign out with `scope: 'local'` or show the message.
+
+### N5 (low): lost answer to pause or delete
+`components/settings/ZonesSection.tsx:178-206`. The change is made, the answer is lost: the page says it failed and shows the old state. Trying again corrects it, for pause and for delete.
+Fix, if wanted: read the list again after a request without an answer.
+
+## Asked for, and right
+
+- **Change of account on one page:** B never sees A's alerts, with a slow and with a failed answer. Answers to A that arrived after B signed in (match list and badge) showed nothing.
+- **Session refresh:** the text typed in a new alert stays, and the list is not read again.
+- **Sign-in from "Add alert":** goes on to the new alert, saves it, and leaves the page usable.
+- **5 s limit of sign-out:** with a refresh that takes 7 s, the message comes after 6 s, the person stays signed in and push stays on; the next tap signs out. With an expired session and no connection, the message comes after 6 s instead of 26 s.
+- **Pause and delete:** the state is right when the list cannot be read; a second quick delete gives no false error.
+- **Quiet hours:** with an error answer the page goes back to the stored value.
+- **Account deletion:** one tap sends nothing, the second sends one request; the person is signed out and lands on the home page. The deletion request itself was a stand-in.
+- **Strings:** the six changed ones are true and match in en, it and zh. No old "push" wording is left for alerts.
+- **Tests (F2):** each of the seven files put back to `main` makes one test fail. The same holds for the seven files with new behaviour put back to `d90c4ec`, and for the key per person.
+
+## What ran on this head
+
+| Check | Result |
+|---|---|
+| `npm run lint` | clean |
+| `npm test` | 1680 passed in 189 files |
+| Placeholder build | ok |
+| `controls-check.mjs` | 40 passed, 0 failed |
+| `settings-check.mjs` | 28 passed, 0 failed |
+| Own browser cases at 390 px | 32 cases (22 from before, 10 new) and the screenshots |
+| CI on the reviewed commit | 6 check-runs successful |
+
+Same local setup and stand-ins as above.
+
+## Not tested
+
+- The points under "Not tested" above still hold.
+- Late answers for the message badge and the subscription section were checked by reading the code and by the unit tests, not in the browser. The subscription section is hidden while the paywall flag is off.
