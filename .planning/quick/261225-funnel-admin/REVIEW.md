@@ -106,3 +106,56 @@ All data was invented and all databases were local. The own cases are not commit
 - Real phones, Safari, screen readers, contrast with a tool.
 - The computed styles of the other admin pages at phone width.
 - A database that answers very slowly, beyond the 0.7 s delay in the browser check.
+
+# Recheck
+
+Rechecked 2026-12-25: `exec/funnel-admin` at `e816cf3957f8c266388a7179746f27266deabf48`, only the change since `5f6174ccb85a6ddd9ab38ffaca684fe8c86a7f3c`. `main` is still at `3b91bdee0b58c36242bbb4c9b4f2fbc43f40c000`. Everything above this heading describes the earlier commit.
+
+## Verdict: pass with small edits
+
+**Nothing blocks the release.** All five findings are fixed. One new sentence contradicts the plan (R1). It can first appear 56 days after counting starts, so there is time to correct it.
+
+| Earlier finding | Now |
+|---|---|
+| 1. Hidden counts | Fixed. The extra hiding is gone, by decision of the orchestrator. The page says 有些小数字仍可能从其他数字推算出来, which is true, and `SUMMARY.md` agrees. Counts of 1 to 9 are still not shown directly |
+| 2. Target and margin | Fixed. ±5 is said to belong to the 56 days, and the period shown has its own sentence. With 448 runs in 56 days the page now also says ±7 for the 28 days, and "no percentage" for the 7 days |
+| 3. No data yet | Fixed. Older data gives 这段时间没有数据, and the target stays visible |
+| 4. Days counted | Fixed. The row counts days that have rows and are not left out |
+| 5. Tests | Fixed. All five errors were put in again, and each made a unit test fail |
+
+## New findings
+
+### R1. After 56 days the page says the opposite of the plan (medium, does not block the release)
+
+`components/admin/admin-messages.ts:511`, shown by `components/admin/OnboardingFunnelClient.tsx:118`
+
+With 399 runs after 56 days the page says 已满 56 天仍不够，不能下结论, and in the next sentence a margin of about ±5. The plan limits free onboarding to eight weeks and says: "If time runs out, use the margin for the number actually reached." An owner who follows the page would keep waiting or drop a usable result.
+
+The first review asked for "a judgement is not possible" **below 100 runs** only. The new text applies it to everything below 400.
+
+**Fix:** from 100 runs, for example 已满 56 天，可以按现有次数判断，这 56 天合计的误差约 ±N 个百分点, with N from `marginPoints` for the 56 days. Below 100, keep the new text. If the stricter rule is intended, change the plan instead.
+
+### R2. One part of the new empty view has no test (low, does not block the release)
+
+`components/admin/OnboardingFunnelClient.tsx:242`: without the list of days left out in the view 这段时间没有数据, all unit tests still pass, and the browser check has no such day in that view. My own case shows that it works. **Fix:** one assertion.
+
+## What was run
+
+| Command | Result |
+|---|---|
+| `npm run lint` | Pass |
+| `npm test` | 1734 passed in 192 files |
+| Placeholder build | Pass |
+| `browser-check.sh` | 99 of 99 passed |
+| `261224-funnel-logic/db-gate.sh` | 4 of 4 passed; check 049 passed |
+| Own cases | 25 of 25 passed: 16 on arithmetic and dates, 2 on Postgres, 7 on the page's text |
+| Deliberate errors | 10 put in: the five from finding 5 and five in the new code. 9 noticed; the tenth is R2 |
+
+The own cases now also compare the number of days with a separate count, in invented visits and in SQL.
+
+The first start of the browser check, `db-gate.sh` and the Postgres cases failed because Docker was not running in the container. After starting Docker, all three passed.
+
+## Not tested
+
+- The comparison of the other admin pages with `main` was not repeated: the change touches no style sheet, no shared component and no text of another page.
+- Everything under "Not tested" above still applies.
