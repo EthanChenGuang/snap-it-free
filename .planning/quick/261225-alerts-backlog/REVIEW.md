@@ -114,3 +114,76 @@ Databases: `supabase/postgres` 17.11 with the real migrations and PostgREST 13.0
 - The service worker's click on a push, and a shared device (finding 2), in a browser.
 - The scraper tests: `scraper/` is unchanged.
 - How the first run looks on the real pending events, including how many have no place.
+
+# Recheck (2026-12-25)
+
+**Verdict: pass.** Nothing blocks the release.
+
+Reviewed: `76287c88c4df13a01ac2162ad98cc1db656f43b3`, only the change since `3761cd8f092d30e9f5b091b735000d8ef262c4aa`. `main` is still `956aa3f8cc0dd0471580c20a9deb831336b91c2b`. The verdict above is for the earlier head.
+
+## Findings 1 to 9
+
+1 to 8 are fixed; each case that failed before now passes. 9 is listed as open in SUMMARY.md.
+
+## New findings, none before the release
+
+| # | Severity | Where | In short |
+|---|---|---|---|
+| R1 | low | `lib/auth/sign-out.ts:12` | Offline with an expired session: sign-out does nothing, but the push device is gone |
+| R2 | low | `lib/pwa/usePushSubscribe.ts`, `releaseOtherPersonsDevice` | A slow check after signing in can remove a device that was turned on in the meantime |
+| R3 | low | `lib/pwa/usePushSubscribe.ts`, `requestPushPermissionAndSubscribe` | Turning push on again drops the working device before the new one is saved |
+
+**R1.** Reproduced in Chromium: the stored session has expired, the browser is offline, the person taps "Sign out". After 45 s they are still signed in, and the push device is gone. The sign-in library cannot renew the session, so it returns an error and keeps the session; `signOut` returns that error and no caller shows it. That sign-out silently fails here is older than this branch; losing the device is new. Suggested: read the session first and leave the device alone when that fails, and show a message when signing out returns an error.
+
+**R2.** Read in the code, not reproduced. The check takes the device, waits for `GET /api/push/subscribe`, then removes the device. If somebody else's device was in the browser and the new person turns push on while the check waits, the removal can hit the new device: in Chromium, as far as I know, removing works on the whole registration, not on one address. The person would believe push is on. Suggested: after the answer, read the device again and remove it only if the address is unchanged.
+
+**R3.** Read in the code. If saving the new address fails, a person who already had push has none. The screen does show the error, so they can try again.
+
+**A consequence to know about, already in SUMMARY.md:** signing out now turns push off in that browser. With `notifications: false`, Settings offers no way to turn it on again; only onboarding does. This is the safe choice for shared browsers, but people who sign out and in again stop getting pushes without being told.
+
+## The points asked about
+
+**Signing out cannot hang or fail because of the push step.** Chromium, production build, push device as a stand-in:
+
+| Situation | Signed out | Device removed |
+|---|---|---|
+| Normal | 0.2 s | yes |
+| The device request is never answered | 3.1 s | yes |
+| The service worker never answers | 3.1 s | no; the check at the next sign-in is meant to catch it |
+| The service worker throws, or there is none | yes | not applicable |
+| Server answers 401 to the device request | yes | yes |
+| Offline, session still valid | 0.1 s | yes |
+| The sign-in service answers 500 | 0.1 s | yes |
+| Offline, session expired | **no** (R1) | yes |
+
+Blocked storage was not run in a browser. The push step does not use storage, so it adds no new way to fail there.
+
+**Nobody who stays signed in loses the device by mistake.** The device was kept when the check got 500, 401, an answer that is not JSON, or no answer. A session refresh for the same person starts no new check. If the database does not recognise the person, it answers with an error and not with an empty list, so the device stays (checked with migration 052, which production has). The remaining gap is R2.
+
+**A failed read does not block later runs for ever.** With quiet hours unreadable in every run, events without a match were still processed, matches were stored, and matched events left the queue once their listing was older than 48 hours. No push was sent. A read fails for a request, not for one person's data, and I found no row the tables accept that would make it fail. The subscription read under the paywall follows the same path and has a unit test.
+
+**The place rule equals the one of the page.** 72 combinations of source, zone, city, latitude and longitude: the 43 that matched are exactly the 43 in `listings_public`.
+
+**City alerts without 040.** Changing the keyword keeps the city, pausing changes nothing else (through the real route). Removing the keyword, changing the city and removing the city are covered by unit tests.
+
+**Keywords.** 46 of the 1,391 earlier cases no longer match. Those listed were quotation marks and emoji alone. That is the intended rule of finding 7.
+
+## What was run
+
+| Check | Result |
+|---|---|
+| `npm run lint` | clean |
+| `npm test` | 1647 passed in 186 files |
+| Build with placeholder values (port 54399) | ok |
+| `settings-check.mjs` | 28 passed |
+| Own browser cases | 12 passed, 1 failed (R1) |
+| Crash with 1200 events: stopped before calls 3, 5, 6, 10, 15, 17 and 19, then repeated | each time 1200 processed, 111 matches, one push per person |
+| Failure injected at 20 points, with and without 040 | complete, at most one push per person and run |
+| Two runs at once, 5 times with and 5 times without 040, then one more run | complete, no event taken twice, at most one push per person and run |
+| 250 and 900 people with alerts | ok, longest address 5,922 characters |
+| Four fixes undone one at a time (paging offset, place rule, keeping the device on an error, 3 s limit) | the tests fail each time |
+
+## Not tested
+
+- Anything hosted, real push services, a real push device in a browser (R2, and a new address after turning push on again), Safari and iPhone.
+- Blocked storage in a browser; the real pending events.
