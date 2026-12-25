@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { isMarketingChoiceEnabled } from '@/lib/marketing/choice';
+import { marketingChoiceMode } from '@/lib/marketing/choice';
 import { MARKETING_CONSENT_IS_DRAFT, MARKETING_CONSENT_TEXT_VERSION } from '@/lib/marketing/consent-text';
 import { isMissingRelationError } from '@/lib/supabase/rest-error';
 import { withRestRetry } from '@/lib/supabase/rest-retry';
@@ -19,7 +19,9 @@ export const MarketingConsentChoiceSchema = z.strictObject({
   language: z.enum(APP_LANGUAGES),
   source: z.enum(['onboarding', 'settings']),
   /** Who the page thinks is signed in. The route refuses the choice when that is somebody else by now. */
-  userId: z.string().optional(),
+  userId: z.string(),
+  /** The version of the wording on the page, which may be older than the running code. Needed for a yes. */
+  textVersion: z.string().optional(),
 });
 export type MarketingConsentChoice = z.infer<typeof MarketingConsentChoiceSchema>;
 
@@ -31,6 +33,7 @@ export type MarketingConsentResult =
   | 'not_production'
   | 'switched_off'
   | 'draft_wording'
+  | 'old_wording'
   | 'not_ready'
   | 'failed';
 
@@ -57,13 +60,15 @@ export async function readMarketingConsent(service: SupabaseClient, userId: stri
 export async function recordMarketingConsent(
   openService: () => SupabaseClient,
   userId: string,
-  { granted, language, source }: MarketingConsentChoice,
+  { granted, language, source, textVersion }: MarketingConsentChoice,
 ): Promise<MarketingConsentResult> {
   if (process.env.VERCEL_ENV !== 'production') return 'not_production';
-  // Withdrawing works without the flag, for pages opened before it was switched off.
-  if (granted && !isMarketingChoiceEnabled()) return 'switched_off';
+  // Withdrawing works whatever the flag says.
+  if (granted && marketingChoiceMode() !== 'on') return 'switched_off';
   // A yes to words nobody approved proves nothing. Withdrawing always works.
   if (granted && MARKETING_CONSENT_IS_DRAFT) return 'draft_wording';
+  // The record must name the words the person saw.
+  if (granted && textVersion !== MARKETING_CONSENT_TEXT_VERSION) return 'old_wording';
   try {
     const { data, error } = await withRestRetry(() =>
       openService().rpc('set_marketing_consent', {

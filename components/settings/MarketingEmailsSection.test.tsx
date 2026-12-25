@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, cleanup, click, flush, jsonResponse, render } from '@/components/test/render';
-import { MARKETING_CONSENT_TEXT } from '@/lib/marketing/consent-text';
+import { MARKETING_CONSENT_TEXT, MARKETING_CONSENT_TEXT_VERSION } from '@/lib/marketing/consent-text';
 import { getMessages, type AppLanguage } from '@/messages';
 import { MarketingEmailsSection } from './MarketingEmailsSection';
 
@@ -84,7 +84,7 @@ describe('MarketingEmailsSection', () => {
     expect(toggle(page).checked).toBe(true);
     await click(toggle(page));
     await settled();
-    expect(sent).toEqual([{ granted: false, language, source: 'settings', userId: 'user-1' }]);
+    expect(sent).toEqual([{ granted: false, language, source: 'settings', userId: 'user-1', textVersion: MARKETING_CONSENT_TEXT_VERSION }]);
     expect(toggle(page).checked).toBe(false);
     expect(toggle(page).disabled).toBe(false);
     expect(alertText(page)).toBeNull();
@@ -121,20 +121,77 @@ describe('MarketingEmailsSection', () => {
     expect(alertText(page)).toBeNull();
   });
 
-  it.each([
-    ['stored all the same', true],
-    ['not stored', false],
-  ])('without an answer it shows what is stored (%s)', async (_name, arrives) => {
+  const UNCERTAIN: Array<[string, () => Answer]> = [
+    ['no answer', () => Promise.reject(new Error('no answer'))],
+    ['a failed write', () => jsonResponse(503, { stored: false, reason: 'failed' })],
+    ['a page of the host', () => new Response('<html>', { status: 504 })],
+  ];
+  it.each(UNCERTAIN.flatMap(([name, answer]) => [true, false].map((arrives) => [name, arrives, answer] as const)))('after %s it shows what is stored (the change arrived: %s)', async (_name, arrives, answer) => {
     let granted = true;
     server(() => choice(granted), (next) => {
       if (arrives) granted = next;
-      return Promise.reject(new Error('no answer'));
+      return answer();
     });
     const page = await open();
     await click(toggle(page));
     await settled();
     expect(toggle(page).checked).toBe(!arrives);
     expect(alertText(page)).toBe(arrives ? null : marketing.saveError);
+  });
+
+  it.each(UNCERTAIN)('claims nothing when after %s the stored choice cannot be read either', async (_name, answer) => {
+    let readable = true;
+    server(() => (readable ? choice(true) : jsonResponse(503, {})), () => {
+      readable = false;
+      return answer();
+    });
+    const page = await open();
+    await click(toggle(page));
+    await settled();
+    expect(toggle(page)).toBeNull();
+    expect(alertText(page)).toBe(marketing.loadError);
+  });
+
+  it.each(['limited', 'not_production', 'switched_off', 'draft_wording', 'not_ready', 'old_wording'])('believes a certain refusal without asking again (%s)', async (reason) => {
+    const { fetchMock } = server(() => choice(false), () => jsonResponse(503, { stored: false, reason }));
+    const page = await open();
+    await click(toggle(page));
+    await settled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(toggle(page).checked).toBe(false);
+  });
+
+  it('names its person when reading', async () => {
+    const { fetchMock } = server(() => choice(true));
+    await open();
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('x-user-id')).toBe('user-1');
+  });
+
+  describe('after the switch-off', () => {
+    beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', 'withdraw'));
+
+    it('is there only for people who have agreed, and lets them withdraw but not agree', async () => {
+      server(() => choice(false));
+      expect((await open()).innerHTML).toBe('');
+      const { sent } = server(() => choice(true));
+      const page = await open();
+      expect([toggle(page).checked, toggle(page).disabled]).toEqual([true, false]);
+      await click(toggle(page));
+      await settled();
+      expect(sent).toMatchObject([{ granted: false }]);
+      expect([toggle(page).checked, toggle(page).disabled]).toEqual([false, true]);
+    });
+
+    it('offers a retry when it cannot tell', async () => {
+      let works = false;
+      server(() => (works ? choice(true) : jsonResponse(503, {})));
+      const page = await open();
+      expect(alertText(page)).toBe(marketing.loadError);
+      works = true;
+      await click(byText(page, 'button', getMessages('en').favorites.retry));
+      await settled();
+      expect([toggle(page).checked, toggle(page).disabled]).toEqual([true, false]);
+    });
   });
 
   it('names the daily limit on agreeing, and leaves withdrawing alone', async () => {

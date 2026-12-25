@@ -25,6 +25,7 @@ export function OverlayShell({
       aria-modal="true"
       aria-labelledby={labelledBy}
       data-testid={testId}
+      data-overlay-shell
       data-screen={screen}
       style={POP_TOKENS}
       className={cn(

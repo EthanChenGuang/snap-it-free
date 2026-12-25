@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { LONG_TOAST_MS, toast } from '@/components/ui/toaster';
 import { useMessages } from '@/lib/i18n/useMessages';
-import { isMarketingChoiceEnabled, readMarketingChoice, saveMarketingChoice } from '@/lib/marketing/choice';
+import { marketingChoiceMode, readMarketingChoice, saveMarketingChoice } from '@/lib/marketing/choice';
 import { marketingConsentParts } from '@/lib/marketing/consent-text';
 
 /**
@@ -19,7 +19,7 @@ export function useMarketingChoice(userId: string | undefined) {
   useEffect(() => {
     setOfferedTo(undefined);
     setTickedBy(undefined);
-    if (!userId || !isMarketingChoiceEnabled()) return;
+    if (!userId || marketingChoiceMode() !== 'on') return;
     let cancelled = false;
     void readMarketingChoice(userId).then((stored) => {
       if (!cancelled && stored === 'no') setOfferedTo(userId);

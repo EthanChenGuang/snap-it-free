@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Usage: check.sh --on DIR --off DIR [--base DIR] [--shots DIR]
+# Usage: check.sh --on DIR --off DIR --withdraw DIR --paid DIR [--base DIR] [--shots DIR]
 # The marketing choice in Chromium against production builds and a throwaway local Postgres, with and without 049.
 # Local only. Needs docker, psql, and builds made with NEXT_PUBLIC_ONBOARDING_ENABLED=true,
 # NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399, NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder:
 #   on    NEXT_PUBLIC_MARKETING_CHOICE_ENABLED=true and MARKETING_CONSENT_IS_DRAFT set to false in that copy only
+#   paid  like on, with NEXT_PUBLIC_PAYWALL_ENABLED=true    withdraw  NEXT_PUBLIC_MARKETING_CHOICE_ENABLED=withdraw
 #   off   this branch without the flag        base   the commit before, to compare pixels
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

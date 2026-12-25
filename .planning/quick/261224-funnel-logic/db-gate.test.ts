@@ -39,11 +39,11 @@ function serviceKey() {
 }
 
 const put = async (granted: boolean, source = 'settings') => {
-  const res = await PUT(new Request('http://local.test/', { method: 'PUT', body: JSON.stringify({ granted, language: 'it', source }) }));
+  const res = await PUT(new Request('http://local.test/', { method: 'PUT', body: JSON.stringify({ granted, language: 'it', source, userId: USER, textVersion: 'draft-1' }) }));
   return [res.status, await res.json()];
 };
 const get = async () => {
-  const res = await GET();
+  const res = await GET(new Request('http://local.test/', { headers: { 'x-user-id': USER } }));
   return [res.status, await res.json()];
 };
 const report = (options = {}) => loadFunnelReport({ now: NOW, days: 28, mode: 'free', ...options });

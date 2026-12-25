@@ -6,7 +6,7 @@ import { SettingsGroupCard, SettingsSectionTitle, SettingsToggle } from '@/compo
 import { Button } from '@/components/ui/button';
 import { useMessages } from '@/lib/i18n/useMessages';
 import {
-  isMarketingChoiceEnabled,
+  marketingChoiceMode,
   readMarketingChoice,
   saveMarketingChoice,
   type StoredMarketingChoice,
@@ -16,12 +16,15 @@ import { MARKETING_CONSENT_TEXT, marketingConsentParts } from '@/lib/marketing/c
 export const MarketingEmailsSection = perPerson(function MarketingEmailsSection({ person: { user } }: { person: Person }) {
   const { messages, language } = useMessages();
   const copy = messages.settings.marketing;
-  const userId = isMarketingChoiceEnabled() ? user?.id : undefined;
+  const mode = marketingChoiceMode();
+  const userId = mode === 'off' ? undefined : user?.id;
 
   /** Null while it is being read. */
   const [stored, setStored] = useState<StoredMarketingChoice | null>(null);
   /** What the person just chose, until the server has answered. */
   const [saving, setSaving] = useState<boolean | null>(null);
+  /** After the switch-off the section is there only for people who have, or may have, agreed. */
+  const [mayHaveAgreed, setMayHaveAgreed] = useState(false);
   const [error, setError] = useState<'saveError' | 'limited' | null>(null);
 
   const onScreen = useRef(false);
@@ -29,7 +32,9 @@ export const MarketingEmailsSection = perPerson(function MarketingEmailsSection(
     if (!userId) return;
     setStored(null);
     const choice = await readMarketingChoice(userId);
-    if (onScreen.current) setStored(choice);
+    if (!onScreen.current) return;
+    setStored(choice);
+    if (choice === 'yes' || choice === 'unknown') setMayHaveAgreed(true);
   }, [userId]);
 
   useEffect(() => {
@@ -40,7 +45,7 @@ export const MarketingEmailsSection = perPerson(function MarketingEmailsSection(
     };
   }, [read]);
 
-  if (!userId || stored === 'unavailable') return null;
+  if (!userId || stored === 'unavailable' || (mode === 'withdraw' && !mayHaveAgreed)) return null;
 
   const change = async (granted: boolean) => {
     setSaving(granted);
@@ -48,6 +53,7 @@ export const MarketingEmailsSection = perPerson(function MarketingEmailsSection(
     const result = await saveMarketingChoice(userId, { granted, language, source: 'settings' });
     if (!onScreen.current) return;
     if (result === 'stored') setStored(granted ? 'yes' : 'no');
+    else if (result === 'unknown') setStored('unknown');
     else if (result === 'limited') setError('limited');
     // A preview records nothing by design, but a withdrawal that did not happen is never passed over.
     else if (result === 'failed' || !granted) setError('saveError');
@@ -79,7 +85,7 @@ export const MarketingEmailsSection = perPerson(function MarketingEmailsSection(
           ) : (
             <SettingsToggle
               checked={saving ?? stored === 'yes'}
-              disabled={stored === null || saving !== null}
+              disabled={stored === null || saving !== null || (mode === 'withdraw' && stored === 'no')}
               onChange={(granted) => void change(granted)}
               ariaLabel={MARKETING_CONSENT_TEXT[language]}
             />

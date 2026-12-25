@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, click, flush, jsonResponse, render } from '@/components/test/render';
-import { MARKETING_CONSENT_TEXT } from '@/lib/marketing/consent-text';
+import { MARKETING_CONSENT_TEXT, MARKETING_CONSENT_TEXT_VERSION } from '@/lib/marketing/consent-text';
 import { getMessages, type AppLanguage } from '@/messages';
 import { AccountStep } from './AccountStep';
 
@@ -77,7 +77,7 @@ describe('the marketing choice after sign-in', () => {
     session.user = { id: 'user-1' };
   });
 
-  it.each(['', 'false', '1'])('shows and requests nothing with the flag at "%s"', async (flag) => {
+  it.each(['', 'false', '1', 'withdraw'])('shows and requests nothing with the flag at "%s"', async (flag) => {
     vi.stubEnv('NEXT_PUBLIC_MARKETING_CHOICE_ENABLED', flag);
     const { fetchMock } = server({ available: true, granted: false });
     const page = await open();
@@ -105,7 +105,7 @@ describe('the marketing choice after sign-in', () => {
     expect(sent).toEqual([]);
     await goOn(page);
     expect(onContinue).toHaveBeenCalledOnce();
-    expect(sent).toEqual([{ granted: true, language: 'it', source: 'onboarding', userId: 'user-1' }]);
+    expect(sent).toEqual([{ granted: true, language: 'it', source: 'onboarding', userId: 'user-1', textVersion: MARKETING_CONSENT_TEXT_VERSION }]);
     release(jsonResponse(200, { stored: true, granted: true }));
     await flush();
     expect(toast).not.toHaveBeenCalled();
