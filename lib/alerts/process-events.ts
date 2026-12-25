@@ -2,29 +2,28 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ConsumerCityKey } from '@/lib/geo/italian-cities';
 import { selectEnabledAlerts } from '@/lib/alerts/db';
 import { alertMatchesListing } from './matcher';
-import type { VeniceZone } from '@/lib/listings/types';
-import { fanOutMatchPush } from '@/lib/notifications/web-push';
+import type { ListingRow, VeniceZone } from '@/lib/listings/types';
+import { loadPushSubscriptions, sendMatchNotification } from '@/lib/notifications/web-push';
 import { isPaywallFlagEnabled } from '@/lib/paywall/gate';
 import { entitledUserIds } from '@/lib/subscriptions/store';
 import { isQuietHoursActive, loadUserQuietHours } from '@/lib/user/notification-prefs';
-import { buildMatchPushContent, loadUserLocales } from '@/lib/user/locale';
+import { buildMatchPushContent, buildMatchSummaryPushContent, loadUserLocales } from '@/lib/user/locale';
 import type { AppLanguage } from '@/lib/settings/preferences';
 
-const BATCH_LIMIT = 50;
+/** The hosted API returns at most 1000 rows per request. */
+const PAGE_SIZE = 1000;
+/** Ids travel in the address of an update; 150 keep it below 6 kB. */
+const MARK_SIZE = 150;
+/** No new page after this. The route may run 60 s; one page and the pushes need a few of the rest. */
+const TIME_BUDGET_MS = 40_000;
+const MAX_PUSH_AGE_MS = 48 * 60 * 60 * 1000;
 
-type PendingEvent = {
-  id: string;
-  listing_id: string;
-};
+type MatchedListing = Pick<
+  ListingRow,
+  'id' | 'title' | 'title_en' | 'title_zh' | 'zone' | 'city' | 'lat' | 'lng' | 'status' | 'posted_at' | 'expires_at'
+>;
 
-type ListingRow = {
-  id: string;
-  title: string;
-  zone: VeniceZone | null;
-  city: string | null;
-  lat: number | null;
-  lng: number | null;
-};
+type PendingEvent = { id: string; listings: MatchedListing | null };
 
 type EnabledAlert = {
   id: string;
@@ -34,118 +33,155 @@ type EnabledAlert = {
   city: ConsumerCityKey | null;
 };
 
-async function markEvent(
-  supabase: SupabaseClient,
-  eventId: string,
-  status: 'processed' | 'failed',
-): Promise<void> {
-  const { error } = await supabase
-    .from('listing_events')
-    .update({ status, processed_at: new Date().toISOString() })
-    .eq('id', eventId);
+type PushCandidate = { eventId: string; listing: MatchedListing; userIds: string[] };
 
-  if (error) {
-    console.error(`Failed to mark listing_event ${eventId} as ${status}:`, error.message);
+export type MatchRunSummary = {
+  processed: number;
+  matches: number;
+  /** People with a device who were sent a push; each gets at most one per run. */
+  pushes: number;
+  /** True when the time budget ended the run; the remaining events stay pending. */
+  stoppedEarly: boolean;
+};
+
+/** Takes events out of the queue and returns the ids this run took, so that no other run handles them as well. */
+async function markProcessed(supabase: SupabaseClient, eventIds: string[]): Promise<Set<string>> {
+  const taken = new Set<string>();
+  for (let start = 0; start < eventIds.length; start += MARK_SIZE) {
+    const { data, error } = await supabase
+      .from('listing_events')
+      .update({ status: 'processed', processed_at: new Date().toISOString() })
+      .eq('status', 'pending')
+      .in('id', eventIds.slice(start, start + MARK_SIZE))
+      .select('id');
+    if (error) console.error('[alerts] marking events failed, they stay pending:', error.message);
+    for (const row of data ?? []) taken.add(row.id as string);
   }
+  return taken;
 }
 
-async function processOneEvent(
+/**
+ * Sends each person one push. Marking comes right before sending, after every read: a failed read leaves the events
+ * for the next run, and a repeated run never sends twice.
+ */
+async function pushMatches(
   supabase: SupabaseClient,
-  event: PendingEvent,
-  alerts: EnabledAlert[],
-): Promise<boolean> {
-  const { data: listing, error: listingError } = await supabase
-    .from('listings')
-    .select('id, title, zone, city, lat, lng')
-    .eq('id', event.listing_id)
-    .maybeSingle();
+  candidates: PushCandidate[],
+  localeByUser: Map<string, AppLanguage>,
+): Promise<{ processed: number; pushes: number }> {
+  if (candidates.length === 0) return { processed: 0, pushes: 0 };
 
-  if (listingError || !listing) {
-    await markEvent(supabase, event.id, 'failed');
-    return false;
-  }
+  const matchedUserIds = [...new Set(candidates.flatMap((candidate) => candidate.userIds))];
+  const entitled = isPaywallFlagEnabled() ? await entitledUserIds(supabase, matchedUserIds) : null;
+  // Hard paywall: a push carries the listing title, so only subscribers get one. Matches are still stored.
+  const allowedUserIds = entitled ? matchedUserIds.filter((id) => entitled.has(id)) : matchedUserIds;
+  const quietHoursByUser = await loadUserQuietHours(supabase, allowedUserIds);
+  const devicesByUser = await loadPushSubscriptions(supabase, allowedUserIds);
 
-  const listingRow = listing as ListingRow;
-  const matches = alerts.filter((alert) =>
-    alertMatchesListing(
-      { keyword: alert.keyword, zone: alert.zone, city: alert.city },
-      listingRow,
-    ),
+  const taken = await markProcessed(supabase, candidates.map((candidate) => candidate.eventId));
+  const newestFirst = candidates
+    .filter((candidate) => taken.has(candidate.eventId))
+    .sort((a, b) => Date.parse(b.listing.posted_at) - Date.parse(a.listing.posted_at));
+
+  const sent = await Promise.all(
+    [...devicesByUser].map(async ([userId, devices]) => {
+      const listings = newestFirst.filter((item) => item.userIds.includes(userId)).map((item) => item.listing);
+      if (listings.length === 0 || isQuietHoursActive(quietHoursByUser.get(userId))) return false;
+
+      const locale = localeByUser.get(userId) ?? 'zh';
+      const content =
+        listings.length === 1
+          ? buildMatchPushContent(listings[0], locale)
+          : buildMatchSummaryPushContent(listings[0], listings.length, locale);
+      const payload = { ...content, url: `/listing/${listings[0].id}` };
+      await Promise.allSettled(devices.map((device) => sendMatchNotification(supabase, device, payload)));
+      return true;
+    }),
   );
+  return { processed: taken.size, pushes: sent.filter(Boolean).length };
+}
 
-  if (matches.length > 0) {
-    const rows = matches.map((alert) => ({
-      user_id: alert.user_id,
-      alert_id: alert.id,
-      listing_id: listingRow.id,
-    }));
+/**
+ * D-106/D-136: match every pending listing_event against the enabled alerts, store the matches, push.
+ * An event leaves the queue only after its matches are stored, so an interrupted run is repeated by the next one.
+ */
+export async function processPendingListingEvents(supabase: SupabaseClient): Promise<MatchRunSummary> {
+  const startedAt = Date.now();
+  const summary: MatchRunSummary = { processed: 0, matches: 0, pushes: 0, stoppedEarly: false };
 
-    const { error: insertError } = await supabase
-      .from('alert_matches')
-      .upsert(rows, { onConflict: 'user_id,alert_id,listing_id', ignoreDuplicates: true });
+  const { data: alertRows, error: alertsError } = await selectEnabledAlerts(supabase);
+  if (alertsError) throw new Error(alertsError);
+  const alerts = (alertRows ?? []) as EnabledAlert[];
+  const localeByUser = await loadUserLocales(supabase, [...new Set(alerts.map((alert) => alert.user_id))]);
 
-    if (insertError) {
-      await markEvent(supabase, event.id, 'failed');
-      return false;
+  const seen = new Set<string>();
+  const candidates: PushCandidate[] = [];
+
+  while (true) {
+    if (Date.now() - startedAt >= TIME_BUDGET_MS) {
+      summary.stoppedEarly = true;
+      break;
     }
 
-    const matchedUserIds = [...new Set(matches.map((alert) => alert.user_id))];
-    const entitled = isPaywallFlagEnabled() ? await entitledUserIds(supabase, matchedUserIds) : null;
-    // Hard paywall: a push carries the listing title, so only subscribers get one. Matches are still stored.
-    const userIds = entitled ? matchedUserIds.filter((id) => entitled.has(id)) : matchedUserIds;
-    const localeByUser = await loadUserLocales(supabase, userIds);
-    const quietHoursByUser = await loadUserQuietHours(supabase, userIds);
+    // Oldest first, so events this run has seen but not marked come before all others.
+    const unmarked = seen.size - summary.processed;
+    const { data, error } = await supabase
+      .from('listing_events')
+      .select('id, listings(id, title, title_en, title_zh, zone, city, lat, lng, status, posted_at, expires_at)')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(unmarked, unmarked + PAGE_SIZE - 1);
+    if (error) {
+      // Before the first page nothing has happened yet. Later, the matches so far still deserve their push.
+      if (seen.size === 0) throw new Error(error.message);
+      console.error('[alerts] reading events failed, the rest stays pending:', error.message);
+      break;
+    }
 
-    await Promise.allSettled(
-      userIds.map(async (userId) => {
-        if (isQuietHoursActive(quietHoursByUser.get(userId))) return;
+    const events = ((data ?? []) as unknown as PendingEvent[]).filter((event) => !seen.has(event.id));
+    if (events.length === 0) break;
+    for (const event of events) seen.add(event.id);
 
-        const locale: AppLanguage = localeByUser.get(userId) ?? 'zh';
-        const { title, body } = buildMatchPushContent(listingRow, locale);
+    const done: string[] = [];
+    const matched: string[] = [];
+    const pageCandidates: PushCandidate[] = [];
+    const rows: { user_id: string; alert_id: string; listing_id: string }[] = [];
 
-        await fanOutMatchPush(supabase, userId, {
-          title,
-          body,
-          url: `/listing/${listingRow.id}`,
-        });
-      }),
-    );
+    for (const { id: eventId, listings: listing } of events) {
+      const available = listing?.status === 'active' && Date.parse(listing.expires_at) > startedAt;
+      const matches = available
+        ? alerts.filter((alert) => alertMatchesListing(alert, listing, localeByUser.get(alert.user_id)))
+        : [];
+      if (!listing || matches.length === 0) {
+        done.push(eventId);
+        continue;
+      }
+      for (const alert of matches) rows.push({ user_id: alert.user_id, alert_id: alert.id, listing_id: listing.id });
+      if (startedAt - Date.parse(listing.posted_at) <= MAX_PUSH_AGE_MS) {
+        pageCandidates.push({ eventId, listing, userIds: [...new Set(matches.map((alert) => alert.user_id))] });
+      } else {
+        matched.push(eventId);
+      }
+    }
+
+    if (rows.length > 0) {
+      const { error: insertError } = await supabase
+        .from('alert_matches')
+        .upsert(rows, { onConflict: 'user_id,alert_id,listing_id', ignoreDuplicates: true });
+      if (insertError) {
+        console.error('[alerts] storing matches failed, their events stay pending:', insertError.message);
+      } else {
+        summary.matches += rows.length;
+        done.push(...matched);
+        candidates.push(...pageCandidates);
+      }
+    }
+    summary.processed += (await markProcessed(supabase, done)).size;
   }
 
-  await markEvent(supabase, event.id, 'processed');
-  return true;
-}
-
-/** D-106/D-136: batch match pending listing_events → alert_matches + locale-aware push. */
-export async function processPendingListingEvents(
-  supabase: SupabaseClient,
-): Promise<number> {
-  const { data: events, error: eventsError } = await supabase
-    .from('listing_events')
-    .select('id, listing_id')
-    .eq('status', 'pending')
-    .order('created_at', { ascending: true })
-    .limit(BATCH_LIMIT);
-
-  if (eventsError) {
-    throw new Error(eventsError.message);
-  }
-
-  const pending = (events ?? []) as PendingEvent[];
-  if (pending.length === 0) {
-    return 0;
-  }
-
-  const { data: alerts, error: alertsError } = await selectEnabledAlerts(supabase);
-
-  if (alertsError) {
-    throw new Error(alertsError);
-  }
-
-  const enabledAlerts = (alerts ?? []) as EnabledAlert[];
-  const results = await Promise.allSettled(
-    pending.map((event) => processOneEvent(supabase, event, enabledAlerts)),
-  );
-
-  return results.filter((result) => result.status === 'fulfilled' && result.value).length;
+  const pushed = await pushMatches(supabase, candidates, localeByUser);
+  summary.processed += pushed.processed;
+  summary.pushes = pushed.pushes;
+  return summary;
 }

@@ -68,35 +68,13 @@ export async function selectUserAlerts(
   };
 }
 
+/** `*` reads the table with and without the city column in one request. */
 export async function selectEnabledAlerts(
   supabase: SupabaseClient,
 ): Promise<{ data: Array<Record<string, unknown>> | null; error: string | null }> {
-  const withCity = await supabase
-    .from('alerts')
-    .select('id, user_id, keyword, zone, city')
-    .eq('enabled', true);
-
-  if (!withCity.error) {
-    return { data: withCity.data, error: null };
-  }
-
-  if (!isMissingAlertsCityColumn(withCity.error)) {
-    return { data: null, error: withCity.error.message };
-  }
-
-  const legacy = await supabase
-    .from('alerts')
-    .select('id, user_id, keyword, zone')
-    .eq('enabled', true);
-
-  if (legacy.error) {
-    return { data: null, error: legacy.error.message };
-  }
-
-  return {
-    data: (legacy.data ?? []).map((row) => ({ ...row, city: null })),
-    error: null,
-  };
+  const { data, error } = await supabase.from('alerts').select('*').eq('enabled', true);
+  if (error) return { data: null, error: error.message };
+  return { data: (data ?? []).map((row) => ({ ...row, city: row.city ?? null })), error: null };
 }
 
 type AlertInsert = {
@@ -125,7 +103,7 @@ export async function insertAlert(
     };
   }
 
-  if (!row.city || !isMissingAlertsCityColumn(withCity.error)) {
+  if (!isMissingAlertsCityColumn(withCity.error)) {
     return { data: null, error: withCity.error.message, cityDropped: false };
   }
 

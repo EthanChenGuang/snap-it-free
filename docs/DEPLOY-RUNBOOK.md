@@ -272,6 +272,8 @@ Production feed at `https://zerodollar-blond.vercel.app/` serves Subito listings
 
 ## 7. External Alert Cron (DEPLOY-04)
 
+> **Update 2026-12-25:** `vercel.json` now runs the matcher twice a day, within the hours 07:00 and 19:00 UTC: after the two scraper runs and outside the default quiet hours (22:00–08:00 Rome). One run works through everything pending, so the external job below is optional.
+
 Use cron-job.org (or an equivalent free HTTP cron service) — D-07-37/44. The Vercel-native cron in `vercel.json` (`0 3 * * *`, daily) is a **backup only** — Hobby plan forbids sub-daily schedules (§5.1). The external Bearer-authenticated job is the canonical alert-matcher trigger for Phase 7.
 
 ### 7.1 Operator setup (cron-job.org)

@@ -7,12 +7,15 @@ export type MatchNotificationPayload = {
   url: string;
 };
 
-type PushSubscriptionRow = {
+export type PushSubscriptionRow = {
   id: string;
   endpoint: string;
   p256dh: string;
   auth: string;
 };
+
+/** One unresponsive push service must not use up the time of the whole run. */
+const PUSH_TIMEOUT_MS = 10_000;
 
 let vapidConfigured = false;
 
@@ -54,6 +57,7 @@ export async function sendMatchNotification(
         keys: { p256dh: row.p256dh, auth: row.auth },
       },
       JSON.stringify(payload),
+      { timeout: PUSH_TIMEOUT_MS },
     );
   } catch (error: unknown) {
     const statusCode =
@@ -77,23 +81,22 @@ export async function sendMatchNotification(
   }
 }
 
-export async function fanOutMatchPush(
+/** Devices per person. Throws when the read fails, so the caller can try again later instead of skipping people. */
+export async function loadPushSubscriptions(
   supabase: SupabaseClient,
-  userId: string,
-  payload: MatchNotificationPayload,
-): Promise<void> {
-  const { data: subscriptions, error } = await supabase
+  userIds: string[],
+): Promise<Map<string, PushSubscriptionRow[]>> {
+  const byUser = new Map<string, PushSubscriptionRow[]>();
+  if (userIds.length === 0) return byUser;
+
+  const { data, error } = await supabase
     .from('push_subscriptions')
-    .select('id, endpoint, p256dh, auth')
-    .eq('user_id', userId);
+    .select('id, user_id, endpoint, p256dh, auth')
+    .in('user_id', userIds);
+  if (error) throw new Error(error.message);
 
-  if (error) {
-    console.error('[web-push] Failed to load push_subscriptions:', error.message);
-    return;
+  for (const row of (data ?? []) as (PushSubscriptionRow & { user_id: string })[]) {
+    byUser.set(row.user_id, [...(byUser.get(row.user_id) ?? []), row]);
   }
-
-  const rows = (subscriptions ?? []) as PushSubscriptionRow[];
-  if (rows.length === 0) return;
-
-  await Promise.allSettled(rows.map((row) => sendMatchNotification(supabase, row, payload)));
+  return byUser;
 }

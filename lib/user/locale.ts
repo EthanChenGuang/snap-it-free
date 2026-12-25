@@ -30,6 +30,18 @@ export function buildMatchPushContent(
   };
 }
 
+/** One push for several matches: the newest listing, and how many there are. */
+export function buildMatchSummaryPushContent(
+  newest: Parameters<typeof resolveListingTitle>[0],
+  count: number,
+  locale: AppLanguage,
+): { title: string; body: string } {
+  return {
+    title: resolveListingTitle(newest, locale),
+    body: getMessages(locale).settings.matches.badgeLabel(count),
+  };
+}
+
 export async function resolveUserLocale(
   supabase: SupabaseClient,
   userId: string,
@@ -47,6 +59,7 @@ export async function resolveUserLocale(
   return data.language;
 }
 
+/** Throws when the read fails: matching with the wrong language would lose matches for good. */
 export async function loadUserLocales(
   supabase: SupabaseClient,
   userIds: string[],
@@ -59,7 +72,7 @@ export async function loadUserLocales(
     .select('user_id, language')
     .in('user_id', userIds);
 
-  if (error) return localeByUser;
+  if (error) throw new Error(error.message);
 
   for (const row of data ?? []) {
     if (isValidAppLanguage(row.language)) {
