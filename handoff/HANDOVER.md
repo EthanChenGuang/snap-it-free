@@ -6,7 +6,7 @@ The repository is public: no secrets, no personal data in any file or commit.
 
 ## 1. State in one minute
 
-- Live: https://zero.laoxiang.app. `main` was 58862a78beb3226c120b056734230f15f66e9839 (PR 33) before the documentation commit of this handover. A merge to `main` deploys production.
+- Live: https://zero.laoxiang.app. `main` is 12365ed90f465e674751c0f54f1df1a8595ccdca (PR 34, documentation only); the last code change is PR 33, 58862a78beb3226c120b056734230f15f66e9839. A merge to `main` deploys production.
 - Nothing is running, nothing is half done, nothing is unpushed. All branches of this work are on GitHub. Every `exec/` branch is merged.
 - No open PR belongs to this work. PR 8 (`feat/stripe-subscriptions`) and PR 4 (`cursor/rea-cloud-agent-setup-a2d0`) are older and open; ask the owner before touching them.
 - Free for everyone; the paywall is off. Statistics of the introduction and marketing emails are built and switched off.
