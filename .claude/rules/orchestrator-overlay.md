@@ -4,7 +4,7 @@ Project configuration for the `orchestrator` skill. It applies to the orchestrat
 The owner accepted the orchestrator's proposed settings on 2026-12-24 (§3, last row).
 Names of secrets only, never values. This repository is public: no personal data, no private notes.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-27
 
 ## 1. Project
 
@@ -14,7 +14,7 @@ Last updated: 2026-12-24
 | Repository | `EthanChenGuang/snap-it-free` (public) |
 | `<MAIN_BRANCH>` | `main`. **A merge to `main` deploys production.** |
 | `<OPS_BRANCH>` | `ops/orchestrator` |
-| `<AGENT_GUIDE>` | `CLAUDE.md`, then `HANDOFF.md` |
+| `<AGENT_GUIDE>` | `CLAUDE.md`, then `handoff/HANDOVER.md` on the ops branch; `HANDOFF.md` is history |
 | `<COMMON_BRIEF_PATH>` | `briefs/common.md` on the ops branch |
 | `<WORKFLOW_COMMANDS>` | none in Claude sessions (GSD is installed for Cursor only). Skills: `verify-snap-it-free`, `verify-subscription-sync` |
 | Plans and results | `.planning/quick/<yymmdd>-<slug>/` with `PLAN.md`, `SUMMARY.md`, `REVIEW.md`, `VERIFICATION.md`, `CHECKPOINT.md` |
@@ -36,7 +36,7 @@ Last updated: 2026-12-24
 |---|---|---|---|
 | 2026-11-08 | "Act autonomously. Do everything you are able to do yourself without asking the owner first" | Decide technical and design details; the approvals in §4 still apply | `CLAUDE.md` |
 | undated | "always include a direct clickable URL to the exact page" | Every owner request carries the dashboard deep link | `CLAUDE.md` |
-| 2026-11-07 | "any new or changed UI design goes through Stitch first" | Stitch project and design system are in `HANDOFF.md` §1; copy-only and data-only changes are exempt | `HANDOFF.md` |
+| 2026-11-07 | "any new or changed UI design goes through Stitch first" | Stitch project "ZeroDollar" 14038585397397220117 (the old project in `HANDOFF.md` §1 cannot be opened with the current key); copy-only and data-only changes are exempt | `HANDOFF.md` |
 | 2026-11-04 | `preview/recent-changes` is "the only working branch" | **Superseded 2026-12-24**: each task has its own branch | `HANDOFF.md` |
 | 2026-11-04 | "Never push to `main`, force-push, merge, deploy to production, run remote migrations, change Vercel settings, or delete data without Guang's confirmation." | See §4 | `HANDOFF.md` |
 | undated | "do not write the EU 14-day withdrawal clause"; no free trial at launch | Leave both out | `HANDOFF.md` |
@@ -44,6 +44,7 @@ Last updated: 2026-12-24
 | 2026-12-24 | "我现在有点忙，按照你的推荐，全速执行。花费超过 $3 的，再问我；别的都按照你的建议执行。" | Dispatch and decide without asking, up to the session limit. Spend estimated at USD 3 or more is asked first; the daily cap stays. Not read as consent to a production deploy or a database write: those are prepared and asked for, with a link | session_01X342siFENgy87Jxru247FG |
 | 2026-12-24 | "从此用 token 连接这个 Superbase 数据库" | The token is a network secret of the cloud environment (`api.supabase.com`). Only the orchestrator uses it, for steps the owner approved. Children send no request to that host | session_01X342siFENgy87Jxru247FG |
 | 2026-12-24 | "同意，以后直接上线" | Answer to: may the orchestrator release PR 20 and, from now on, code that passed the checks and the review. Roll back at once if a release breaks something. Database writes, payments, spend from USD 3, privacy text and service settings are still asked first | session_01X342siFENgy87Jxru247FG |
+| 2026-12-27 | "我用另外一个 Claude 账号接手这个项目" | The project moves to another Claude account of the owner. The rules in this file stay in force; the new environment needs its own network secrets (`handoff/HANDOVER.md` §2) | session_01X342siFENgy87Jxru247FG |
 
 Rows sourced from files are the repository's wording, not quotes of the owner's chat messages. New owner rules go here verbatim with date and session.
 
@@ -145,6 +146,7 @@ Traps: without the placeholder values, the build stops at `/admin/billing` and 5
 ## 11. Project rules every child must know
 
 - Never show watermarked listing photos: only `*-new-*` card presets (`lib/listings/subito-photo-url.ts` and its guard test).
+- Listings of other sites are translated by the website before alerts are matched; people's own posts are never sent to a translation service.
 - Listing images stay hot-linked. Call out anything that would make us host images.
 - Do not revive AI cutouts or featured picks (`claude/featured-picks`); the owner rejected them.
 - No invented reviews, counts, scarcity or discounts. Every number shown comes from real data or real prices.

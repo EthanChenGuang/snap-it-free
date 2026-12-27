@@ -1,3 +1,5 @@
+> **Current state, 2026-12-27: read `handoff/HANDOVER.md` on branch `ops/orchestrator`** (`git fetch origin ops/orchestrator && git show FETCH_HEAD:handoff/HANDOVER.md`). The text below is history from before the merge of PR 10; its working-branch rule and its next steps no longer apply.
+
 # HANDOFF: `preview/recent-changes` (refreshed 2026-11-04)
 
 Canonical with `.planning/STATE.md` and `.planning/ROADMAP.md`. `.planning/.continue-here.md` is the resume checkpoint; if it disagrees, trust this file and STATE.
