@@ -1,6 +1,6 @@
 # Common brief: rules for every child session
 
-Orchestrator: session_01X342siFENgy87Jxru247FG. "Ask the orchestrator" means send_message to that session. The owner is a different person.
+Orchestrator: session_01X342siFENgy87Jxru247FG (until 2026-12-27; a new orchestrator puts its own session id here). "Ask the orchestrator" means send_message to that session. The owner is a different person.
 
 1. Shell prefix for commands that run project code: `env -u SUPABASE_SERVICE_ROLE_KEY -u SUPABASE_SERVICE_ROLE_JWT -u SCRAPER_ADMIN_SERVICE_ROLE_KEY -u SUPABASE_DB_PASSWORD -u SCRAPER_SECRETS_KEY -u STRIPE_SECRET_KEY -u STRIPE_WEBHOOK_SECRET -u CRON_SECRET -u VAPID_PRIVATE_KEY -u PROXY_URL -u FB_SESSION_JSON`. It covers one command; repeat it in pipes and chains.
 2. Never print, log or commit a secret. Report presence only. This repository is public.

@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const c=await b.newContext({locale:'zh-CN',viewport:{width:390,height:844},deviceScaleFactor:2});const p=await c.newPage();const e=[];p.on('pageerror',x=>e.push(x.message));p.on('response',r=>{if(r.status()>=500)e.push(r.status()+' '+r.url())});
+await p.goto('https://zero.laoxiang.app/settings');await p.waitForTimeout(6000);const t=await p.locator('body').innerText();
+for(const s of ['提醒与通知','推送通知','提醒管理','推送管理','声音','服务器未配置'])console.log(s,t.includes(s));console.log('errors',e);console.log(t.slice(0,700));await p.screenshot({path:'set.png',fullPage:true});await b.close()})()

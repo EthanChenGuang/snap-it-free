@@ -1,5 +1,9 @@
 # Sessions
 
+**2026-12-27: no session is running. Every session started by the orchestrator is archived; its work is merged or listed in `HANDOVER.md`. The tables below are the record of finished work: states such as "for train 1" or "on hold" are old.**
+Two finished, idle sessions were started by another session and are not archived: session_01X342smEzKVpwxkYL7VVa45 (feed timeout, merged) and session_01X342siD2Qm8cRDH2AYMymm (dependencies, merged). Nothing is unpushed there.
+The old numbered queue below is replaced by `HANDOVER.md` section 5.
+
 | Session | Role | Branch | Base sha | State | Waiting for |
 |---|---|---|---|---|---|
 | session_01X342skNaw8VZEMUSikTeKv | executor | exec/ci-checks | 2480b73a4d91f960337a49d77d59afced959cf4b | archived, verified, for train 1 | train 1 |
